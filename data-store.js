@@ -8,7 +8,11 @@
   let pollStarted=false, dirty=false, conflicted=false;
   let syncing=false;
   let progressClient='',progressSequence=0,progressAckSequence=0,progressAck=null;
-  let localRevision=0;
+  let localRevision=0, memoryPending=null, draining=false, accountId=null;
+  const readPending=key=>{try{return JSON.parse(localStorage.getItem(key)||'null');}catch(_){return null;}};
+  const writeLocal=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true;}catch(_){return false;}};
+  const clearPending=key=>{try{localStorage.removeItem(key);}catch(_){}};
+  const activePending=()=>memoryPending||readPending(pendingKey());
   const clone=value=>JSON.parse(JSON.stringify(value));
   const user=()=>window.marcelaAuth.user();
   const pendingKey=()=>LS_KEY+'_pending'+(progressClient?'_'+progressClient:'');
@@ -68,13 +72,15 @@
     out.streak=0;const date=new Date();
     for(let i=0;i<730;i++){
       const day=date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
-      if(Number(out.stats[day]||0)<3600)break;out.streak++;date.setDate(date.getDate()-1);
+      if(Number(out.stats[day]||0)<5400)break;out.streak++;date.setDate(date.getDate()-1);
     }
     return out;
   }
   async function persistProgress(snapshot){
     for(let attempt=0;attempt<4;attempt++){
-      const path='/progress/'+encodeURIComponent(user().uid),doc=await request(path,{},true);
+      if(user()?.uid!==snapshot.owner)throw new Error('Das Lernkonto wurde gewechselt.');
+      const path='/progress/'+encodeURIComponent(snapshot.owner),doc=await request(path,{},true);
+      if(user()?.uid!==snapshot.owner)throw new Error('Das Lernkonto wurde gewechselt.');
       const remote=doc?JSON.parse(doc.fields?.data?.stringValue||'{}'):{};
       const previous=remote._sync?.[snapshot.progressClient];
       if(previous&&previous.sequence>=snapshot.progressSequence){
@@ -118,8 +124,12 @@
     return chapters;
   }
   async function load() {
+    const uid=user().uid;
+    await saving;
+    if(accountId&&accountId!==uid){memoryPending=null;dirty=false;conflicted=false;progressClient='';progressSequence=0;}
+    accountId=uid;
     const additions=await listAdditions();
-    const [remote,progress]=await Promise.all([getBase(),request('/progress/'+encodeURIComponent(user().uid),{},true)]);
+    const [remote,progress]=await Promise.all([getBase(),request('/progress/'+encodeURIComponent(uid),{},true)]);
     baseVersion=remote.doc?.updateTime||null;baseSignature=JSON.stringify(remote.chapters);
     let personal=progress?JSON.parse(progress.fields?.data?.stringValue||'{}'):{};
     if(!progressClient)progressClient=progressClientForTab();
@@ -140,14 +150,16 @@
       }
     }
     let chapters=remote.chapters;
-    let pending=JSON.parse(localStorage.getItem(pendingKey())||'null');
-    if(!pending){
-      const legacy=JSON.parse(localStorage.getItem(LS_KEY+'_pending')||'null');
-      if(legacy){pending=legacy;localStorage.setItem(pendingKey(),JSON.stringify(legacy));localStorage.removeItem(LS_KEY+'_pending');}
+    let pending=activePending(),legacyKey=null;
+    if(!pending){legacyKey=LS_KEY+'_pending';pending=readPending(legacyKey);}
+    if(pending?.owner&&pending.owner!==uid)pending=null;
+    if(pending?.progressClient&&personal._sync?.[pending.progressClient]?.sequence>=pending.progressSequence){
+      clearPending(legacyKey||pendingKey());memoryPending=null;pending=null;dirty=false;
     }
     if(pending){
       if(pending.progressClient){progressClient=pending.progressClient;progressSequence=Math.max(progressSequence,pending.progressSequence||0);progressAck=pending.progressBase||progressAck;progressAckSequence=pending.progressBaseSequence||0;}
       // Lokale Änderungen behalten. Ein Konflikt wird niemals automatisch überschrieben.
+      memoryPending={...pending,owner:uid,legacyKey:pending.legacyKey||legacyKey};
       personal=pending.progress;
       if(config.provider!=='supabase'&&user().role==='admin')chapters=pending.chapters;
       dirty=true;conflicted=user().role==='admin'&&pending.baseVersion!==baseVersion&&JSON.stringify(pending.chapters)!==baseSignature;
@@ -155,8 +167,9 @@
     }
     _cache={...progressOf(personal),chapters:withAdditions(chapters,additions)};
     if(typeof window.normalizeAppDataSeniorQA==='function')window.normalizeAppDataSeniorQA();
-    localStorage.setItem(LS_KEY,JSON.stringify(_cache));
+    writeLocal(LS_KEY,_cache);
     if(!pending){status('Mit der Datenbank verbunden.');if(importLegacy)await save(_cache);}
+    else if(!conflicted)void drainPending();
   }
   async function persistSnapshot(snapshot){
     const sig=JSON.stringify(snapshot.chapters),psig=JSON.stringify(snapshot.progress);
@@ -171,40 +184,59 @@
       await persistProgress(snapshot);
     }
   }
-  function save(data){
-    localRevision++;
-    const previous=JSON.parse(localStorage.getItem(pendingKey())||'null');
-    const snapshot={chapters:clone(baseChapters(data)),progress:clone(progressOf(data)),baseVersion:conflicted&&previous?previous.baseVersion:baseVersion,
-      progressClient,progressSequence:++progressSequence,progressBase:clone(progressAck||{}),progressBaseSequence:progressAckSequence};
-    try{localStorage.setItem(LS_KEY,JSON.stringify(data));localStorage.setItem(pendingKey(),JSON.stringify(snapshot));}
-    catch(_){status('Der Browserspeicher ist voll oder nicht verfügbar. Bitte Änderungen sichern.',true);return Promise.resolve(false);}
-    dirty=true;
-    if(conflicted){status('Die lokalen Änderungen stehen im Konflikt mit der Cloud. Sie bleiben auf diesem Gerät gespeichert; es wird nichts überschrieben.',true);return Promise.resolve(false);}
-    saving=saving.then(async()=>{
-      if(conflicted)return false;
+  // Der Server ist das Ziel; lokaler Speicher ist nur eine zusätzliche Sicherung.
+  function drainPending(){
+    if(draining||conflicted||!memoryPending)return saving;
+    draining=true;
+    saving=(async()=>{
       try{
-        const stored=JSON.parse(localStorage.getItem(pendingKey())||'null');
-        // Bei einem Konflikt aus einer vorherigen Sitzung niemals auf neuer Basis überschreiben.
-        if(stored&&stored.baseVersion!==snapshot.baseVersion)throw new Error('Lokale Änderungen müssen mit dem Cloud-Stand abgeglichen werden.');
-        await persistSnapshot(snapshot);
-        if(localStorage.getItem(pendingKey())===JSON.stringify(snapshot)){localStorage.removeItem(pendingKey());dirty=false;status('Änderungen online gespeichert.');}
-        return true;
-      }catch(error){if(error.code==='CONFLICT')conflicted=true;status(error.message,true);return false;}
-    });
+        while(memoryPending&&!conflicted&&memoryPending.owner===user()?.uid){
+          const snapshot=memoryPending,key=pendingKey();
+          await persistSnapshot(snapshot);
+          if(snapshot.legacyKey)clearPending(snapshot.legacyKey);
+          if(memoryPending===snapshot){
+            clearPending(key);memoryPending=null;dirty=false;status('Änderungen online gespeichert.');
+          }
+        }
+        return !memoryPending;
+      }catch(error){
+        if(error.code==='CONFLICT')conflicted=true;
+        status(memoryPending?.backedUp?'Noch nicht online gespeichert. Die App versucht es erneut.':'Noch nicht online gespeichert. Bitte die App geöffnet lassen, bis die Verbindung wieder da ist.',true);
+        return false;
+      }finally{draining=false;}
+    })();
     return saving;
+  }
+  function save(data){
+    const owner=user()?.uid;
+    if(!owner||owner!==accountId)return Promise.resolve(false);
+    localRevision++;
+    const previous=activePending();
+    const snapshot={owner,chapters:clone(baseChapters(data)),progress:clone(progressOf(data)),baseVersion:conflicted&&previous?previous.baseVersion:baseVersion,
+      progressClient,progressSequence:++progressSequence,progressBase:clone(progressAck||{}),progressBaseSequence:progressAckSequence,legacyKey:previous?.legacyKey};
+    memoryPending=snapshot;dirty=true;
+    snapshot.backedUp=writeLocal(pendingKey(),{...snapshot,backedUp:true});
+    writeLocal(LS_KEY,data);
+    if(conflicted){status('Lokale Änderungen müssen mit dem Cloud-Stand abgeglichen werden.',true);return Promise.resolve(false);}
+    return drainPending();
   }
   async function retryPending(){
     await saving;
-    const pending=JSON.parse(localStorage.getItem(pendingKey())||'null');
+    const pending=activePending();
     if(!pending){status('Alle Änderungen sind gespeichert.');return true;}
-    const remote=await getBase(),sig=JSON.stringify(remote.chapters);
-    if(user().role==='admin'&&((conflicted&&sig!==JSON.stringify(pending.chapters))||(sig!==baseSignature&&sig!==JSON.stringify(pending.chapters)))){
-      conflicted=true;status('Die Datenbank wurde auf einem anderen Gerät geändert. Bitte lokale Änderungen sichern und die Administration verständigen.',true);return false;
+    if(pending.owner&&pending.owner!==user()?.uid)return false;
+    if(conflicted){
+      const remote=await getBase(),sig=JSON.stringify(remote.chapters);
+      if(user().role==='admin'&&sig!==JSON.stringify(pending.chapters)){
+        status('Die Datenbank wurde auf einem anderen Gerät geändert. Bitte lokale Änderungen sichern und die Administration verständigen.',true);return false;
+      }
+      baseVersion=remote.doc?.updateTime||null;baseSignature=sig;
+      pending.baseVersion=baseVersion;conflicted=false;
     }
-    baseVersion=remote.doc?.updateTime||null;baseSignature=sig;conflicted=false;
-    return save(_cache);
+    memoryPending={...pending,owner:user()?.uid};
+    return drainPending();
   }
-  function localBackup(){return {savedAt:new Date().toISOString(),projectId:config.supabaseProjectId||config.firebaseProjectId,data:clone(_cache),pending:JSON.parse(localStorage.getItem(pendingKey())||'null')};}
+  function localBackup(){return {savedAt:new Date().toISOString(),projectId:config.supabaseProjectId||config.firebaseProjectId,data:clone(_cache),pending:activePending()};}
   async function addEntry(type,de,cz,example='',chapterId){
     if(!chapterId||!baseChapters(_cache).some(ch=>ch.id===chapterId))throw new Error('Bitte zuerst ein gültiges Kapitel wählen.');
     de=de.trim();cz=cz.trim();example=example.trim();
@@ -219,7 +251,7 @@
     const name=root+'/dictionaryAdditions/'+id;
     if(!additions.some(doc=>doc.name.split('/').pop()===id))additions.push({name,fields:{type:{stringValue:type},chapterId:{stringValue:chapterId},de:{stringValue:de},cz:{stringValue:cz},example:{stringValue:example}}});
     _cache.chapters=withAdditions(baseChapters(_cache),additions);
-    localStorage.setItem(LS_KEY,JSON.stringify(_cache));
+    writeLocal(LS_KEY,_cache);
     return id;
   }
   function chaptersFromBackup(input){
@@ -309,7 +341,7 @@
           progressAckSequence=personal._sync?.[progressClient]?.sequence||0;progressSequence=Math.max(progressSequence,progressAckSequence);
           window.refreshStats?.();window.refreshTimers?.();
         }
-        localStorage.setItem(LS_KEY,JSON.stringify(_cache));
+        writeLocal(LS_KEY,_cache);
         const view=document.querySelector('.view.active')?.id;
         if(view==='home')window.renderAdminList();
         if(view==='learn-home')window.renderLearnList();
@@ -319,7 +351,8 @@
   function poll(){
     if(pollStarted)return;pollStarted=true;
     setInterval(refreshFromCloud,30000);
-    const refreshWhenReady=()=>{if(!document.hidden)void saving.then(refreshFromCloud);};
+    setInterval(()=>{if(!document.hidden&&memoryPending&&!conflicted)void drainPending();},5000);
+    const refreshWhenReady=()=>{if(!document.hidden)void drainPending().then(refreshFromCloud);};
     document.addEventListener?.('visibilitychange',refreshWhenReady);
     window.addEventListener?.('online',refreshWhenReady);
   }

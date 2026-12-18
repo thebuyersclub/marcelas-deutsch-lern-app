@@ -670,8 +670,8 @@ textarea.fc{resize:vertical;min-height:68px}
           </svg>
           <div class="ring-ctr-info">
             <div class="ring-lbl">Tagesziel</div>
-            <div class="ring-time" id="ring-time">60:00</div>
-            <div class="ring-sub" style="font-size:10px">von 60 min</div>
+            <div class="ring-time" id="ring-time">00:00</div>
+            <div class="ring-sub" style="font-size:10px">von 90 min</div>
             <div class="ring-hint" style="font-size:9px">Tippen zum Reset</div>
           </div>
           <div class="ring-pct" id="ring-pct" style="font-size:13px">0%</div>
@@ -730,7 +730,7 @@ textarea.fc{resize:vertical;min-height:68px}
       </svg>
       <div class="mini-info">
         <div class="mini-title">Tagesziel — 1 Stunde</div>
-        <div class="mini-sub">Noch <span class="mini-time" id="mini-time-learn">60:00</span> übrig</div>
+        <div class="mini-sub">Noch <span class="mini-time" id="mini-time-learn">90:00</span> übrig</div>
       </div>
     </div>
     <div class="sec-title">Kapitel wählen</div>
@@ -757,7 +757,7 @@ textarea.fc{resize:vertical;min-height:68px}
       </svg>
       <div class="mini-info">
         <div class="mini-title">Tagesziel — 1 Stunde</div>
-        <div class="mini-sub">Noch <span class="mini-time" id="mini-time-home">60:00</span> übrig</div>
+        <div class="mini-sub">Noch <span class="mini-time" id="mini-time-home">90:00</span> übrig</div>
       </div>
     </div>
     <div class="sec-title">Meine Kapitel</div>
@@ -1106,7 +1106,7 @@ textarea.fc{resize:vertical;min-height:68px}
   <div class="p-timer-strip">
     <span style="font-size:15px">⏱️</span>
     <span class="p-timer-text">Tagesziel — 1 Stunde</span>
-    <span class="p-timer-val" id="p-timer-val">60:00 übrig</span>
+    <span class="p-timer-val" id="p-timer-val">90:00 übrig</span>
   </div>
   <div class="p-mode-lbl" id="p-mode-lbl">Karteikarte</div>
   <div id="p-content"></div>
@@ -1432,13 +1432,13 @@ function startLiveSync() {
 let LS_KEY = 'marcela_test_v1_' + PROJECT_ID + '_signed_out';
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // SEKTION: TIMER-SYSTEM
-// Zweck:   Verfolgt tägliche Lernzeit (Ziel: 60 Min).
+// Zweck:   Verfolgt tägliche Lernzeit (Ziel: 90 Min).
 //          WICHTIG: Timer läuft NUR in startPractice/startWeakPractice.
 //          Übersetzer, Navigation → KEIN Timer.
 //          Speichert alle 4s in stats[heute]. Tageswechsel um Mitternacht.
 //          Ring-Visualisierung: r=28, Umfang=175.9px, Schiefergrau-Farbe.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-const GOAL_SECS = 3600;
+const GOAL_SECS = 5400;
 let _cache = { chapters: [], stats: {}, streak: 0 };
 
 function getDB() { return _cache; }
@@ -1541,7 +1541,7 @@ function startTimer() {
     if (now !== _timerDay) {
       _timerDay = now;
       if (!_cache.stats) _cache.stats = {};
-      _cache.stats[now] = 0; // FIX: Neuer lokaler Kalendertag startet mit 0 Minuten heute.
+      if (!Object.prototype.hasOwnProperty.call(_cache.stats, now)) _cache.stats[now] = 0; // FIX: Neuer lokaler Kalendertag startet mit 0 Minuten heute.
       try { localStorage.setItem('marcela_timer_day_key', now); } catch(e) {}
       save(_cache);
       _sessStart = Date.now();
@@ -6137,7 +6137,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
   function todayLocalKey(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
   window.todayKey = todayLocalKey;
   window.secsToday = function(){ if(typeof ensureTimerDayIsCurrent==='function') ensureTimerDayIsCurrent(); return Number((db().stats||{})[todayLocalKey()]||0); };
-  window.calcStreak = function(){ const stats=db().stats||{}; let n=0,d=new Date(); for(let i=0;i<730;i++){ const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); if(Number(stats[k]||0)>=(typeof GOAL_SECS!=='undefined'?GOAL_SECS:3600)) n++; else break; d.setDate(d.getDate()-1); } db().streak=n; return n; };
+  window.calcStreak = function(){ const stats=db().stats||{}; let n=0,d=new Date(); for(let i=0;i<730;i++){ const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); if(Number(stats[k]||0)>=(typeof GOAL_SECS!=='undefined'?GOAL_SECS:5400)) n++; else break; d.setDate(d.getDate()-1); } db().streak=n; return n; };
   window.addSecs = function(s){ if(typeof ensureTimerDayIsCurrent==='function') ensureTimerDayIsCurrent(); const add=Math.max(0,Number(s)||0); if(!add)return; const d=db(); if(!d.stats||typeof d.stats!=='object')d.stats={}; const k=todayLocalKey(); d.stats[k]=(Number(d.stats[k])||0)+add; d.streak=window.calcStreak(); saveDb(); if(typeof refreshTimers==='function')refreshTimers(); if(typeof refreshStats==='function')refreshStats(); };
 
   function getCurrentChapter(){ try{ if(typeof getCh==='function'){ const c=getCh(); if(c)return c; } }catch(e){} const id=(typeof _curChId!=='undefined')?_curChId:null; return chapters().find(c=>c&&c.id===id)||null; }
@@ -6609,7 +6609,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 </script>
 
 <script src="supabase-transport.js?v=20261105-chapter-additions1"></script>
-<script src="data-store.js?v=20261107-sync2"></script>
+<script src="data-store.js?v=20261218-online-time"></script>
 <script src="account-ui.js?v=20261105-chapter-additions1"></script>
 <script src="chapter-groups.js?v=20261030-2"></script>
 <script src="study-evidence.js?v=20261105-1"></script>

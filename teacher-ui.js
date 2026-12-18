@@ -15,7 +15,7 @@
  function syncClock(){if(active()&&!document.hidden&&view?.status==='active'&&!view.exam&&!examResult){if(!tick){lastTick=Date.now();tick=setInterval(clock,4000);}}else stopClock();}
  function content(){return document.getElementById('teacher-content');}
  function message(text){const el=document.getElementById('teacher-status');if(el)el.textContent=text;}
- function setBusy(value){busy=value;document.querySelectorAll('#teacher-view button').forEach(el=>el.disabled=value);content()?.setAttribute('aria-busy',String(value));}
+ function setBusy(value){busy=value;document.querySelectorAll('#teacher-view button').forEach(el=>el.disabled=value||el.dataset.orderBlocked==='true');content()?.setAttribute('aria-busy',String(value));}
  async function request(operation,event,messages,examFields){
   if(user()?.uid!==owner)throw Error('Bitte erneut anmelden.');
   const seq=generation,body={operation,chat:true,requestId:crypto.randomUUID()};
@@ -494,6 +494,80 @@
   }
   update();parent.append(form);
  }
+ function selectionWorkspace(parent,items,ordered,prompt,submit){
+  const form=node('form',undefined,'foxly-sentence-order');
+  const top=node('div',undefined,'foxly-order-top');
+  const title=node('strong',ordered?'Seřaď části':'Vyber správnou možnost');
+  const chat=button('Chat',()=>{
+   const expanded=document.getElementById('teacher-view').classList.toggle('foxly-order-chat');
+   chat.setAttribute('aria-expanded',String(expanded));
+   if(expanded){const box=content();box.scrollTop=box.scrollHeight;}
+  },true);
+  chat.setAttribute('aria-controls','teacher-content');
+  chat.setAttribute('aria-expanded','false');
+  top.append(title,chat);
+  form.append(top);
+  const scroll=node('div',undefined,'foxly-order-body');
+  if(prompt)scroll.append(node('p',prompt,'foxly-order-prompt'));
+  const list=node('ol',undefined,'foxly-order-list');
+  const footer=node('div',undefined,'foxly-order-footer');
+  const count=node('span');
+  count.setAttribute('aria-live','polite');
+  const done=button('Zkontrolovat',()=>{});
+  done.type='submit';done.classList.add('foxly-order-submit');
+  footer.append(count,done);scroll.append(list);form.append(scroll,footer);
+
+  function update(focusId){
+   const chosen=selected.map(id=>items.find(item=>item.id===id)).filter(Boolean);
+   const remaining=items.filter(item=>!selected.includes(item.id));
+   let focusTarget;
+   list.replaceChildren(...[...chosen,...remaining].map((item,index)=>{
+    const picked=index<chosen.length;
+    const line=node('li',undefined,'foxly-order-line');
+    const number=node('span',picked?(ordered?String(index+1):'✓'):'+','foxly-order-number');
+    number.setAttribute('aria-hidden','true');
+    const text=button(item.text,()=>{
+     if(picked)selected.splice(index,1);
+     else if(ordered)selected.push(item.id);
+     else selected=[item.id];
+     update(item.id);
+    },true);
+    text.classList.add('foxly-order-text');
+    text.setAttribute('aria-pressed',String(picked));
+    line.append(number,text);
+    if(item.id===focusId)focusTarget=text;
+    if(ordered&&picked&&chosen.length>1){
+     const move=(offset,label,description)=>{
+      const b=button(label,()=>{
+       const next=index+offset;
+       if(next<0||next>=chosen.length)return;
+       [selected[index],selected[next]]=[selected[next],selected[index]];
+       update(item.id);
+      },true);
+      b.dataset.orderBlocked=String(index+offset<0||index+offset>=chosen.length);
+      b.disabled=busy||b.dataset.orderBlocked==='true';
+      b.setAttribute('aria-label',description+': '+item.text);
+      return b;
+     };
+     const arrows=node('span',undefined,'foxly-order-arrows');
+     arrows.append(move(-1,'↑','Posunout nahoru'),move(1,'↓','Posunout dolů'));
+     line.append(arrows);
+    }
+    return line;
+   }));
+   const needed=ordered?items.length:1;
+   count.textContent=chosen.length+' / '+needed;
+   done.dataset.orderBlocked=String(chosen.length!==needed);
+   done.disabled=busy||done.dataset.orderBlocked==='true';
+   focusTarget?.focus({preventScroll:true});
+  }
+  form.onsubmit=event=>{
+   event.preventDefault();
+   if(busy||selected.length!==(ordered?items.length:1))return;
+   submit(selected.map(id=>items.find(item=>item.id===id)));
+  };
+  update();parent.append(form);
+ }
  async function translate(text){
   if(translationBusy)return;
   const account=owner,turn=generation;translationBusy=true;render();
@@ -545,6 +619,11 @@
  function render(){
   const box=content(),composer=document.getElementById('foxly-composer');
   const focused=document.activeElement;
+  const orderWorkspace=!translating&&!examResult&&!view?.exam&&view?.status==='active'&&
+   (view.kind==='choice'?!!view.options?.length:!!view.exercise?.items?.length);
+  const root=document.getElementById('teacher-view');
+  root.classList.toggle('foxly-order-workspace',orderWorkspace);
+  root.classList.remove('foxly-order-chat');
   const textTask=view?.status==='active'&&view.kind!=='choice'&&!view.exercise?.items?.length;
   const composerMode=view?.exam||examResult?'exam':translating?'translation':view?.kind||'';
   const keepInput=focused?.className==='foxly-text-input'&&composer.contains(focused)&&
@@ -593,10 +672,12 @@
    }else if(view.kind==='choice'||view.exercise?.items?.length){
     const ordered=['words','sentences'].includes(view.exercise?.mode);
     const items=view.kind==='choice'?(view.options||[]).map(option=>({id:option.id,text:option.text||option.de||option.label||option.id})):view.exercise.items;
-    tiles(actions,items,ordered,chosen=>{
+    const submit=chosen=>{
      const event=view.kind==='choice'?{type:'choose',optionId:chosen[0].id}:{type:'practice',itemIds:chosen.map(item=>item.id)};
      send('event',event,chosen.map(item=>item.text).join(view.exercise?.mode==='sentences'?'\n':' '));
-    });
+    };
+    if(orderWorkspace)selectionWorkspace(actions,items,ordered,view.exercise?.prompt||view.teacher?.de||view.teacher?.cz,submit);
+    else tiles(actions,items,ordered,submit);
    }else{
     if(view.kind==='information')actions.append(button('Weiter',()=>send('event',{type:'continue'}),true));
     textComposer(actions,{value:draft,onInput:value=>{draft=value;},onSend:answer=>{

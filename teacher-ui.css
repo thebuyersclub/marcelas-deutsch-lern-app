@@ -186,3 +186,85 @@ body:has(#teacher-view.active) > :is(#marcela-signout, #marcela-save-status) { d
   padding: 1rem;
 }
 .foxly-exam-history::backdrop { background: #0008; }
+
+
+/* Only the selection/reordering workspace uses the whole workspace. */
+#teacher-view.foxly-order-workspace:not(.foxly-order-chat) #teacher-content,
+#teacher-view.foxly-order-workspace:not(.foxly-order-chat) .foxly-exam-options { display: none; }
+#teacher-view.foxly-order-workspace:not(.foxly-order-chat) #foxly-composer { flex: 1; max-height: none; }
+#teacher-view.foxly-order-workspace #foxly-composer {
+  min-height: 0;
+  align-items: stretch;
+  flex-direction: column;
+  padding-inline: 8px;
+}
+#teacher-view.foxly-order-workspace .foxly-compose-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+#teacher-view.foxly-order-workspace .foxly-help { bottom: 60px; }
+#teacher-view.foxly-order-workspace .foxly-actions { position: absolute; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); }
+#teacher-view.foxly-order-workspace .foxly-order-footer { padding-right: 52px; }
+#teacher-view .foxly-sentence-order {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+  min-width: 0;
+}
+.foxly-order-top, .foxly-order-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: 8px;
+}
+.foxly-order-prompt {
+  margin: 0 0 5px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+#teacher-view .foxly-order-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#teacher-view .foxly-order-list {
+  list-style: none;
+  margin: 0;
+  padding: 2px 3px;
+}
+.foxly-order-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin: 3px 0;
+}
+.foxly-order-number { flex: 0 0 1.2em; text-align: center; font-weight: 750; }
+.foxly-order-line .foxly-order-text {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border-radius: 12px;
+  font-size: .94rem;
+  line-height: 1.2;
+}
+.foxly-order-text[aria-pressed="true"] { border-color: currentColor; }
+.foxly-order-arrows { display: flex; flex: none; gap: 2px; }
+.foxly-order-arrows .teacher-button { padding-inline: 2px; border-radius: 12px; }
+.foxly-order-submit:disabled, .foxly-order-arrows .teacher-button:disabled { cursor: default; }
+
+@media (max-width: 375px) {
+  #teacher-view.foxly-order-workspace .foxly-header {
+    padding-top: max(4px, env(safe-area-inset-top));
+    padding-bottom: 4px;
+  }
+  #teacher-view.foxly-order-workspace .foxly-bar { margin-top: 4px; }
+  .foxly-order-line { margin-block: 1px; }
+  .foxly-order-line .foxly-order-text { padding-inline: 8px; }
+}

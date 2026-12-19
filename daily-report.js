@@ -1,4 +1,4 @@
-/* Private daily recap. Uses recorded results; never sends or generates a report externally. */
+/* Private recap from recorded results. Only the server can authorize mail delivery. */
 (function(root){'use strict';
  const skills={
   clock:'Uhrzeiten',vocabulary:'Vokabeln',grammar:'Grammatik',grammar_table:'Grammatiktabellen',
@@ -79,6 +79,33 @@
 
  let key='',remote=null,requestedAt=0,pending=null,opened=new Set(),allowedOwner='',previous='',statusText='';
  const clock=()=>Math.floor(Date.now()/1000);
+ // Use a separate authenticated dispatch operation. Closing the private recap
+ // doesn't affect the test or create a second send on refresh.
+ const testDelivery=new Map();
+ function maybeDeliverTestRecap(user,seconds,at){
+  if(!user?.verified||!user.uid||seconds<5400||
+     root.navigator.onLine===false||!root.MARCELA_CONFIG?.teacherEndpoint)return;
+  const day=dayAt(at),id=user.uid+':'+day;
+  const previousAttempt=testDelivery.get(id);
+  if(previousAttempt?.done||previousAttempt?.pending||at-(previousAttempt?.at||0)<60000)return;
+  for(const key of testDelivery.keys())if(key!==id)testDelivery.delete(key);
+  const attempt={at,pending:true,done:false};
+  testDelivery.set(id,attempt);
+  (async()=>{
+   try{
+    const headers=await root.marcelaAuth.headers();
+    if(root.marcelaAuth.user()?.uid!==user.uid||dayAt(Date.now())!==day)return;
+    const response=await root.fetch(root.MARCELA_CONFIG.teacherEndpoint,{method:'POST',
+     headers:{...headers,'Content-Type':'application/json'},
+     body:JSON.stringify({operation:'daily_test_recap_email'}),
+     signal:AbortSignal.timeout(35000),cache:'no-store'});
+    if(!response.ok)return;
+    const {delivery}=await response.json();
+    attempt.done=['sent','already_sent','delivery_unknown','no_consent','disabled','not_configured'].includes(delivery);
+   }catch(_){/* retry later; the transport deduplicates all attempted sends */}
+   finally{attempt.pending=false;}
+  })();
+ }
  // The initialized in-memory cache is account-scoped; don't open during signin.
  root.addEventListener('pagehide',()=>{panel.hidden=true;});
  function reset(next){key=next;remote=null;requestedAt=0;pending?.abort();pending=null;previous='';statusText='';panel.hidden=true;content.replaceChildren();status.textContent='';}
@@ -113,6 +140,7 @@
   if(key!==id)reset(id);
   reopen.hidden=false;
   if(doc.hidden)return;
+  maybeDeliverTestRecap(user,seconds,Date.now());
   if(!opened.has(id)){
    opened.add(id);
    const storageKey='marcela.daily-recap.seen.'+user.uid;

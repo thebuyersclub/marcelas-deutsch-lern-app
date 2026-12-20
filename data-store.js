@@ -22,11 +22,22 @@
     catch(_){return progressClient||crypto.randomUUID();}
   }
   const statusId='marcela-save-status';
+  let refreshWarning=null;
   function status(message,error=false) {
+    refreshWarning=null;
     let box=document.getElementById(statusId);
     if(!box){box=document.createElement('div');box.id=statusId;box.setAttribute('role','status');
       box.style.cssText='position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);left:12px;right:12px;z-index:20000;background:white;border-radius:12px;padding:10px 14px;box-shadow:0 2px 14px #0002;font:700 14px Nunito,system-ui';document.body.append(box);}
+    box.hidden=false;
     box.textContent=message;box.style.color=error?'#b42318':'#176b3a';
+  }
+  function clearRefreshWarning(){
+    const box=document.getElementById(statusId);
+    if(refreshWarning && box===refreshWarning.box && box.textContent===refreshWarning.message){
+      box.textContent='';
+      box.hidden=true;
+    }
+    refreshWarning=null;
   }
   async function request(path,options={},missingAllowed=false) {
     if(config.provider==='supabase')return window.marcelaSupabaseTransport.request(path,options,missingAllowed);
@@ -330,6 +341,7 @@
       if(syncing||dirty||document.hidden||!account?.verified)return;
       syncing=true;
       const revision=localRevision;
+      let rendering=false;
       try{
         const [remote,additions,personalDoc]=await Promise.all([getBase(),listAdditions(),request('/progress/'+encodeURIComponent(account.uid),{},true)]);
         if(user()?.uid!==account.uid||dirty||revision!==localRevision)return;
@@ -339,13 +351,22 @@
           const personal=JSON.parse(personalDoc.fields?.data?.stringValue||'{}');
           Object.assign(_cache,progressOf(personal));progressAck=clone(progressOf(personal));progressSignature=JSON.stringify(progressAck);
           progressAckSequence=personal._sync?.[progressClient]?.sequence||0;progressSequence=Math.max(progressSequence,progressAckSequence);
-          window.refreshStats?.();window.refreshTimers?.();
         }
         writeLocal(LS_KEY,_cache);
+        rendering=true;
+        if(personalDoc){window.refreshStats?.();window.refreshTimers?.();}
         const view=document.querySelector('.view.active')?.id;
         if(view==='home')window.renderAdminList();
         if(view==='learn-home')window.renderLearnList();
-      }catch(_){if(user()?.uid===account.uid)status('Cloud derzeit nicht erreichbar. Die geladenen Inhalte bleiben nutzbar.',true);}
+        clearRefreshWarning();
+      }catch(error){
+        if(user()?.uid!==account.uid||dirty||conflicted||revision!==localRevision)return;
+        const message=rendering
+          ? 'Daten geladen. Die Anzeige konnte nicht aktualisiert werden.'
+          : 'Aktualisierung fehlgeschlagen. Die geladenen Inhalte bleiben nutzbar. Foxly versucht es erneut.';
+        status(message,true);
+        refreshWarning={box:document.getElementById(statusId),message};
+      }
       finally{syncing=false;}
   }
   function poll(){

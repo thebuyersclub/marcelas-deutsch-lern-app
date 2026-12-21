@@ -22,16 +22,12 @@
   const apply = () => {
     const theme = manual || system();
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#353638' : '#f6f8fa';
+    document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#211f1a' : '#fff3dd';
   };
   apply();
   preference.addEventListener('change', apply);
   document.addEventListener('DOMContentLoaded', () => {
-    let lastTap = null;
-    document.getElementById('wx-card')?.addEventListener('click', () => {
-      const now = performance.now();
-      if (lastTap === null || now - lastTap > 400) { lastTap = now; return; }
-      lastTap = null;
+    document.getElementById('foxly-theme')?.addEventListener('click', () => {
       const next = (manual || system()) === 'dark' ? 'light' : 'dark';
       manual = next === system() ? null : next;
       try {
@@ -616,103 +612,112 @@ textarea.fc{resize:vertical;min-height:68px}
   </div>
 </div>
 
-<!-- ═══════════════ SPLASH — Schiefergrau ═══════════════ -->
+<!-- ═══════════════ FOXLY · LERNCOCKPIT ═══════════════ -->
 <div class="view active" id="splash">
   <div class="scroll">
-  <div class="spl-inner">
-    <div class="spl-eyebrow">Willkommen zurück</div>
-    <div class="spl-name" onclick="_sq(3)">Marcela</div>
-    <div class="spl-sub">Dein Deutsch wird besser jeden Tag 🇦🇹</div>
+    <main class="foxly-home">
+      <header class="foxly-home-header">
+        <div class="foxly-home-scene" aria-hidden="true"></div>
+        <div class="foxly-brand">
+          <span class="foxly-mascot foxly-brand-mascot" aria-hidden="true"></span>
+          <div class="foxly-wordmark">FOX<span>LY</span></div>
+        </div>
+        <p class="foxly-welcome">Willkommen, <span class="spl-name" onclick="_sq(3)">Marcela</span>!</p>
+      </header>
 
-    <!-- ═══ STARTSEITE: BALANCED 2-REIHEN-GRID ═══ -->
-    <div id="start-dashboard" style="display:grid;grid-template-columns:2fr 1fr;gap:8px;width:100%;margin:4px 0 16px">
-
-      <!-- WETTER links: exakt so hoch wie Datum + Übersetzer rechts -->
-      <div id="wx-card" style="grid-row:1/3;background:light-dark(rgba(255,255,255,.88),#292c2d);border-radius:14px;padding:14px 16px;border:1px solid light-dark(rgba(255,255,255,.65),#505253);box-shadow:0 2px 8px rgba(24,35,46,.05),0 8px 24px rgba(24,35,46,.08);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)">
-        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--ink3);margin-bottom:8px" id="wx-location">Standort wird geladen…</div>
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
-          <div id="wx-icon" style="font-size:28px;flex-shrink:0">⏳</div>
-          <div style="flex:1;min-width:0">
-            <div style="display:flex;align-items:baseline;gap:6px;min-width:0">
-              <span id="wx-temp" style="font-size:26px;font-weight:900;color:var(--ink)">--</span>
-              <span style="font-size:13px;font-weight:600;color:var(--ink3)">°C</span>
-              <span id="wx-desc" style="font-size:12px;font-weight:600;color:var(--ink3);margin-left:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+      <section class="foxly-daily" aria-labelledby="foxly-daily-title">
+        <h2 id="foxly-daily-title" class="foxly-ribbon">★ &nbsp; Tagesfortschritt &nbsp; ★</h2>
+        <div class="foxly-daily-row">
+          <button type="button" class="foxly-streak" onclick="_sq(0)" aria-label="Streak: Tage mit erreichtem Tagesziel">
+            <span class="foxly-streak-star" aria-hidden="true">★</span>
+            <span><strong id="s-streak">0</strong><small> Tage</small></span>
+            <small>Streak</small>
+          </button>
+          <div class="foxly-daily-main">
+            <div class="foxly-progress-track" id="foxly-progress" role="progressbar" aria-label="Tagesziel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div id="foxly-progress-fill"></div>
+              <span id="foxly-progress-label">TAGESZIEL</span>
             </div>
-            <div style="font-size:11px;font-weight:600;color:var(--ink3);margin-top:2px">
-              <span id="wx-sun"></span>
+            <div class="foxly-progress-info">
+              <button type="button" onclick="_sq(1)" class="foxly-time-button" aria-label="Heutige Lernzeit">
+                <span id="ring-time">00:00</span><small> von 90 min</small>
+              </button>
+              <strong id="ring-pct">0%</strong>
             </div>
+            <span id="s-total" hidden>0</span>
           </div>
         </div>
-        <div id="wx-week" style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;border-top:1px solid var(--cream3);padding-top:8px"></div>
+      </section>
+      <div class="goal-banner" id="goal-banner" role="status">
+        <div class="goal-banner-title">★ Tagesziel erreicht! Výborně!</div>
       </div>
 
-      <!-- RECHTS oben: Datum -->
-      <div id="date-card" style="background:light-dark(rgba(255,255,255,.88),#292c2d);border-radius:14px;padding:12px 10px;border:1px solid light-dark(rgba(255,255,255,.65),#505253);box-shadow:0 2px 8px rgba(24,35,46,.05),0 8px 24px rgba(24,35,46,.08);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
-        <div id="date-day" style="font-size:32px;font-weight:900;color:var(--ink);line-height:1">--</div>
-        <div id="date-month" style="font-size:10px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.5px;margin-top:2px"></div>
-        <div style="height:1px;background:var(--cream3);width:100%;margin:6px 0"></div>
-        <div id="date-weekday" style="font-size:12px;font-weight:800;color:var(--ink);line-height:1.2;word-break:break-word"></div>
-      </div>
+      <button type="button" id="study-card" class="foxly-mode foxly-mode-solo" onclick="marcelaTeacher.study()">
+        <span class="foxly-book" aria-hidden="true"><span></span></span>
+        <span class="foxly-mode-copy"><strong>LERNEN!</strong><span>Učit se samostatně</span><small>Kapitel, Vokabeln und Übungen</small></span>
+        <span class="foxly-arrow" aria-hidden="true">›</span>
+      </button>
 
-      <!-- RECHTS unten: Studieren -->
-      <div id="study-card" class="tr-pill" onclick="marcelaTeacher.study()" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px">
-        <div class="tr-pill-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--terra)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
-        <div style="font-size:11px;font-weight:800;color:var(--ink);line-height:1">Studieren</div>
-        <div style="font-size:15px;line-height:1">🇦🇹🇨🇿</div>
-      </div>
+      <button type="button" id="btn-learn" class="foxly-mode foxly-mode-ai" onclick="_sqLearn()">
+        <span class="foxly-mascot foxly-hero-mascot" aria-hidden="true"></span>
+        <span class="foxly-mode-copy"><strong>LERNEN<br>MIT MIR!</strong><span>Uč se se mnou!</span><small>Dein KI-Deutschlehrer</small></span>
+        <span class="foxly-arrow" aria-hidden="true">›</span>
+      </button>
 
-      <!-- ZWEITE ZEILE: Tagesziel links + letzte Prüfung rechts -->
-      <div class="ring-wrap" onclick="confirmResetTimer()" style="grid-column:1;margin:0">
-        <div class="ring-row" style="height:100%;box-sizing:border-box">
-          <svg class="ring-svg-sm" width="52" height="52" viewBox="0 0 72 72">
-            <circle class="ring-track" cx="36" cy="36" r="28"/>
-            <circle class="ring-prog" id="ring-prog" cx="36" cy="36" r="28"/>
-          </svg>
-          <div class="ring-ctr-info">
-            <div class="ring-lbl">Tagesziel</div>
-            <div class="ring-time" id="ring-time">00:00</div>
-            <div class="ring-sub" style="font-size:10px">von 90 min</div>
-            <div class="ring-hint" style="font-size:9px">Tippen zum Reset</div>
+      <button class="foxly-weak" type="button" onclick="foxlyOpenWeakChapters()">
+        <span aria-hidden="true">✦</span><span><strong>MEINE FEHLER ÜBEN</strong><small>Procvičit chyby · pro každou kapitolu</small></span><span aria-hidden="true">›</span>
+      </button>
+
+      <section class="foxly-quick" aria-labelledby="foxly-quick-title">
+        <h2 id="foxly-quick-title">SCHNELL-ÜBERSETZER</h2>
+        <form id="foxly-quick-form" class="foxly-quick-panel">
+          <button class="foxly-quick-direction" id="foxly-quick-direction" type="button" aria-label="Übersetzungsrichtung wechseln">DEUTSCH · TSCHECHISCH <span aria-hidden="true">⇄</span></button>
+          <div class="foxly-quick-columns">
+            <div>
+              <label id="foxly-quick-source-label" for="foxly-quick-input">DEUTSCH</label>
+              <textarea rows="2" id="foxly-quick-input" maxlength="2000" placeholder="Wort oder Satz …"></textarea>
+            </div>
+            <div>
+              <label id="foxly-quick-target-label" for="foxly-quick-output">TSCHECHISCH</label>
+              <output id="foxly-quick-output" for="foxly-quick-input" aria-live="polite">Übersetzung</output>
+            </div>
           </div>
-          <div class="ring-pct" id="ring-pct" style="font-size:13px">0%</div>
+          <div class="foxly-quick-actions">
+            <button type="submit" id="foxly-quick-submit">Übersetzen</button>
+            <button type="button" onclick="showTranslatorFromSplash()">Vollbild ›</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="foxly-home-extras" aria-label="Lernstatistik und Prüfungen">
+        <div id="horoscope-card" class="foxly-exam-tile">
+          <div id="last-exam-card">
+            <div>Letzte Prüfungen</div>
+            <strong id="last-exam-main">Noch keine</strong>
+            <small id="last-exam-sub">Noch keine Prüfung</small>
+          </div>
         </div>
-      </div>
-
-      <div id="horoscope-card" style="grid-column:2;background:light-dark(rgba(255,255,255,.88),#292c2d);border-radius:14px;padding:10px 10px;border:1px solid light-dark(rgba(255,255,255,.65),#505253);box-shadow:0 2px 8px rgba(24,35,46,.05),0 8px 24px rgba(24,35,46,.08);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:default">
-        <div id="last-exam-card" style="width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--terra)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-          <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--ink3)">Letzte Prüfungen</div>
-          <div id="last-exam-main" style="font-size:15px;font-weight:900;color:var(--ink);line-height:1.1">Noch keine</div>
-          <div id="last-exam-sub" style="font-size:9.5px;font-weight:600;color:var(--ink3);line-height:1.35">Noch keine Prüfungs-Simulation</div>
+        <div class="foxly-extra-stats">
+          <button type="button" onclick="_sq(2)"><strong id="s-goals">0</strong><span>Tagesziele</span></button>
+          <button type="button" onclick="confirmResetTimer()">Tageszeit<br>zurücksetzen</button>
+          <button type="button" id="foxly-theme">Hell / Dunkel</button>
         </div>
-      </div>
-
-    </div>
-    <!-- ═══ END STARTSEITE GRID ═══ -->
-
-    <!-- Drei Statistik-Kästchen unter dem Hauptgrid -->
-    <div id="start-stats-grid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;width:100%;margin-bottom:16px">
-      <div class="stat-pill" onclick="_sq(0)"><div class="stat-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div><div class="stat-val" id="s-streak">0</div><div class="stat-lbl">Streak</div></div>
-      <div class="stat-pill" onclick="_sq(1)"><div class="stat-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--terra)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div><div class="stat-val" id="s-total">0</div><div class="stat-lbl">Min. heute</div></div>
-      <div class="stat-pill" onclick="_sq(2)"><div class="stat-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg></div><div class="stat-val" id="s-goals">0</div><div class="stat-lbl">Ziele</div></div>
-    </div>
-
-    <div class="goal-banner" id="goal-banner">
-      <div class="goal-banner-icon">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="light-dark(#34C759,#79a98a)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg>
-      </div>
-      <div>
-        <div class="goal-banner-title">Tagesziel erreicht!</div>
-        <div class="goal-banner-sub">Fantastisch, Marcela! Großartig.</div>
-      </div>
-    </div>
-
-    <button class="btn-primary" id="btn-learn" onclick="_sqLearn()"><span style="display:inline-flex;align-items:center;gap:8px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg> Lernen starten</span></button>
-
-  </div>
+      </section>
+    </main>
   </div>
 </div>
 
+<!-- Schwachstellen bleiben pro Kapitel getrennt. -->
+<div class="view" id="foxly-weak-chapters">
+  <div class="navbar">
+    <button class="btn-back" type="button" onclick="showView('splash')">‹ Start</button>
+    <div class="navbar-title">Meine Fehler üben</div>
+  </div>
+  <div class="scroll">
+    <div class="sec-title">Kapitel wählen · Vyber kapitolu</div>
+    <div class="ch-list" id="foxly-weak-list"></div>
+  </div>
+</div>
 
 <!-- ═══════════════ LEARN HOME ═══════════════ -->
 <div class="view" id="learn-home">
@@ -729,7 +734,7 @@ textarea.fc{resize:vertical;min-height:68px}
         <circle id="mini-prog-learn" cx="23" cy="23" r="18" fill="none" stroke="light-dark(#5c7185,#bdbdbd)" stroke-width="5" stroke-linecap="round" stroke-dasharray="113.1" stroke-dashoffset="113.1" transform="rotate(-90 23 23)" style="transition:stroke-dashoffset .8s"/>
       </svg>
       <div class="mini-info">
-        <div class="mini-title">Tagesziel — 1 Stunde</div>
+        <div class="mini-title">Tagesziel — 90 Minuten</div>
         <div class="mini-sub">Noch <span class="mini-time" id="mini-time-learn">90:00</span> übrig</div>
       </div>
     </div>
@@ -756,7 +761,7 @@ textarea.fc{resize:vertical;min-height:68px}
         <circle id="mini-prog-home" cx="23" cy="23" r="18" fill="none" stroke="light-dark(#5c7185,#bdbdbd)" stroke-width="5" stroke-linecap="round" stroke-dasharray="113.1" stroke-dashoffset="113.1" transform="rotate(-90 23 23)" style="transition:stroke-dashoffset .8s"/>
       </svg>
       <div class="mini-info">
-        <div class="mini-title">Tagesziel — 1 Stunde</div>
+        <div class="mini-title">Tagesziel — 90 Minuten</div>
         <div class="mini-sub">Noch <span class="mini-time" id="mini-time-home">90:00</span> übrig</div>
       </div>
     </div>
@@ -1105,7 +1110,7 @@ textarea.fc{resize:vertical;min-height:68px}
   </div>
   <div class="p-timer-strip">
     <span style="font-size:15px">⏱️</span>
-    <span class="p-timer-text">Tagesziel — 1 Stunde</span>
+    <span class="p-timer-text">Tagesziel — 90 Minuten</span>
     <span class="p-timer-val" id="p-timer-val">90:00 übrig</span>
   </div>
   <div class="p-mode-lbl" id="p-mode-lbl">Karteikarte</div>
@@ -1586,6 +1591,12 @@ function refreshTimers() {
   if (rt) rt.textContent = fmt(done);
   const rpct = document.getElementById('ring-pct');
   if (rpct) rpct.textContent = Math.round(pct * 100) + '%';
+  const fill = document.getElementById('foxly-progress-fill');
+  if (fill) fill.style.width = (pct * 100) + '%';
+  const progress = document.getElementById('foxly-progress');
+  if (progress) progress.setAttribute('aria-valuenow', String(Math.round(pct * 100)));
+  const label = document.getElementById('foxly-progress-label');
+  if (label) label.textContent = pct >= 1 ? 'ZIEL ERREICHT!' : 'TAGESZIEL';
   const gb = document.getElementById('goal-banner');
   if (gb) gb.classList.toggle('show', pct >= 1);
 
@@ -3511,7 +3522,6 @@ async function init() {
   refreshTimers();
   startLiveSync();
   showView('splash');
-  loadWeather(); // Load weather on startup
   loadHoroscope(); // Load horoscope on startup
 
   // iOS banner
@@ -3698,6 +3708,7 @@ window.loadWeatherByCoords = async function loadWeatherByCoordsPatched(lat, lon,
 };
 
 window.loadWeather = function loadWeatherPatched() {
+  if (!document.getElementById('wx-card')) return;
   renderDateCardSafe();
   const fallback = () => window.loadWeatherByCoords(48.2049, 15.6256, 'St. Pölten');
   try {
@@ -3775,9 +3786,7 @@ window.showLessonCheckResult = function showLessonCheckResultSplashExamPatched()
 };
 
 document.addEventListener('DOMContentLoaded', function(){
-  renderDateCardSafe();
   renderLastGlobalExamOnSplash();
-  setTimeout(function(){ if (typeof window.loadWeather === 'function') window.loadWeather(); }, 0);
 });
 </script>
 <script>
@@ -6630,5 +6639,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 <link rel="stylesheet" href="teacher-ui.css?v=20261221-competence">
 <script src="teacher-ui.js?v=20261221-competence"></script>
 <script src="daily-report.js?v=20261220-1"></script>
+<link rel="stylesheet" href="foxly-design.css?v=20261221-illustrated">
+<script src="foxly-home.js?v=20261221-illustrated"></script>
 </body>
 </html>

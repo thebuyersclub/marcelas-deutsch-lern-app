@@ -92,12 +92,12 @@ body:has(#splash.active){
 .foxly-streak small{font-size:10px;font-weight:800}
 .foxly-daily-main{flex:1;min-width:0}
 .foxly-progress-track{height:30px;border-radius:18px;position:relative;overflow:hidden;background:linear-gradient(#62a45e,#397638);border:1px solid #418140;box-shadow:inset 0 2px 3px #234d2b45}
-#foxly-progress-fill{position:absolute;inset:0 auto 0 0;width:0%;background:linear-gradient(#ffab52,#e87829);border-radius:18px;box-shadow:inset 0 1px 0 #ffce95;transition:width .45s}
-#foxly-progress-label{position:absolute;inset:0;display:grid;place-items:center;color:white;font-size:13px;font-weight:1000;letter-spacing:.025em;text-shadow:0 1px 2px #412e1b80}
+.foxly-progress-fill{position:absolute;inset:0 auto 0 0;width:0%;background:linear-gradient(#ffab52,#e87829);border-radius:18px;box-shadow:inset 0 1px 0 #ffce95;transition:width .45s}
+.foxly-progress-label{position:absolute;inset:0;display:grid;place-items:center;color:white;font-size:13px;font-weight:1000;letter-spacing:.025em;text-shadow:0 1px 2px #412e1b80}
 .foxly-progress-info{display:flex;justify-content:space-between;align-items:center;gap:5px;font-weight:900;line-height:1.2}
 .foxly-time-button{font:inherit;font-weight:900;font-size:13px;min-height:44px;background:none;border:0;text-align:left;color:var(--ink);cursor:pointer}
 .foxly-time-button small{font-size:10px;font-weight:800}
-#ring-pct{color:var(--green);font-size:14px;white-space:nowrap}
+.foxly-progress-percent{color:var(--green);font-size:14px;white-space:nowrap}
 #splash .goal-banner{margin:0;padding:7px 10px;background:var(--terra-lt);border-color:#5a9a52;border-radius:10px;justify-content:center}
 #splash .goal-banner-title{margin:0;font-size:13px;color:var(--terra-dk)}
 .foxly-mode{position:relative;isolation:isolate;display:flex;align-items:center;gap:12px;width:100%;margin:0;
@@ -199,7 +199,7 @@ body:has(#splash.active){
  .foxly-mode-copy span{font-size:13px}
 }
 @media(min-width:650px){.foxly-home{margin-top:24px;padding-bottom:38px}}
-@media(prefers-reduced-motion:reduce){#foxly-progress-fill{transition:none}.foxly-home button:active{transform:none}}
+@media(prefers-reduced-motion:reduce){.foxly-progress-fill{transition:none}.foxly-home button:active{transform:none}}
 
 /* The achievement panel mirrors the daily progress frame, swapping orange
    and green. It reuses the saved learner's existing day and examination data. */
@@ -282,15 +282,11 @@ body:has(:is(#learn-home,#foxly-weak-chapters,#mode-select,#lesson-select,#pract
  font-size:12px;font-weight:900;gap:4px;
 }
 :is(#learn-home,#mode-select,#lesson-select,#grammar-view,#foxly-weak-chapters) .sec-title{color:var(--ink2);font-weight:900;margin:16px 14px 9px}
-#learn-home .mini-timer{
- margin:13px 12px 14px;border:3px solid light-dark(#e8843d,#be783f);border-radius:17px;
- background:linear-gradient(light-dark(#fff9e8,#3f3627),light-dark(#fff0cc,#332d23));
- box-shadow:0 3px 0 #c45f2426,0 5px 10px #69411325;padding:10px;
-}
-#mini-prog-learn{stroke:#e87829}
-#learn-home .mini-ring-wrap circle:first-child{stroke:#579a46}
-#learn-home .mini-title{font-weight:1000;color:var(--ink)}
-#learn-home .mini-time{color:var(--green)}
+/* Every daily progress card uses the same component, including practice. */
+.foxly-daily-in-view{margin:22px 14px 14px;flex-shrink:0}
+.foxly-time-readout{display:flex;align-items:center;gap:3px;cursor:default}
+#marcela-save-status[hidden]{display:none!important}
+@media(max-width:360px){.foxly-daily-in-view{margin-inline:10px}}
 #learn-home #learn-ch-list.bento-grid{display:grid;grid-template-columns:minmax(0,1fr);padding:0 12px 22px;gap:13px}
 #learn-home #learn-ch-list .bento-grid{grid-template-columns:minmax(0,1fr);padding:0;gap:12px}
 #learn-home #learn-ch-list .bento-card{
@@ -370,9 +366,6 @@ body:has(:is(#learn-home,#foxly-weak-chapters,#mode-select,#lesson-select,#pract
 #practice :is(.btn-close,.p-end-btn){min-height:44px;border-radius:20px;color:#fffdf0;background:var(--foxly-orange-surface);box-shadow:var(--foxly-plastic-orange);opacity:1;font-weight:900}
 #practice .btn-close{width:44px}
 #practice .p-end-btn{padding:5px 10px}
-#practice .p-timer-strip{margin:7px 12px 0;border:2px solid light-dark(#e8843d,#be783f);border-radius:14px;padding:7px 9px;background:var(--foxly-paper);box-shadow:var(--foxly-paper-shadow)}
-#practice .p-timer-text{font-weight:900;opacity:1;text-transform:none;letter-spacing:0;font-size:11px}
-#practice .p-timer-val{color:var(--green)}
 #practice .p-mode-lbl{padding:12px 9px 5px;background:none;border:0;color:var(--ink2);opacity:1;overflow-wrap:anywhere}
 #practice #p-content{background:none;padding:12px 0 28px;min-width:0}
 #practice :is(.p-card,.typing-q,.fitb-sent,.clock-display,.gt-practice-wrap,.fc-front,.result-wrap){
@@ -427,7 +420,6 @@ body:has(:is(#learn-home,#foxly-weak-chapters,#mode-select,#lesson-select,#pract
 @media(max-width:360px){
  :is(#learn-home,#foxly-weak-chapters,#mode-select,#lesson-select,#practice,#grammar-view,#translator-view).active{width:calc(100% - 14px);margin-top:7px;border-radius:21px}
  #practice .p-end-btn{padding-inline:7px}
- #practice .p-timer-text{font-size:10px}
  #learn-home #learn-ch-list .bento-name{font-size:16px}
  .foxly-home{padding-bottom:23px}
 }
@@ -475,7 +467,7 @@ body:has(:is(#learn-home,#foxly-weak-chapters,#mode-select,#lesson-select,#pract
 
 /* Exactly at the 90-minute goal, even the track border is orange. The
    attribute is set to 100 only when the full daily target was reached. */
-#foxly-progress[aria-valuenow="100"]{
+.foxly-progress-track[aria-valuenow="100"]{
  background:linear-gradient(#ffab52,#e87829);
  border-color:#ce621e;
  box-shadow:inset 0 1px 3px #a7522550;

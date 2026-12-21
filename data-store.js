@@ -22,21 +22,31 @@
     catch(_){return progressClient||crypto.randomUUID();}
   }
   const statusId='marcela-save-status';
-  let refreshWarning=null;
+  let refreshWarning=null, statusTimer=null, lastWarning=null, lastWarningAt=0;
+  function hideStatus(reset=false){
+    if(statusTimer!==null){clearTimeout(statusTimer);statusTimer=null;}
+    const box=document.getElementById(statusId);
+    if(box){box.textContent='';box.hidden=true;}
+    if(reset){lastWarning=null;lastWarningAt=0;refreshWarning=null;}
+  }
   function status(message,error=false) {
-    refreshWarning=null;
+    // Successful background connections and saves must never interrupt learning.
+    if(!error){hideStatus(true);return false;}
+    // Failed automatic retries must not keep the notice on screen indefinitely.
+    const now=Date.now();
+    if(lastWarning===message&&now-lastWarningAt<60000)return false;
+    lastWarning=message;lastWarningAt=now;refreshWarning=null;
+    if(statusTimer!==null)clearTimeout(statusTimer);
     let box=document.getElementById(statusId);
-    if(!box){box=document.createElement('div');box.id=statusId;box.setAttribute('role','status');
-      box.style.cssText='position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);left:12px;right:12px;z-index:20000;background:white;border-radius:12px;padding:10px 14px;box-shadow:0 2px 14px #0002;font:700 14px Nunito,system-ui';document.body.append(box);}
+    if(!box){box=document.createElement('div');box.id=statusId;box.setAttribute('role','status');box.setAttribute('aria-live','polite');
+      box.style.cssText='position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);left:12px;right:12px;max-width:436px;margin-inline:auto;z-index:20000;background:#fff9e8;border:1px solid #e8843d;border-radius:12px;padding:10px 14px;box-shadow:0 2px 14px #0002;font:700 13px Nunito,system-ui;pointer-events:none';document.body.append(box);}
     box.hidden=false;
-    box.textContent=message;box.style.color=error?'#b42318':'#176b3a';
+    box.textContent=message;box.style.color='#b42318';
+    statusTimer=setTimeout(()=>hideStatus(),3500);
+    return true;
   }
   function clearRefreshWarning(){
-    const box=document.getElementById(statusId);
-    if(refreshWarning && box===refreshWarning.box && box.textContent===refreshWarning.message){
-      box.textContent='';
-      box.hidden=true;
-    }
+    if(refreshWarning && lastWarning===refreshWarning.message)hideStatus(true);
     refreshWarning=null;
   }
   async function request(path,options={},missingAllowed=false) {
@@ -184,12 +194,12 @@
       personal=pending.progress;
       if(config.provider!=='supabase'&&user().role==='admin')chapters=pending.chapters;
       dirty=true;conflicted=user().role==='admin'&&pending.baseVersion!==baseVersion&&JSON.stringify(pending.chapters)!==baseSignature;
-      status(conflicted?'Lokale Änderungen und Cloud-Stand unterscheiden sich. Bitte vor weiteren Änderungen abgleichen.':'Es gibt noch nicht übertragene Änderungen auf diesem Gerät.',true);
+      if(conflicted)status('Lokale Änderungen und Cloud-Stand unterscheiden sich. Bitte vor weiteren Änderungen abgleichen.',true);
     }
     _cache={...progressOf(personal),chapters:withAdditions(chapters,additions)};
     if(typeof window.normalizeAppDataSeniorQA==='function')window.normalizeAppDataSeniorQA();
     writeLocal(LS_KEY,_cache);
-    if(!pending){status('Mit der Datenbank verbunden.');if(importLegacy)await save(_cache);}
+    if(!pending){hideStatus(true);if(importLegacy)await save(_cache);}
     else if(!conflicted)void drainPending();
   }
   async function persistSnapshot(snapshot){
@@ -216,7 +226,7 @@
           await persistSnapshot(snapshot);
           if(snapshot.legacyKey)clearPending(snapshot.legacyKey);
           if(memoryPending===snapshot){
-            clearPending(key);memoryPending=null;dirty=false;status('Änderungen online gespeichert.');
+            clearPending(key);memoryPending=null;dirty=false;hideStatus(true);
           }
         }
         return !memoryPending;
@@ -244,7 +254,7 @@
   async function retryPending(){
     await saving;
     const pending=activePending();
-    if(!pending){status('Alle Änderungen sind gespeichert.');return true;}
+    if(!pending){hideStatus(true);return true;}
     if(pending.owner&&pending.owner!==user()?.uid)return false;
     if(conflicted){
       const remote=await getBase(),sig=JSON.stringify(remote.chapters);
@@ -402,8 +412,7 @@
         const message=rendering
           ? 'Daten geladen. Die Anzeige konnte nicht aktualisiert werden.'
           : 'Aktualisierung fehlgeschlagen. Die geladenen Inhalte bleiben nutzbar. Foxly versucht es erneut.';
-        status(message,true);
-        refreshWarning={box:document.getElementById(statusId),message};
+        if(status(message,true))refreshWarning={message};
       }
       finally{syncing=false;}
   }

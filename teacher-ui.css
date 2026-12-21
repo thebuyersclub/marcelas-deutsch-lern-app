@@ -14,7 +14,7 @@ html:has(#teacher-view.active), body:has(#teacher-view.active) {
   color: light-dark(#202222,#f7f7f7);
   font: 16px/1.45 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
-body:has(#teacher-view.active) > :is(#marcela-signout, #marcela-save-status) { display: none; }
+body:has(#teacher-view.active) > #marcela-signout { display: none; }
 #teacher-view .teacher-wrap {
   display: flex;
   flex: 1;

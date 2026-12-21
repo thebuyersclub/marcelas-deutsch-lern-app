@@ -566,8 +566,8 @@ textarea.fc{resize:vertical;min-height:68px}
 [data-theme="dark"] .tr-out-box { background: var(--sur2); border-color: var(--sep); }
 [data-theme="dark"] .p-prog-bar { background: var(--sep); }
 </style>
-<link rel="stylesheet" href="teacher-ui.css?v=20261221-competence">
-<link rel="stylesheet" href="foxly-design.css?v=20261221-compact-special">
+<link rel="stylesheet" href="teacher-ui.css?v=20261221-quiet-sync">
+<link rel="stylesheet" href="foxly-design.css?v=20261221-daily-unified">
 </head>
 <body>
 
@@ -648,14 +648,14 @@ textarea.fc{resize:vertical;min-height:68px}
         <div class="foxly-daily-row">
           <div class="foxly-daily-main">
             <div class="foxly-progress-track" id="foxly-progress" role="progressbar" aria-label="Tagesziel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-              <div id="foxly-progress-fill"></div>
-              <span id="foxly-progress-label">TAGESZIEL</span>
+              <div class="foxly-progress-fill" id="foxly-progress-fill"></div>
+              <span class="foxly-progress-label" id="foxly-progress-label">TAGESZIEL</span>
             </div>
             <div class="foxly-progress-info">
               <button type="button" onclick="_sq(1)" class="foxly-time-button" aria-label="Heutige Lernzeit">
                 <span id="ring-time">00:00</span><small> von 90 min</small>
               </button>
-              <strong id="ring-pct">0%</strong>
+              <strong class="foxly-progress-percent" id="ring-pct">0%</strong>
             </div>
             <span id="s-total" hidden>0</span>
           </div>
@@ -730,16 +730,23 @@ textarea.fc{resize:vertical;min-height:68px}
     </div>
   </div>
   <div class="scroll">
-    <div class="mini-timer">
-      <svg class="mini-ring-wrap" width="46" height="46" viewBox="0 0 46 46">
-        <circle cx="23" cy="23" r="18" fill="none" stroke="light-dark(#E5E5EA,#555759)" stroke-width="5" transform="rotate(-90 23 23)"/>
-        <circle id="mini-prog-learn" cx="23" cy="23" r="18" fill="none" stroke="light-dark(#5c7185,#bdbdbd)" stroke-width="5" stroke-linecap="round" stroke-dasharray="113.1" stroke-dashoffset="113.1" transform="rotate(-90 23 23)" style="transition:stroke-dashoffset .8s"/>
-      </svg>
-      <div class="mini-info">
-        <div class="mini-title">Tagesziel — 90 Minuten</div>
-        <div class="mini-sub">Noch <span class="mini-time" id="mini-time-learn">90:00</span> übrig</div>
-      </div>
-    </div>
+      <section class="foxly-daily foxly-daily-in-view" aria-labelledby="foxly-daily-title-learn">
+        <h2 id="foxly-daily-title-learn" class="foxly-ribbon">★ &nbsp; Tagesfortschritt &nbsp; ★</h2>
+        <div class="foxly-daily-row">
+          <div class="foxly-daily-main">
+            <div class="foxly-progress-track" id="foxly-progress-learn" role="progressbar" aria-label="Tagesziel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="foxly-progress-fill" id="foxly-progress-fill-learn"></div>
+              <span class="foxly-progress-label" id="foxly-progress-label-learn">TAGESZIEL</span>
+            </div>
+            <div class="foxly-progress-info">
+              <div class="foxly-time-button foxly-time-readout">
+                <span id="ring-time-learn">00:00</span><small> von 90 min</small>
+              </div>
+              <strong class="foxly-progress-percent" id="ring-pct-learn">0%</strong>
+            </div>
+          </div>
+        </div>
+      </section>
     <div class="sec-title">Kapitel wählen</div>
     <div class="ch-list" id="learn-ch-list"></div>
   </div>
@@ -757,16 +764,23 @@ textarea.fc{resize:vertical;min-height:68px}
     </div>
   </div>
   <div class="scroll">
-    <div class="mini-timer">
-      <svg class="mini-ring-wrap" width="46" height="46" viewBox="0 0 46 46">
-        <circle cx="23" cy="23" r="18" fill="none" stroke="light-dark(#E5E5EA,#555759)" stroke-width="5" transform="rotate(-90 23 23)"/>
-        <circle id="mini-prog-home" cx="23" cy="23" r="18" fill="none" stroke="light-dark(#5c7185,#bdbdbd)" stroke-width="5" stroke-linecap="round" stroke-dasharray="113.1" stroke-dashoffset="113.1" transform="rotate(-90 23 23)" style="transition:stroke-dashoffset .8s"/>
-      </svg>
-      <div class="mini-info">
-        <div class="mini-title">Tagesziel — 90 Minuten</div>
-        <div class="mini-sub">Noch <span class="mini-time" id="mini-time-home">90:00</span> übrig</div>
-      </div>
-    </div>
+      <section class="foxly-daily foxly-daily-in-view" aria-labelledby="foxly-daily-title-home">
+        <h2 id="foxly-daily-title-home" class="foxly-ribbon">★ &nbsp; Tagesfortschritt &nbsp; ★</h2>
+        <div class="foxly-daily-row">
+          <div class="foxly-daily-main">
+            <div class="foxly-progress-track" id="foxly-progress-home" role="progressbar" aria-label="Tagesziel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="foxly-progress-fill" id="foxly-progress-fill-home"></div>
+              <span class="foxly-progress-label" id="foxly-progress-label-home">TAGESZIEL</span>
+            </div>
+            <div class="foxly-progress-info">
+              <div class="foxly-time-button foxly-time-readout">
+                <span id="ring-time-home">00:00</span><small> von 90 min</small>
+              </div>
+              <strong class="foxly-progress-percent" id="ring-pct-home">0%</strong>
+            </div>
+          </div>
+        </div>
+      </section>
     <div class="sec-title">Meine Kapitel</div>
     <div class="ch-list" id="admin-ch-list"></div>
   </div>
@@ -1110,11 +1124,23 @@ textarea.fc{resize:vertical;min-height:68px}
     <div class="p-count" id="p-count">0 / 0</div>
     <button class="p-end-btn" onclick="showResult()">Beenden</button>
   </div>
-  <div class="p-timer-strip">
-    <span style="font-size:15px">⏱️</span>
-    <span class="p-timer-text">Tagesziel — 90 Minuten</span>
-    <span class="p-timer-val" id="p-timer-val">90:00 übrig</span>
-  </div>
+      <section class="foxly-daily foxly-daily-in-view" aria-labelledby="foxly-daily-title-practice">
+        <h2 id="foxly-daily-title-practice" class="foxly-ribbon">★ &nbsp; Tagesfortschritt &nbsp; ★</h2>
+        <div class="foxly-daily-row">
+          <div class="foxly-daily-main">
+            <div class="foxly-progress-track" id="foxly-progress-practice" role="progressbar" aria-label="Tagesziel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="foxly-progress-fill" id="foxly-progress-fill-practice"></div>
+              <span class="foxly-progress-label" id="foxly-progress-label-practice">TAGESZIEL</span>
+            </div>
+            <div class="foxly-progress-info">
+              <div class="foxly-time-button foxly-time-readout">
+                <span id="ring-time-practice">00:00</span><small> von 90 min</small>
+              </div>
+              <strong class="foxly-progress-percent" id="ring-pct-practice">0%</strong>
+            </div>
+          </div>
+        </div>
+      </section>
   <div class="p-mode-lbl" id="p-mode-lbl">Karteikarte</div>
   <div id="p-content"></div>
 </div>
@@ -1582,39 +1608,24 @@ function fmt(s) {
 
 function refreshTimers() {
   const done = secsToday();
-  const rem = Math.max(0, GOAL_SECS - done);
   const pct = Math.max(0, Math.min(1, done / GOAL_SECS));
   // The rounded display must not claim completion before the exact goal.
   const displayPct = pct >= 1 ? 100 : Math.min(99, Math.round(pct * 100));
-
-  // Splash ring (r=28, circ=175.9)
-  const rp = document.getElementById('ring-prog');
-  if (rp) rp.style.strokeDashoffset = 175.9 * (1 - pct);
-  const rt = document.getElementById('ring-time');
-  // FIX: Der große Tagesziel-Kreis zeigt die gelernte Zeit des heutigen Tages, nicht die Restzeit.
-  if (rt) rt.textContent = fmt(done);
-  const rpct = document.getElementById('ring-pct');
-  if (rpct) rpct.textContent = displayPct + '%';
-  const fill = document.getElementById('foxly-progress-fill');
-  if (fill) fill.style.width = (pct * 100) + '%';
-  const progress = document.getElementById('foxly-progress');
-  if (progress) progress.setAttribute('aria-valuenow', String(displayPct));
-  const label = document.getElementById('foxly-progress-label');
-  if (label) label.textContent = pct >= 1 ? 'ZIEL ERREICHT!' : 'TAGESZIEL';
+  ['', '-learn', '-home', '-practice'].forEach(suffix => {
+    const time = document.getElementById('ring-time' + suffix);
+    if (time) time.textContent = fmt(done);
+    const percent = document.getElementById('ring-pct' + suffix);
+    if (percent) percent.textContent = displayPct + '%';
+    const fill = document.getElementById('foxly-progress-fill' + suffix);
+    if (fill) fill.style.width = (pct * 100) + '%';
+    const progress = document.getElementById('foxly-progress' + suffix);
+    if (progress) progress.setAttribute('aria-valuenow', String(displayPct));
+    const label = document.getElementById('foxly-progress-label' + suffix);
+    if (label) label.textContent = pct >= 1 ? 'ZIEL ERREICHT!' : 'TAGESZIEL';
+  });
   const gb = document.getElementById('goal-banner');
   if (gb) gb.classList.toggle('show', pct >= 1);
 
-  // Mini rings
-  ['home', 'learn'].forEach(id => {
-    const mp = document.getElementById('mini-prog-' + id);
-    if (mp) { mp.style.strokeDashoffset = 113.1 * (1 - pct); mp.style.stroke = pct >= 1 ? 'light-dark(#34C759,#79a98a)' : 'light-dark(#5c7185,#bdbdbd)'; }
-    const mt = document.getElementById('mini-time-' + id);
-    if (mt) { mt.textContent = rem === 0 ? 'Ziel erreicht! 🎉' : fmt(rem); mt.classList.toggle('done', rem === 0); }
-  });
-
-  // Practice strip
-  const pv = document.getElementById('p-timer-val');
-  if (pv) { pv.textContent = rem === 0 ? 'Ziel erreicht! 🎉' : fmt(rem) + ' übrig'; pv.classList.toggle('done', rem === 0); }
 }
 
 // Learning-day streak for the achievement card; the existing goal streak in
@@ -3530,8 +3541,16 @@ async function init() {
   LS_KEY = 'marcela_test_v1_' + PROJECT_ID + '_' + signedInUser.uid;
   // No Firebase SDK needed — using REST API directly
 
-  // Load data
-  await loadData();
+  // Load the signed-in account; retry temporary database errors in the background.
+  for (;;) {
+    if (window.marcelaAuth.user()?.uid !== signedInUser.uid) return;
+    try { await loadData(); break; }
+    catch (_) {
+      if (window.marcelaAuth.user()?.uid !== signedInUser.uid) return;
+      window.marcelaData.status('Keine Verbindung zur Datenbank. Foxly versucht es erneut.', true);
+      await new Promise(resolve => setTimeout(resolve, 15000));
+    }
+  }
 
   // Hide loading
   document.getElementById('loading').style.display = 'none';
@@ -6642,7 +6661,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 </script>
 
 <script src="supabase-transport.js?v=20261105-chapter-additions1"></script>
-<script src="data-store.js?v=20261221-home-sync"></script>
+<script src="data-store.js?v=20261221-quiet-sync"></script>
 <script src="account-ui.js?v=20261221-home-sync"></script>
 <script src="chapter-groups.js?v=20261221-special"></script>
 <script src="study-evidence.js?v=20261221-adaptive1"></script>

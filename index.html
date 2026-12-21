@@ -567,7 +567,7 @@ textarea.fc{resize:vertical;min-height:68px}
 [data-theme="dark"] .p-prog-bar { background: var(--sep); }
 </style>
 <link rel="stylesheet" href="teacher-ui.css?v=20261221-competence">
-<link rel="stylesheet" href="foxly-design.css?v=20261221-loader">
+<link rel="stylesheet" href="foxly-design.css?v=20261221-goal">
 </head>
 <body>
 
@@ -1583,7 +1583,9 @@ function fmt(s) {
 function refreshTimers() {
   const done = secsToday();
   const rem = Math.max(0, GOAL_SECS - done);
-  const pct = Math.min(1, done / GOAL_SECS);
+  const pct = Math.max(0, Math.min(1, done / GOAL_SECS));
+  // The rounded display must not claim completion before the exact goal.
+  const displayPct = pct >= 1 ? 100 : Math.min(99, Math.round(pct * 100));
 
   // Splash ring (r=28, circ=175.9)
   const rp = document.getElementById('ring-prog');
@@ -1592,11 +1594,11 @@ function refreshTimers() {
   // FIX: Der große Tagesziel-Kreis zeigt die gelernte Zeit des heutigen Tages, nicht die Restzeit.
   if (rt) rt.textContent = fmt(done);
   const rpct = document.getElementById('ring-pct');
-  if (rpct) rpct.textContent = Math.round(pct * 100) + '%';
+  if (rpct) rpct.textContent = displayPct + '%';
   const fill = document.getElementById('foxly-progress-fill');
   if (fill) fill.style.width = (pct * 100) + '%';
   const progress = document.getElementById('foxly-progress');
-  if (progress) progress.setAttribute('aria-valuenow', String(Math.round(pct * 100)));
+  if (progress) progress.setAttribute('aria-valuenow', String(displayPct));
   const label = document.getElementById('foxly-progress-label');
   if (label) label.textContent = pct >= 1 ? 'ZIEL ERREICHT!' : 'TAGESZIEL';
   const gb = document.getElementById('goal-banner');

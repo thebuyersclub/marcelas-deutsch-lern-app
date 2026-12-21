@@ -2,13 +2,25 @@
 (function(){
  'use strict';
  const byId=id=>document.getElementById(id);
+ // This is a presentation-only stable partition. It never mutates the
+ // shared curriculum order or the learner's current chapter.
+ window.foxlyIsPregnancyChapter=function(chapter){
+  const name=String(chapter?.name||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  return /^(schwangerschaft\b|tehotenstvi\b)/.test(name);
+ };
+ window.foxlyOrderedChapters=function(chapters){
+  if(!Array.isArray(chapters))return [];
+  const normal=[],special=[];
+  for(const chapter of chapters)(window.foxlyIsPregnancyChapter(chapter)?special:normal).push(chapter);
+  return normal.concat(special);
+ };
  // Select a real chapter before entering the existing chapter-scoped weak mode.
  window.foxlyOpenWeakChapters=function(){
   const list=byId('foxly-weak-list');
   if(!list)return;
   list.replaceChildren();
   const state=typeof _cache==='object'&&_cache?_cache:{};
-  const chapters=Array.isArray(state.chapters)?state.chapters:[];
+  const chapters=window.foxlyOrderedChapters(state.chapters);
   const weak=Object.values(state.weak||{});
   if(!chapters.length){
    const empty=document.createElement('p');empty.className='no-ch';

@@ -5,19 +5,16 @@
   const user=window.marcelaAuth.user();
   const name=document.querySelector?.('.spl-name');
   if(user?.verified&&name)name.textContent=user.role==='admin'?'Michael':'Marcela';
-  if(!user?.verified||document.getElementById('account-tools'))return;
-  const box=document.createElement('div');box.id='account-tools';
-  box.style.cssText='margin:12px auto;padding:12px 12px 104px;max-width:680px;background:#fff;border-radius:14px;font-family:Nunito,system-ui';
-      document.getElementById('learn-home').querySelector('.scroll').append(box);
-      const retry=document.createElement('button');retry.type='button';retry.textContent='Lernstand erneut speichern';
-      retry.addEventListener('click',async()=>{retry.disabled=true;try{await window.marcelaData.retryPending();}catch(error){window.marcelaData.status(error.message,true);}finally{retry.disabled=false;}});box.append(retry);
-      const local=document.createElement('button');local.type='button';local.textContent='Lokalen Lernstand sichern';
-      local.addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(window.marcelaData.localBackup(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='marcela-lokaler-lernstand.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});box.append(local);
+  // The learner's progress syncs in the background. No recovery buttons
+  // are added to the chapter menu; the pending journal is retained on error.
+  document.getElementById('account-tools')?.remove();
  }
  const originalShow=window.showView;
  window.showView=function(id){
    if(['home','chapter-detail','new-chapter'].includes(id))id='learn-home';
-   const result=originalShow(id);install();return result;
+   const result=originalShow(id);install();
+   if(id==='splash'||id==='learn-home')void window.marcelaData.syncHome();
+   return result;
  };
  // Speichern ausschließlich mit dem beim Öffnen gewählten Kapitelkontext.
  window.saveTranslation=async function(type){

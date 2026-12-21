@@ -323,12 +323,7 @@ body:has(:is(#learn-home,#foxly-weak-chapters,#mode-select,#lesson-select,#pract
 }
 #learn-home #learn-ch-list details[data-chapter-group] summary{font-size:17px!important;color:var(--ink);overflow-wrap:anywhere}
 #learn-home #learn-ch-list details[data-chapter-group] summary span{color:var(--ink2)!important}
-#learn-home #account-tools{
- margin:0 12px 22px!important;padding:12px!important;border:1px solid var(--foxly-card-border);
- background:var(--foxly-paper)!important;box-shadow:var(--foxly-paper-shadow);
- display:flex;flex-direction:column;gap:9px;
-}
-#learn-home #account-tools button{border:1px solid var(--foxly-card-border);background:var(--terra-lt);color:var(--terra-dk);border-radius:17px;padding:10px;min-height:44px;font:inherit;font-weight:800}
+
 
 /* One compact, full-width glazed card per learning option, like the home
    screen's two learning buttons. The disabled state stays visibly disabled. */
@@ -485,3 +480,22 @@ body:has(:is(#learn-home,#foxly-weak-chapters,#mode-select,#lesson-select,#pract
  border-color:#ce621e;
  box-shadow:inset 0 1px 3px #a7522550;
 }
+
+/* Special topic: the original transparent mother-and-baby illustration
+   replaces the generic book glyph on the last, standalone chapter card. */
+#learn-home #learn-ch-list .bento-card.foxly-pregnancy-card{
+ display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;
+ text-align:center;gap:7px;padding:12px 14px 15px;
+}
+#learn-home #learn-ch-list .foxly-pregnancy-card::before{
+ content:"";display:block;width:min(100%,198px);height:clamp(146px,49vw,194px);
+ background-image:url("foxly-mother.webp?v=1");background-position:center;background-repeat:no-repeat;background-size:contain;
+ filter:drop-shadow(0 3px 2px #16443b45);
+}
+#learn-home #learn-ch-list .foxly-pregnancy-card .bento-ico-wrap{display:none}
+#learn-home #learn-ch-list .foxly-pregnancy-card .bento-info{width:100%;min-width:0}
+#learn-home #learn-ch-list .foxly-pregnancy-card .foxly-special-label{
+ display:inline-block;padding:4px 10px;margin-bottom:6px;border-radius:20px;
+ background:#fff3d4;color:#70411f;font-size:11px;font-weight:900;
+}
+#learn-home #learn-ch-list .foxly-pregnancy-card .bento-btn{margin-top:9px}

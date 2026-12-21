@@ -7,6 +7,7 @@
     const expanded=new Set(Array.from(container.querySelectorAll('details[data-chapter-group][open]')).map(el=>el.dataset.chapterGroup));
     const result=original(),groups=new Map();
     (_cache.chapters||[]).forEach(ch=>{
+      if(grid&&window.foxlyIsPregnancyChapter?.(ch))return; // Own standalone card, always last.
       const group=ch.specialGroup;
       if(!group||!/^[-a-z0-9]+$/.test(group.id))return;
       if(!groups.has(group.id))groups.set(group.id,{...group,chapters:[]});

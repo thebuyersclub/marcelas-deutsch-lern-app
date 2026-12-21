@@ -8,7 +8,7 @@
   let pollStarted=false, dirty=false, conflicted=false;
   let syncing=false;
   let progressClient='',progressSequence=0,progressAckSequence=0,progressAck=null;
-  let localRevision=0, memoryPending=null, draining=false, accountId=null;
+  let localRevision=0, memoryPending=null, draining=false, accountId=null, homeSync=null;
   const readPending=key=>{try{return JSON.parse(localStorage.getItem(key)||'null');}catch(_){return null;}};
   const writeLocal=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true;}catch(_){return false;}};
   const clearPending=key=>{try{localStorage.removeItem(key);}catch(_){}};
@@ -257,6 +257,34 @@
     memoryPending={...pending,owner:user()?.uid};
     return drainPending();
   }
+  // A return to either learner home flushes the existing account-scoped
+  // journal. No new record, learning event or server write for an unchanged
+  // snapshot. A conflicting or offline journal stays locally recoverable.
+  function syncHome(){
+    const account=user();
+    if(!account?.verified||account.uid!==accountId)return Promise.resolve(false);
+    const owner=account.uid;
+    if(homeSync?.owner===owner)return homeSync.promise;
+    const task=(async()=>{
+      await saving;
+      if(user()?.uid!==owner||accountId!==owner||!user()?.verified)return false;
+      const pending=activePending();
+      if(pending){
+        if(pending.owner&&pending.owner!==owner)return false;
+        if(conflicted)return false; // Never replace newer cloud content blindly.
+        memoryPending={...pending,owner};
+        return drainPending();
+      }
+      if(JSON.stringify(progressOf(_cache))!==progressSignature)return save(_cache);
+      return true;
+    })().catch(()=>{
+      if(user()?.uid===owner&&accountId===owner)status('Lernstand noch nicht online gespeichert. Foxly versucht es erneut.',true);
+      return false;
+    });
+    const entry={owner,promise:task};homeSync=entry;
+    void task.then(()=>{if(homeSync===entry)homeSync=null;});
+    return task;
+  }
   function localBackup(){return {savedAt:new Date().toISOString(),projectId:config.supabaseProjectId||config.firebaseProjectId,data:clone(_cache),pending:activePending()};}
   async function addEntry(type,de,cz,example='',chapterId){
     if(!chapterId||!baseChapters(_cache).some(ch=>ch.id===chapterId))throw new Error('Bitte zuerst ein gültiges Kapitel wählen.');
@@ -387,7 +415,7 @@
     document.addEventListener?.('visibilitychange',refreshWhenReady);
     window.addEventListener?.('online',refreshWhenReady);
   }
-  window.marcelaData=Object.freeze({load,save,retryPending,localBackup,addEntry,importBackup,appendChapterPackage,verifyAndArchive,exportContent,chaptersFromBackup,status});
+  window.marcelaData=Object.freeze({load,save,retryPending,syncHome,localBackup,addEntry,importBackup,appendChapterPackage,verifyAndArchive,exportContent,chaptersFromBackup,status});
   window.loadData=load;
   window.cloudLoad=load;
   window.cloudSave=save;

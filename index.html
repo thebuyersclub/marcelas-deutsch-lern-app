@@ -2150,8 +2150,14 @@ function renderLessonList() {
 // ═══════════════════════════════════════════════════════════
 //  WEAK SPOTS PRACTICE
 // ═══════════════════════════════════════════════════════════
+// Keep the full learner ledger available to study evidence and sync.
+function currentChapterWeak() {
+  if (!_curChId || !_cache?.weak) return {};
+  return Object.fromEntries(Object.entries(_cache.weak).filter(([,w]) =>
+    w && (w._chapterId || w.chId) === _curChId));
+}
 function updateWeakCount() {
-  const weak = _cache.weak || {};
+  const weak = currentChapterWeak();
   const count = Object.keys(weak).length;
   const lbl = document.getElementById('weak-count-lbl');
   const btn = document.getElementById('btn-weak');
@@ -2173,17 +2179,20 @@ function setPracticeModeTitle(de, cz) {
 }
 
 function startWeakPractice() {
-  const weak = _cache.weak || {};
+  const weak = currentChapterWeak();
   const keys = Object.keys(weak);
-  if (!keys.length) { showToast('Keine Schwachstellen — alles richtig!', 'ok'); return; }
+  if (!keys.length) { showToast('Keine Schwachstellen in diesem Kapitel.', 'ok'); return; }
 
-  // All weak items, no limit — loop until all mastered
+  // Current chapter only, no limit — loop until all mastered
   const items = keys.map(k => {
     const w = weak[k];
-    return { ...w, _weakKey: k };
+    return { ...w, _weakKey: k, _chapterId: _curChId, _dir: w._dir || w.dir || 'cz-de' };
   }).sort(() => Math.random() - 0.5);
 
   _pQ = items;
+  _strictLessonSequenceActive = false;
+  _pAllItems = items.slice(); _pOrigItems = items.slice(); _pChunkStart = 0;
+  _pTotalScore = 0; _pTotalCards = 0; _pRound = 1;
   _pI = 0; _pScore = 0; _pMode = 'weak'; _pFlipped = false;
   setPracticeModeTitle('Schwachstellen', practiceModeCzLabel('weak'));
   startTimer();
@@ -2194,21 +2203,22 @@ function startWeakPractice() {
 
 // Called after each weak answer — reload queue with remaining weak items
 function reloadWeakQueue() {
-  const weak = _cache.weak || {};
+  const weak = currentChapterWeak();
   const keys = Object.keys(weak);
   if (!keys.length) {
     // All mastered!
-    showToast('Alle Schwachstellen gemeistert!', 'ok');
+    showToast('Alle Schwachstellen in diesem Kapitel gemeistert!', 'ok');
     showResult();
     return;
   }
   // Rebuild queue from remaining weak items, shuffle
   const items = keys.map(k => {
     const w = weak[k];
-    return { ...w, _weakKey: k };
+    return { ...w, _weakKey: k, _chapterId: _curChId, _dir: w._dir || w.dir || 'cz-de' };
   }).sort(() => Math.random() - 0.5);
 
   _pQ = items;
+  _pAllItems = items.slice(); _pOrigItems = items.slice();
   _pI = 0;
   _pFlipped = false;
   const lbl = document.getElementById('p-mode-lbl');
@@ -2527,7 +2537,7 @@ function startModeSelect() {
   dis('typing', hasVocab || hasSent);
   dis('clock', true); // always available
   dis('grammar', (ch.grammar||[]).length > 0);
-  dis('weak', Object.keys(_cache.weak||{}).length > 0);
+  dis('weak', Object.keys(currentChapterWeak()).length > 0);
 
   const hints = [];
   if (!hasVocab && !hasSent) hints.push('Vokabeln oder Sätze hinzufügen für Karteikarten & Schreiben.');
@@ -3050,19 +3060,19 @@ function renderWeak(item, c) {
 
 function handleWeakResult(ok) {
   const item = _pQ[_pI];
-  if (!item || !item._weakKey) return;
+  if (!item || !item._weakKey || !Object.hasOwn(currentChapterWeak(),item._weakKey)) return;
   if (!_cache.weak) _cache.weak = {};
   if (ok) {
     if (_cache.weak[item._weakKey]) {
       _cache.weak[item._weakKey].rightStreak = (_cache.weak[item._weakKey].rightStreak || 0) + 1;
       if (_cache.weak[item._weakKey].rightStreak >= 2) {
         delete _cache.weak[item._weakKey];
-        const remaining = Object.keys(_cache.weak).length;
+        const remaining = Object.keys(currentChapterWeak()).length;
         showToast(remaining > 0 ? 'Gemeistert! Noch ' + remaining + ' übrig' : 'Alle gemeistert!', 'ok');
       }
     }
   } else {
-    if (_cache.weak[item._weakKey]) _cache.weak[item._weakKey].rightStreak = 0;
+    if (_cache.weak[item._weakKey]) Object.assign(_cache.weak[item._weakKey], {rightStreak:0, lastErrorAt:Date.now()});
   }
   save(_cache);
   updateWeakCount();
@@ -3102,42 +3112,46 @@ function showFeedback(ok, answer) {
 
 function trackWeakItem(item, ok, answer) {
   if (!_cache.weak) _cache.weak = {};
+  const chapterId = item._chapterId || item.chId || _curChId;
+  if (!chapterId) return;
   let key = '', weakEntry = null;
 
   if (item.ptype === 'vocab' || item.ptype === 'sentence') {
-    key = (_curChId||'') + '_' + (item.id||'') + '_' + (item._dir||'cz-de');
+    key = (chapterId||'') + '_' + (item.id||'') + '_' + (item._dir||'cz-de');
     weakEntry = {
-      mode: _pMode,          // flashcard, mc, typing
+      mode: item._lcMode || _pMode,          // flashcard, mc, typing
       ptype: item.ptype,
       dir: item._dir || 'cz-de',
       id: item.id,
-      chId: _curChId,
+      chId: chapterId,
       de: item.de, cz: item.cz, example: item.example || ''
     };
   } else if (item.ptype === 'order') {
-    key = (_curChId||'') + '_order_' + (item.id||'');
-    weakEntry = { mode: 'order', ptype: 'order', id: item.id, chId: _curChId, correct: item.correct };
+    key = (chapterId||'') + '_order_' + (item.id||'');
+    weakEntry = { mode: 'order', ptype: 'order', id: item.id, chId: chapterId, correct: item.correct };
   } else if (item.ptype === 'fill') {
-    key = (_curChId||'') + '_fill_' + (item.id||'');
-    weakEntry = { mode: 'fill', ptype: 'fill', id: item.id, chId: _curChId,
+    key = (chapterId||'') + '_fill_' + (item.id||'');
+    weakEntry = { mode: 'fill', ptype: 'fill', id: item.id, chId: chapterId,
       sentence: item.sentence, correct: item.correct, options: item.options };
   } else if (item.ptype === 'qa') {
-    key = (_curChId||'') + '_qa_' + (item.id||'');
-    weakEntry = { mode: 'qa', ptype: 'qa', id: item.id, chId: _curChId,
+    key = (chapterId||'') + '_qa_' + (item.id||'');
+    weakEntry = { mode: 'qa', ptype: 'qa', id: item.id, chId: chapterId,
       base: item.base, solution: item.solution };
   } else if (item.ptype === 'clock') {
-    key = 'clock_' + item.hours + '_' + item.minutes;
-    weakEntry = { mode: 'clock', ptype: 'clock', hours: item.hours, minutes: item.minutes };
+    key = chapterId + '_clock_' + item.hours + '_' + item.minutes;
+    weakEntry = { mode: 'clock', ptype: 'clock', chId: chapterId, hours: item.hours, minutes: item.minutes };
   } else {
     return;
   }
   if (!key || !weakEntry) return;
+  weakEntry.lastErrorAt = Date.now();
+  if (item.source_sentence_id) weakEntry.source_sentence_id = item.source_sentence_id;
 
   if (!ok) {
     if (!_cache.weak[key]) {
       _cache.weak[key] = { ...weakEntry, rightStreak: 0 };
     } else {
-      _cache.weak[key].rightStreak = 0;
+      Object.assign(_cache.weak[key], weakEntry, {rightStreak:0});
     }
   } else {
     if (_cache.weak[key]) {
@@ -4909,7 +4923,7 @@ window.startGlobalLessonCheck = function startGlobalLessonCheckStrictLessons() {
     const hasFill = arr(ch.lessons).some(l => l.type === 'fill');
     const hasQA = arr(ch.lessons).some(l => l.type === 'qa');
     const hasGrammar = arr(ch.grammar).length > 0 || arr(ch.grammarTables).length > 0;
-    const hasWeak = _cache && _cache.weak && Object.keys(_cache.weak).length > 0;
+    const hasWeak = _cache && _cache.weak && Object.keys(currentChapterWeak()).length > 0;
     const hasAny = hasChapterPracticeContent(ch);
     const dis = (id, ok) => { const el = byId('mode-' + id); if (el) el.classList.toggle('disabled', !ok); };
     dis('flashcard', hasVocab); dis('mc', hasVocab); dis('sentences', hasSent);
@@ -5185,7 +5199,7 @@ Ziel:
   window.renderLearnList=stableRenderLearnList;
   function ensureLessonSelectViewStable(){ if(byId('lesson-select'))return; var mode=byId('mode-select'); if(!mode||!mode.parentNode)return; var view=document.createElement('div'); view.className='view'; view.id='lesson-select'; view.innerHTML='<div class="navbar"><button class="btn-back" type="button" data-action="back-mode"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg> Zurück</button><span class="navbar-title" id="lesson-select-title">Lektion wählen</span><span></span></div><div class="scroll"><div style="padding:16px 16px 90px" id="lesson-select-list"></div></div>'; mode.insertAdjacentElement('afterend',view); }
   function setCardState(id,ok){ var el=byId('mode-'+id); if(!el)return; el.classList.toggle('disabled',!ok); el.style.pointerEvents=ok?'auto':''; }
-  function stableStartModeSelect(){ var ch=currentChapter(); if(!ch){ toast('Bitte zuerst ein Kapitel auswählen.'); stableOpenLearnHome(); return; } ensureLessonSelectViewStable(); var hasVocab=arr(ch.vocab).length>0,hasSent=arr(ch.sentences).length>0,hasOrder=arr(ch.lessons).some(function(l){return l&&l.type==='order';}),hasSentOrder=arr(ch.lessons).some(function(l){return l&&l.type==='sentence-order';}),hasFill=arr(ch.lessons).some(function(l){return l&&l.type==='fill';}),hasQA=arr(ch.lessons).some(function(l){return l&&l.type==='qa';}),hasGrammar=arr(ch.grammar).length>0||arr(ch.grammarTables).length>0,hasWeak=cache().weak&&Object.keys(cache().weak).length>0; setCardState('flashcard',hasVocab); setCardState('mc',hasVocab); setCardState('order',hasOrder); setCardState('sentorder',hasSentOrder); setCardState('fill',hasFill); setCardState('typing',hasVocab||hasSent); setCardState('qa',hasQA); setCardState('clock',true); setCardState('grammar',hasGrammar); setCardState('weak',hasWeak); setCardState('lessoncheck',hasAnyPracticeContent(ch)); var lc=byId('mode-lessoncheck'); if(lc)lc.setAttribute('data-action','lesson-check'); var hint=byId('mode-hint'); if(hint)hint.textContent=hasAnyPracticeContent(ch)?'':'Füge zuerst Inhalte in diesem Kapitel hinzu.'; if(typeof updateWeakCount==='function')updateWeakCount(); show('mode-select'); }
+  function stableStartModeSelect(){ var ch=currentChapter(); if(!ch){ toast('Bitte zuerst ein Kapitel auswählen.'); stableOpenLearnHome(); return; } ensureLessonSelectViewStable(); var hasVocab=arr(ch.vocab).length>0,hasSent=arr(ch.sentences).length>0,hasOrder=arr(ch.lessons).some(function(l){return l&&l.type==='order';}),hasSentOrder=arr(ch.lessons).some(function(l){return l&&l.type==='sentence-order';}),hasFill=arr(ch.lessons).some(function(l){return l&&l.type==='fill';}),hasQA=arr(ch.lessons).some(function(l){return l&&l.type==='qa';}),hasGrammar=arr(ch.grammar).length>0||arr(ch.grammarTables).length>0,hasWeak=cache().weak&&Object.keys(currentChapterWeak()).length>0; setCardState('flashcard',hasVocab); setCardState('mc',hasVocab); setCardState('order',hasOrder); setCardState('sentorder',hasSentOrder); setCardState('fill',hasFill); setCardState('typing',hasVocab||hasSent); setCardState('qa',hasQA); setCardState('clock',true); setCardState('grammar',hasGrammar); setCardState('weak',hasWeak); setCardState('lessoncheck',hasAnyPracticeContent(ch)); var lc=byId('mode-lessoncheck'); if(lc)lc.setAttribute('data-action','lesson-check'); var hint=byId('mode-hint'); if(hint)hint.textContent=hasAnyPracticeContent(ch)?'':'Füge zuerst Inhalte in diesem Kapitel hinzu.'; if(typeof updateWeakCount==='function')updateWeakCount(); show('mode-select'); }
   window.startModeSelect=stableStartModeSelect;
   function lessonNamesForMode(ch,mode){ if(mode==='flashcard'||mode==='mc'||mode==='typing')return[]; var typeMap={order:'order',sentorder:'sentence-order',fill:'fill',qa:'qa'},type=typeMap[mode]; if(!type)return[]; var names=[]; arr(ch.lessons).forEach(function(l){ if(l&&l.type===type){ var n=l.lessonName||l.lesson||l.name||'Standard'; if(names.indexOf(n)===-1)names.push(n); } }); return names; }
   function stableOpenLessonSelect(mode){ var ch=currentChapter(); if(!ch)return stableStartModeSelect(); ensureLessonSelectViewStable(); var title=byId('lesson-select-title'),list=byId('lesson-select-list'); if(title)title.textContent='Lektion wählen'; if(!list)return; var names=lessonNamesForMode(ch,mode); if(!names.length){ stableStartPractice(mode,null); return; } var html='<div class="ch-card" data-action="start-practice" data-mode="'+escText(mode)+'" data-lesson=""><div class="ch-body"><div class="ch-name">Alle gemeinsam</div><div class="ch-meta">Alle passenden Inhalte gemischt</div></div><div class="ch-arr">›</div></div>'; names.forEach(function(n){ html+='<div class="ch-card" data-action="start-practice" data-mode="'+escText(mode)+'" data-lesson="'+escText(n)+'"><div class="ch-body"><div class="ch-name">'+escText(n)+'</div><div class="ch-meta">Diese Lektion üben</div></div><div class="ch-arr">›</div></div>'; }); list.innerHTML=html; show('lesson-select'); }
@@ -5945,7 +5959,7 @@ Renderer und vorhandene Views bleiben erhalten.
     var dir=item._dir||'cz-de', showCZ=dir==='cz-de';
     var question=showCZ?item.cz:item.de, corr=showCZ?item.de:item.cz, poolKey=showCZ?'de':'cz';
     if(!question || !corr){ c.innerHTML='<div class="empty-msg">Multiple Choice konnte diese Frage nicht laden: unvollständige Vokabeldaten.</div><button class="btn-check" onclick="nextCard()">Weiter</button>'; return; }
-    var source=[], ch=chapterForItem(item); if(ch) source=source.concat(arr(ch.vocab)); if(source.length<4) chapters().forEach(function(x){ source=source.concat(arr(x.vocab)); });
+    var source=[], ch=chapterForItem(item); if(ch) source=source.concat(arr(ch.vocab)); if(!item._weakKey && source.length<4) chapters().forEach(function(x){ source=source.concat(arr(x.vocab)); });
     var wrong=source.filter(function(v){ return v && v.id!==item.id && v[poolKey] && String(v[poolKey])!==String(corr); }).map(function(v){return String(v[poolKey]);}).filter(function(v,i,a){return a.indexOf(v)===i;}).sort(function(){return Math.random()-.5;}).slice(0,3);
     while(wrong.length<3) wrong.push('—');
     var opts=wrong.concat([String(corr)]).sort(function(){return Math.random()-.5;});

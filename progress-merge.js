@@ -1,6 +1,11 @@
 /* Gemeinsame, versionsgeprüfte Zusammenführung persönlicher Lernstände. */
 (function(root){'use strict';const clone=v=>JSON.parse(JSON.stringify(v));
-  function progressOf(data){return {stats:data.stats||{},streak:data.streak||0,weak:data.weak||{},examRecords:data.examRecords||{},resets:data.resets||{},learningEvidence:data.learningEvidence||{},legacyImported:data.legacyImported===true,...(data._migration?{_migration:data._migration}:{})};}
+  const studyEvidence=()=>typeof module==='object'?require('./learning-evidence.js'):window.marcelaEvidence;
+  function durableStudy(data){
+    const evidence=studyEvidence();
+    return evidence?evidence.mergeStudyMemory(data.studyMemory,evidence.memoryFromEvents(data.learningEvidence)):data.studyMemory||{};
+  }
+  function progressOf(data){return {stats:data.stats||{},streak:data.streak||0,weak:data.weak||{},examRecords:data.examRecords||{},resets:data.resets||{},learningEvidence:data.learningEvidence||{},studyMemory:data.studyMemory||{},legacyImported:data.legacyImported===true,...(data._migration?{_migration:data._migration}:{})};}
   function mergeProgress(remote,baseline,local){
     const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
     function merge(r,b,l){
@@ -26,6 +31,8 @@
     for(const ledger of [remote.learningEvidence,local.learningEvidence])for(const event of Object.values(ledger||{})){
       if(event&&event.version===1&&typeof event.id==='string'&&Number.isFinite(event.ts)&&!observations.has(event.id))observations.set(event.id,event);
     }
+    const helper=studyEvidence();
+    out.studyMemory=helper?helper.mergeStudyMemory(durableStudy(remote),durableStudy(local)):{...remote.studyMemory,...local.studyMemory};
     out.learningEvidence=Object.fromEntries([...observations.values()].sort((a,b)=>b.ts-a.ts||a.id.localeCompare(b.id)).slice(0,500).map(e=>[e.id,e]));
     out.legacyImported=!!(remote.legacyImported||local.legacyImported);
     out.streak=0;const date=new Date();

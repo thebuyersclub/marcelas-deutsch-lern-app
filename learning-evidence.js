@@ -32,5 +32,40 @@
   const groups=new Map();for(const e of rows){const k=JSON.stringify([e.chapterId,e.table,e.contentId,e.dimension,e.direction,e.fingerprint]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(e);}
   return [...groups.values()].map(events=>{const latest=events[0],recent=events.slice(0,5),errors=recent.filter(e=>!e.correct).length;return {...latest,attempts:events.length,recentErrors:errors,signal:!latest.correct?(errors>=2?'repeated_difficulty':'check_again'):'recent_success'};});
  }
- const api={LIMIT,identity,dimension,fingerprint,observe,merge,summarize};if(typeof module==='object')module.exports=api;else root.marcelaEvidence=Object.freeze(api);
+ // Compact latest observation for each item, skill and direction. Keep it
+ // separately from the recent event log; no typed responses or chat messages.
+ function memoryKey(e){return JSON.stringify([e.chapterId,e.table,e.contentId,e.dimension,e.direction||'cz-de']);}
+ function memoryFromEvents(ledger){
+  return mergeStudyMemory(Object.fromEntries(summarize(ledger).reverse().map(e=>
+   [memoryKey(e),[e.ts,e.fingerprint,Number(e.correct),e.recentErrors]])));
+ }
+ function validMemory(key,row){
+  if(typeof key!=='string'||key.length>1200||!Array.isArray(row)||row.length!==4||
+   !Number.isFinite(row[0])||typeof row[1]!=='string'||!/^([a-f0-9]{16})$/.test(row[1])||
+   ![0,1].includes(row[2])||!Number.isInteger(row[3])||row[3]<0||row[3]>5)return false;
+  try{const id=JSON.parse(key);return Array.isArray(id)&&id.length===5&&id.every(x=>typeof x==='string'&&x.length>0&&x.length<=400);}catch{return false;}
+ }
+ function mergeStudyMemory(...memories){
+  const out=Object.create(null);
+  for(const memory of memories)for(const [key,row] of Object.entries(memory||{})){
+   if(!validMemory(key,row))continue;
+   const old=out[key];
+   if(!old||row[0]>old[0]||row[0]===old[0]&&(row[2]<old[2]||row[2]===old[2]&&row[3]>old[3]))
+    out[key]=row.slice();
+  }
+  return out;
+ }
+ function memoryObservations(memory){
+  const rows=[];
+  for(const [key,row] of Object.entries(memory||{})){
+   if(!validMemory(key,row))continue;
+   const [chapterId,table,contentId,dimension,direction]=JSON.parse(key);
+   const [ts,fingerprint,correct,recentErrors]=row;
+   rows.push({chapterId,table,contentId,dimension,direction,ts,fingerprint,correct:!!correct,recentErrors,
+    signal:correct?'recent_success':recentErrors>=2?'repeated_difficulty':'check_again',
+    assessment:dimension==='self_report'?'self_report':'legacy_checker',origin:'study'});
+  }
+  return rows.sort((a,b)=>b.ts-a.ts);
+ }
+ const api={LIMIT,identity,dimension,fingerprint,observe,merge,summarize,memoryFromEvents,mergeStudyMemory,memoryObservations};if(typeof module==='object')module.exports=api;else root.marcelaEvidence=Object.freeze(api);
 })(typeof window==='object'?window:globalThis);

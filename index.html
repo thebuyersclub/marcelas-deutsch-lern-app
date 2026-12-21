@@ -567,7 +567,7 @@ textarea.fc{resize:vertical;min-height:68px}
 [data-theme="dark"] .p-prog-bar { background: var(--sep); }
 </style>
 <link rel="stylesheet" href="teacher-ui.css?v=20261221-quiet-sync">
-<link rel="stylesheet" href="foxly-design.css?v=20261221-daily-unified">
+<link rel="stylesheet" href="foxly-design.css?v=20261221-daily-green-streak">
 </head>
 <body>
 
@@ -646,6 +646,11 @@ textarea.fc{resize:vertical;min-height:68px}
       <section class="foxly-daily" aria-labelledby="foxly-daily-title">
         <h2 id="foxly-daily-title" class="foxly-ribbon">★ &nbsp; Tagesfortschritt &nbsp; ★</h2>
         <div class="foxly-daily-row">
+          <div class="foxly-streak">
+            <span class="foxly-streak-star" aria-hidden="true">★</span>
+            <strong><span id="foxly-streak-days">0</span> <small>Tage</small></strong>
+            <small>Streak</small>
+          </div>
           <div class="foxly-daily-main">
             <div class="foxly-progress-track" id="foxly-progress" role="progressbar" aria-label="Tagesziel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <div class="foxly-progress-fill" id="foxly-progress-fill"></div>
@@ -733,6 +738,11 @@ textarea.fc{resize:vertical;min-height:68px}
       <section class="foxly-daily foxly-daily-in-view" aria-labelledby="foxly-daily-title-learn">
         <h2 id="foxly-daily-title-learn" class="foxly-ribbon">★ &nbsp; Tagesfortschritt &nbsp; ★</h2>
         <div class="foxly-daily-row">
+          <div class="foxly-streak">
+            <span class="foxly-streak-star" aria-hidden="true">★</span>
+            <strong><span id="foxly-streak-days-learn">0</span> <small>Tage</small></strong>
+            <small>Streak</small>
+          </div>
           <div class="foxly-daily-main">
             <div class="foxly-progress-track" id="foxly-progress-learn" role="progressbar" aria-label="Tagesziel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <div class="foxly-progress-fill" id="foxly-progress-fill-learn"></div>
@@ -767,6 +777,11 @@ textarea.fc{resize:vertical;min-height:68px}
       <section class="foxly-daily foxly-daily-in-view" aria-labelledby="foxly-daily-title-home">
         <h2 id="foxly-daily-title-home" class="foxly-ribbon">★ &nbsp; Tagesfortschritt &nbsp; ★</h2>
         <div class="foxly-daily-row">
+          <div class="foxly-streak">
+            <span class="foxly-streak-star" aria-hidden="true">★</span>
+            <strong><span id="foxly-streak-days-home">0</span> <small>Tage</small></strong>
+            <small>Streak</small>
+          </div>
           <div class="foxly-daily-main">
             <div class="foxly-progress-track" id="foxly-progress-home" role="progressbar" aria-label="Tagesziel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <div class="foxly-progress-fill" id="foxly-progress-fill-home"></div>
@@ -1127,6 +1142,11 @@ textarea.fc{resize:vertical;min-height:68px}
       <section class="foxly-daily foxly-daily-in-view" aria-labelledby="foxly-daily-title-practice">
         <h2 id="foxly-daily-title-practice" class="foxly-ribbon">★ &nbsp; Tagesfortschritt &nbsp; ★</h2>
         <div class="foxly-daily-row">
+          <div class="foxly-streak">
+            <span class="foxly-streak-star" aria-hidden="true">★</span>
+            <strong><span id="foxly-streak-days-practice">0</span> <small>Tage</small></strong>
+            <small>Streak</small>
+          </div>
           <div class="foxly-daily-main">
             <div class="foxly-progress-track" id="foxly-progress-practice" role="progressbar" aria-label="Tagesziel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <div class="foxly-progress-fill" id="foxly-progress-fill-practice"></div>
@@ -1650,6 +1670,7 @@ function refreshStats() {
   const streak = foxlyLearningStreak(stats);
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   set('s-streak', streak);
+  ['', '-learn', '-home', '-practice'].forEach(suffix => set('foxly-streak-days' + suffix, streak));
   set('s-total', Math.floor(total / 60));
   set('s-goals', goals);
 }

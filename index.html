@@ -26,17 +26,7 @@
   };
   apply();
   preference.addEventListener('change', apply);
-  document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('foxly-theme')?.addEventListener('click', () => {
-      const next = (manual || system()) === 'dark' ? 'light' : 'dark';
-      manual = next === system() ? null : next;
-      try {
-        if (manual) localStorage.setItem(key, manual);
-        else localStorage.removeItem(key);
-      } catch {}
-      apply();
-    });
-  }, {once:true});
+
 })();
 </script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgdmlld0JveD0iMCAwIDE4MCAxODAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCUiIHkxPSIwJSIgeDI9IjEwMCUiIHkyPSIxMDAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMDA3QUZGIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMzRDNzU5Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjE4MCIgaGVpZ2h0PSIxODAiIHJ4PSI0MCIgZmlsbD0idXJsKCNnKSIvPjx0ZXh0IHg9IjkwIiB5PSIxMTUiIGZvbnQtc2l6ZT0iOTAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPvCfh7rmqKs8L3RleHQ+PC9zdmc+">
@@ -46,7 +36,7 @@
 <script src="config.js?v=20261105-teacher1"></script>
 <script src="test-environment.js"></script>
 <script src="session-store.js"></script>
-<script src="auth-supabase.js?v=20261107-autofill"></script>
+<script src="auth-supabase.js?v=20261221-cockpit2"></script>
 <script src="supabase-content.js?v=20261105-1"></script>
 <script src="learning-evidence.js?v=20261221-adaptive1"></script>
 <script src="progress-merge.js?v=20261221-adaptive1"></script>
@@ -625,14 +615,32 @@ textarea.fc{resize:vertical;min-height:68px}
         <p class="foxly-welcome">Willkommen, <span class="spl-name" onclick="_sq(3)">Marcela</span>!</p>
       </header>
 
+      <section class="foxly-daily foxly-achievements" aria-labelledby="foxly-achievements-title">
+        <h2 id="foxly-achievements-title" class="foxly-ribbon">★ &nbsp; Letzte Erfolge &nbsp; ★</h2>
+        <div class="foxly-achievements-row">
+          <div class="foxly-achievement-stat">
+            <span class="foxly-streak-star" aria-hidden="true">★</span>
+            <strong><span id="s-streak">0</span> <small>Tage</small></strong>
+            <small>Streak · in Folge</small>
+          </div>
+          <div class="foxly-achievement-stat">
+            <span class="foxly-streak-star" aria-hidden="true">✓</span>
+            <strong id="s-goals">0</strong>
+            <small>Tagesziele erreicht</small>
+          </div>
+        </div>
+        <div id="horoscope-card" class="foxly-achievement-exam">
+          <div id="last-exam-card">
+            <span class="foxly-exam-label">Letzte Prüfung</span>
+            <strong id="last-exam-main">Noch keine</strong>
+            <small id="last-exam-sub">Noch keine Prüfung</small>
+          </div>
+        </div>
+      </section>
+
       <section class="foxly-daily" aria-labelledby="foxly-daily-title">
         <h2 id="foxly-daily-title" class="foxly-ribbon">★ &nbsp; Tagesfortschritt &nbsp; ★</h2>
         <div class="foxly-daily-row">
-          <button type="button" class="foxly-streak" onclick="_sq(0)" aria-label="Streak: Tage mit erreichtem Tagesziel">
-            <span class="foxly-streak-star" aria-hidden="true">★</span>
-            <span><strong id="s-streak">0</strong><small> Tage</small></span>
-            <small>Streak</small>
-          </button>
           <div class="foxly-daily-main">
             <div class="foxly-progress-track" id="foxly-progress" role="progressbar" aria-label="Tagesziel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <div id="foxly-progress-fill"></div>
@@ -689,20 +697,9 @@ textarea.fc{resize:vertical;min-height:68px}
         </form>
       </section>
 
-      <section class="foxly-home-extras" aria-label="Lernstatistik und Prüfungen">
-        <div id="horoscope-card" class="foxly-exam-tile">
-          <div id="last-exam-card">
-            <div>Letzte Prüfungen</div>
-            <strong id="last-exam-main">Noch keine</strong>
-            <small id="last-exam-sub">Noch keine Prüfung</small>
-          </div>
-        </div>
-        <div class="foxly-extra-stats">
-          <button type="button" onclick="_sq(2)"><strong id="s-goals">0</strong><span>Tagesziele</span></button>
-          <button type="button" onclick="confirmResetTimer()">Tageszeit<br>zurücksetzen</button>
-          <button type="button" id="foxly-theme">Hell / Dunkel</button>
-        </div>
-      </section>
+      <button type="button" class="foxly-weak foxly-signout" id="marcela-signout" hidden>
+        <span aria-hidden="true">↪</span><span><strong>ABMELDEN</strong><small>Odhlásit se</small></span><span aria-hidden="true">›</span>
+      </button>
     </main>
   </div>
 </div>
@@ -1613,12 +1610,26 @@ function refreshTimers() {
   if (pv) { pv.textContent = rem === 0 ? 'Ziel erreicht! 🎉' : fmt(rem) + ' übrig'; pv.classList.toggle('done', rem === 0); }
 }
 
+// Learning-day streak for the achievement card; the existing goal streak in
+// the stored stats remains unchanged. Today may still be in progress.
+function foxlyLearningStreak(stats, now = new Date()) {
+  const d = new Date(now);
+  const localKey = day => day.getFullYear() + '-' + String(day.getMonth()+1).padStart(2,'0') + '-' + String(day.getDate()).padStart(2,'0');
+  if (!(Number(stats[localKey(d)]) > 0)) d.setDate(d.getDate()-1);
+  let count = 0;
+  while (Number(stats[localKey(d)]) > 0) {
+    count++;
+    d.setDate(d.getDate()-1);
+  }
+  return count;
+}
+
 function refreshStats() {
   const stats = _cache.stats || {};
   // FIX: Das Feld „Min. heute“ darf nur den heutigen Tageswert anzeigen, nicht die Gesamtsumme.
   const total = secsToday();
   const goals = Object.values(stats).filter(v => v >= GOAL_SECS).length;
-  const streak = calcStreak();
+  const streak = foxlyLearningStreak(stats);
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   set('s-streak', streak);
   set('s-total', Math.floor(total / 60));
@@ -3735,15 +3746,7 @@ setTimeout(function(){
 
 function ensureLastGlobalExamContainer() {
   const card = document.getElementById('horoscope-card');
-  if (!card) return null;
-  card.removeAttribute('onclick');
-  card.style.cursor = 'default';
-  card.innerHTML = '<div id="last-exam-card" style="width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px">'
-    + '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--terra)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>'
-    + '<div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--ink3)">Letzte Prüfungen</div>'
-    + '<div id="last-exam-main" style="font-size:15px;font-weight:900;color:var(--ink);line-height:1.1">Noch keine</div>'
-    + '<div id="last-exam-sub" style="font-size:9.5px;font-weight:600;color:var(--ink3);line-height:1.35">Prüfungs-Simulation starten</div>'
-    + '</div>';
+  if (!card || !document.getElementById('last-exam-main') || !document.getElementById('last-exam-sub')) return null;
   return card;
 }
 
@@ -6639,7 +6642,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 <link rel="stylesheet" href="teacher-ui.css?v=20261221-competence">
 <script src="teacher-ui.js?v=20261221-competence"></script>
 <script src="daily-report.js?v=20261220-1"></script>
-<link rel="stylesheet" href="foxly-design.css?v=20261221-illustrated">
+<link rel="stylesheet" href="foxly-design.css?v=20261221-cockpit2">
 <script src="foxly-home.js?v=20261221-illustrated"></script>
 </body>
 </html>

@@ -36,12 +36,14 @@
   }
   if(channel) channel.onmessage = event => {if(event.data === 'logout') void signOut(false);};
   function showAccountControls() {
-    if(document.getElementById('marcela-signout')) return;
-    const button=document.createElement('button');
-    button.id='marcela-signout'; button.type='button'; button.textContent='Abmelden';
-    button.style.cssText='position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:12px;z-index:10000;background:#fff;color:#007AFF;border:1px solid #d1d1d6;border-radius:12px;padding:8px 12px;font:700 14px Nunito,system-ui,sans-serif';
+    // The verified account's actual logout action belongs on the home screen.
+    // No fixed-position duplicate, and no active control before sign-in.
+    const button=document.getElementById('marcela-signout');
+    if(!button||!session?.verified)return;
+    button.hidden=false;
+    if(button.dataset.bound==='true')return;
+    button.dataset.bound='true';
     button.addEventListener('click',()=>void signOut());
-    document.body.append(button);
   }
   async function restore() {
     if(session) return;

@@ -268,3 +268,15 @@ body:has(#teacher-view.active) > :is(#marcela-signout, #marcela-save-status) { d
   .foxly-order-line { margin-block: 1px; }
   .foxly-order-line .foxly-order-text { padding-inline: 8px; }
 }
+/* Learner-only competency profile; no extra activity tracking. */
+.foxly-bar .foxly-profile-button { font-size: 12px; line-height: 1.15; padding: 5px 2px; min-width: 44px; }
+.foxly-competence { width: min(91vw, 32rem); margin: auto; overflow: auto; color: light-dark(#202222,#f7f7f7); background: light-dark(#fafafa,#292c2e); }
+.foxly-competence h2 { margin: 0 0 .45rem; font-size: 1.35rem; }
+.foxly-competence h3 { margin: 0 0 .25rem; font-size: 1rem; line-height: 1.3; }
+.foxly-competence p { margin: .25rem 0; font-size: .88rem; line-height: 1.4; }
+.foxly-competence-note { color: light-dark(#555b60,#c1c6c9); }
+.foxly-competence-plan { padding: .8rem; margin-block: .8rem; border-radius: .75rem; background: light-dark(#eef1f0,#363c3b); }
+.foxly-competence-row { padding-block: .65rem; border-top: 1px solid light-dark(#dce0e2,#52595b); }
+.foxly-competence-row progress { width: 100%; height: .7rem; accent-color: light-dark(#377860,#9bc7b0); }
+.foxly-competence-close { width: 100%; margin-top: .5rem; }
+

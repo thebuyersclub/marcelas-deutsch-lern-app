@@ -1,6 +1,7 @@
 /* Persönlicher Unterricht: Antworten werden ausschließlich am Server bewertet. */
 (function(){'use strict';
  let view=null,owner=null,busy=false,generation=0,controller=null,audio=null,audioURL=null,speechGeneration=0,speechEnd=null,tick=null,lastTick=0,checkingState=false;
+ let profileDialog=null;
  let pendingAudio=false,pronunciationClip=null,pronunciationMessage='';
  let examResults=[],resultsOwner=null,resultsRequest=null,examResult=null,examAnswer='',recording=null,recorded=null;
  const skillLabels={reading:'Lesen',listening:'Hören',writing:'Schreiben',speaking:'Sprechen'};
@@ -10,9 +11,9 @@
  const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
  function button(label,action,secondary=false){const el=node('button',label,secondary?'teacher-button secondary':'teacher-button');el.type='button';el.disabled=busy;el.onclick=action;return el;}
  function stopSpeech(){speechGeneration++;if(speechEnd){speechEnd();speechEnd=null;}if(audio){audio.pause();audio=null;}if(audioURL){URL.revokeObjectURL(audioURL);audioURL=null;}}
- function clock(){const at=Date.now();if(lastTick&&user()?.uid===owner&&active()&&!document.hidden&&view?.status==='active'&&!view.exam&&!examResult){const delta=Math.min(5,Math.floor((at-lastTick)/1000));if(delta>0)window.addSecs?.(delta);}lastTick=at;}
+ function clock(){const at=Date.now();if(lastTick&&user()?.uid===owner&&active()&&!profileDialog&&!document.hidden&&view?.status==='active'&&!view.exam&&!examResult){const delta=Math.min(5,Math.floor((at-lastTick)/1000));if(delta>0)window.addSecs?.(delta);}lastTick=at;}
  function stopClock(){if(tick){clock();clearInterval(tick);tick=null;}lastTick=0;}
- function syncClock(){if(active()&&!document.hidden&&view?.status==='active'&&!view.exam&&!examResult){if(!tick){lastTick=Date.now();tick=setInterval(clock,4000);}}else stopClock();}
+ function syncClock(){if(active()&&!profileDialog&&!document.hidden&&view?.status==='active'&&!view.exam&&!examResult){if(!tick){lastTick=Date.now();tick=setInterval(clock,4000);}}else stopClock();}
  function content(){return document.getElementById('teacher-content');}
  function message(text){const el=document.getElementById('teacher-status');if(el)el.textContent=text;}
  function setBusy(value){busy=value;document.querySelectorAll('#teacher-view button').forEach(el=>el.disabled=value||el.dataset.orderBlocked==='true');content()?.setAttribute('aria-busy',String(value));}
@@ -279,7 +280,7 @@
   }catch(error){message(error.message);const retry=button('Erneut versuchen',load);retry.disabled=false;document.getElementById('teacher-retry').replaceChildren(retry);}finally{setBusy(false);syncClock();}
  }
  async function refreshCourse(){
-  if(!active()||document.hidden||!view||busy||checkingState||translating||recording||examAnswer||recorded||draft||selected.length)return;
+  if(!active()||profileDialog||document.hidden||!view||busy||checkingState||translating||recording||examAnswer||recorded||draft||selected.length)return;
   checkingState=true;
   const current=view;
   try{
@@ -587,6 +588,42 @@
    }
   }
  }
+ function openCompetence(){
+  if(profileDialog||busy||user()?.uid!==owner||!Array.isArray(view?.competence)||view.exam||examResult)return;
+  stopClock();stopSpeech();
+  const dialog=node('dialog',undefined,'foxly-exam-history foxly-competence');
+  profileDialog=dialog;
+  const heading=node('h2','Můj pokrok');heading.id='foxly-competence-title';
+  dialog.setAttribute('aria-labelledby',heading.id);
+  dialog.append(heading,node('p','Přehled podle různých procvičených úloh. Nejde o výsledek jazykové zkoušky. Úlohy s nápovědou a výběrem počítáme jinak než samostatné odpovědi.','foxly-competence-note'));
+  const close=button('Zavřít',()=>dialog.close(),true);close.classList.add('foxly-competence-close');
+  const current=view.practicePlan;
+  if(current){
+   const plan=node('section',undefined,'foxly-competence-plan');
+   plan.append(node('h3','Co právě procvičuji'),node('p',current.cz));
+   if(current.focus)plan.append(node('p','Zaměříme se také na: '+current.focus.cz+'.'));
+   if(Number.isFinite(current.activeMinutes))plan.append(node('p','Denní cíl: '+current.activeMinutes+' / '+current.goalMinutes+' min. (poslední synchronizace)'));
+   dialog.append(plan);
+  }
+  for(const skill of view.competence){
+   const row=node('section',undefined,'foxly-competence-row');
+   const title=node('h3',skill.cz+' · '+skill.de);
+   row.append(title);
+   if(skill.score==null){
+    row.append(node('p',skill.examples?'Zatím málo různých úloh ('+skill.examples+').':'Zatím neprocvičeno.'));
+   }else{
+    const meter=node('progress');meter.max=100;meter.value=skill.score;meter.setAttribute('aria-label',skill.cz);
+    row.append(meter,node('p','Orientační index: '+skill.score+' %'));
+   }
+   if(skill.examples)row.append(node('p','Různé úlohy: '+skill.examples+' · samostatně: '+skill.independent+
+    ' · s podporou / výběrem: '+skill.supported+' · k procvičení: '+skill.errors,'foxly-competence-note'));
+   if(skill.retained)row.append(node('p','Samostatně zvládnuto ve více dnech: '+skill.retained,'foxly-competence-note'));
+   dialog.append(row);
+  }
+  dialog.append(close);
+  dialog.onclose=()=>{profileDialog=null;dialog.remove();syncClock();};
+  document.body.append(dialog);dialog.showModal();
+ }
  function helpMenu(parent){
   const controls=node('div',undefined,'foxly-actions');
   const plus=button('+',()=>{
@@ -612,6 +649,7 @@
   controls.append(plus,panel);parent.append(controls);
  }
  function refreshHeader(){
+  document.getElementById('foxly-profile').hidden=translating||!!view?.exam||!!examResult||!Array.isArray(view?.competence);
   document.getElementById('foxly-clock').textContent=localTime(Date.now());
   document.getElementById('foxly-score').textContent=translating||view?.exam||examResult?'':view?.score==null?'— %':view.score+' %';
   document.getElementById('foxly-title').textContent=view?.exam||examResult?'Foxly · Prüfung':translating?'Übersetzer / Překlad':'Foxly – Spaß beim Lernen';
@@ -692,7 +730,7 @@
  }
  async function leave(target){
   if(translating){translating=false;render();return;}
-  if(busy)return;stopSpeech();stopClock();
+  if(busy)return;if(profileDialog)profileDialog.close();stopSpeech();stopClock();
   const inExam=!!view?.exam;pendingAudio=false;examResult=null;pronunciationClip=null;pronunciationMessage='';examAnswer='';
   if(!inExam&&view?.status==='active'&&user()?.uid===owner){setBusy(true);try{view=await request('event',{type:'pause'});}catch(_){/* Existing saved position remains resumable. */}finally{setBusy(false);}}
   history=[];translations=[];translationDraft='';translationBusy=false;
@@ -712,7 +750,7 @@
   clockLabel.id='foxly-clock';score.id='foxly-score';score.setAttribute('aria-label','Trefferquote');meta.append(clockLabel,score);
   const bar=node('div',undefined,'foxly-bar'),back=button('‹',()=>leave('home'),true);
   back.setAttribute('aria-label','Zurück');
-  const title=node('h1');title.id='foxly-title';bar.append(back,title);header.append(meta,bar);
+  const title=node('h1');title.id='foxly-title';const profile=button('Profil',openCompetence,true);profile.id='foxly-profile';profile.classList.add('foxly-profile-button');profile.setAttribute('aria-label','Můj pokrok – Lernprofil');profile.hidden=true;bar.append(back,title,profile);header.append(meta,bar);
   const box=node('main');box.id='teacher-content';box.setAttribute('role','log');box.setAttribute('aria-live','polite');
   const composer=node('div');composer.id='foxly-composer';
   const status=node('p');status.id='teacher-status';status.setAttribute('role','status');
@@ -722,7 +760,7 @@
    if(active()){
     if(!chatTimer)chatTimer=setInterval(()=>{refreshHeader();if(pruneHistory()&&!translating)render();},1000);
    }else{
-    stopSpeech();stopClock();clearRecording();pronunciationClip=null;pronunciationMessage='';clearInterval(chatTimer);chatTimer=null;
+    if(profileDialog)profileDialog.close();stopSpeech();stopClock();clearRecording();pronunciationClip=null;pronunciationMessage='';clearInterval(chatTimer);chatTimer=null;
     box.replaceChildren();composer.replaceChildren();history=[];translations=[];draft='';translationDraft='';
    }
   }).observe(page,{attributes:true,attributeFilter:['class']});

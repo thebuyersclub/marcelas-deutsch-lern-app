@@ -291,6 +291,12 @@ textarea.fc{resize:vertical;min-height:68px}
 .p-group-prog{text-align:center;font-size:11px;font-weight:800;color:var(--orange);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
 
 /* Flashcard */
+.fc-number{box-sizing:border-box;width:fit-content;max-width:94%;margin:0 auto 10px;padding:6px 16px;border:1px solid #78b9ad;background:#e4f7f1;color:#124e46;border-radius:14px;text-align:center;font-size:14px;line-height:1.35;font-weight:800}
+.fc-number.plural{background:#fff1d2;color:#843c09;border-color:#dfa54d}
+.fc-number span{display:block;font-size:13px;font-weight:700}
+.fc-wrap .fc-word{max-width:100%;overflow-wrap:anywhere;hyphens:auto}
+.fc-wrap .fc-word.fc-long{font-size:clamp(17px,5vw,22px)}
+.fc-wrap:has(.fc-long){min-height:242px}
 .fc-wrap{perspective:1100px;width:calc(100% - 32px);max-width:360px;aspect-ratio:3/2;cursor:pointer;margin:0 auto 18px}
 .fc-inner{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.4,0,.2,1);border-radius:20px}
 .fc-inner.flipped{transform:rotateY(180deg)}
@@ -2728,6 +2734,7 @@ function renderCard() {
     if (_pChunkStart >= _pAllItems.length) {
       // Full deck done — reshuffle and start over
       _pAllItems = _pAllItems.sort(() => Math.random() - 0.5);
+      if (_pMode === 'flashcard') _pAllItems = fcSingularFirst(_pAllItems);
       _pChunkStart = 0;
       showToast('Alle Karten durch! Neu gemischt…', 'ok');
     } else {
@@ -2754,6 +2761,40 @@ function renderCard() {
 }
 
 // FLASHCARD
+// Number refers to the German noun, including when Czech uses a plural-only form.
+// Only classify reviewed die-forms. Future vocabulary can supply grammaticalNumber.
+const fcPluralDE = new Set('Adressen|Anmeldeformulare|Anzeigen|Apotheken|Balkone|Balkons|Bauchschmerzen|Berufe|Betten|Bilder|Bleistifte|Blumen|Brillen|Bäder|Bücher|Büros|CD-Player|CDs|Cafés|Dachgeschosse|Dokumente|E-Mail-Adressen|Einbauküchen|Einfamilienhäuser|Erdgeschosse|Euro|Farben|Fenster|Fernseher|Flaschen|Formulare|Fotos|Geburtswehen|Geschäfte|Gärten|Haare|Handys|Hausnummern|Hefte|Herde|Herztöne|Häuser|Jacken|Jahre|Kassen|Kinderzimmer|Kindsbewegungen|Kitas|Kopfschmerzen|Kugelschreiber|Kulis|Küchen|Kühlschränke|Lampen|Laptops|Lineale|Lippen|Länder|Markierstifte|Mehrfamilienhäuser|Mieten|Mietgesuche|Mikrowellen|Muttersprachen|Möbel|Möbelhäuser|Nachwehen|Nationalitäten|Nebenkosten|Notizbücher|Opern|Pizzen|Plakate|Plätze|Portemonnaies|Postleitzahlen|Presswehen|Pässe|Quadratmeter|Radiergummis|Regale|Registrierkassen|Reisepässe|Restaurants|Rückenschmerzen|Scheren|Schlafzimmer|Schlüssel|Schokoladen|Schränke|Schwachstellen|Sehstörungen|Sessel|Sofas|Sprachen|Spülen|Spülmaschinen|Stifte|Stockwerke|Straßen|Stühle|Sätze|Tablets|Tafeln|Taschen|Tassen|Telefone|Telefonnummern|Teppiche|Terrassen|Tische|Türen|USB-Sticks|Uhren|Vorhänge|Vorwahlen|Vorwehen|Waschmaschinen|Wohnungen|Wohnzimmer|Wörter|Wörterbücher|Zentralheizungen|Zettel|Zimmer|Zähne|Eltern|Geschwister|Leute|Kinder'.split('|'));
+const fcFeminineDE = new Set('3-Zimmer-Wohnung|4-Zimmer-Wohnung|Ablehnung|Adresse|Allergie|Altenpflegerin|Angst|Anzeige|Apotheke|Arbeit|Atemnot|Atmung|Aufnahme|Aussprache|Austreibungsphase|Beckenendlage|Begleitperson|Binde|Blume|Blutabnahme|Blutgruppe|Blutung|Brille|Brustentzündung|Brustwarze|CD|Dolmetscherin|Dosierung|E-Mail-Adresse|Einbauküche|Einwilligung|Endstation|Entlassung|Erklärung|Erschöpfung|Eröffnungsphase|Fahrkarte|Farbe|Flasche|Friseurin|Fruchtblase|Frühgeburt|Geburtseinleitung|Geburtsstation|Geburtsurkunde|Geburtszange|Gebärmutter|Grammatik|Hausnummer|Hebamme|Heimat|Heirat|Infusion|Inkontinenz|Intensivstation|Jacke|Kaiserschnittnarbe|Karteikarte|Kasse|Kinderärztin|Kita|Kontrolluntersuchung|Krankengeschichte|Körperlänge|Küche|Lampe|Lektionsüberprüfung|Miete|Mikrowelle|Milch|Milchpumpe|Muttermilch|Muttermundöffnung|Muttersprache|Nabelklemme|Nabelpflege|Nabelschnur|Nachgeburtsphase|Nachsorge|Nadel|Naht|Nase|Nationalität|Nebenwirkung|Neonatologie|Neugeborenengelbsucht|Oper|Periduralanästhesie (PDA)|Pflegekraft|Pizza|Plazenta / der Mutterkuchen|Plazentalösung|Postleitzahl|Präeklampsie|Registrierkasse|Rückbildung|Rückbildungsgymnastik|Satzreihenfolge|Sauerstoffsättigung|Saugglocke|Scheide|Schere|Schmierblutung|Schokolade|Schwangerschaft|Schwangerschaftswoche|Schwellung|Schädellage|Seitenlage|Spinalanästhesie|Sprache|Spritze|Spüle|Spülmaschine|Stillberaterin|Straße|Säuglingsnahrung|Tafel|Tasche|Tasse|Taubheit|Telefonnummer|Terrasse|Thrombose|Tür|Uhr|Uhrzeit|Untersuchung|Urinprobe|Verkäuferin|Vermietung|Versicherung|Verspätung|Vollnarkose|Vorerkrankung|Vormilch / das Kolostrum|Vorwahl|Wange|Warmmiete|Waschmaschine|Wehe|Wehendauer|Windel|Wochenbettdepression|Wochenbettstation|Wohnung|Wohnungssuche|Wundheilung|Wundkontrolle|Zentralheizung|Zunge|e-card|frühere Geburt|informierte Einwilligung|starke Nachblutung|vaginale Geburt|vaginale Untersuchung|Ärztin|Übelkeit|örtliche Betäubung|Satz-Reihenfolge|Familie'.split('|'));
+function fcNumberDE(item) {
+  if (!item || item._sentenceMode || item.ptype === 'sentence') return '';
+  const de = String(item.de || '').trim().normalize('NFC');
+  if (item.grammaticalNumber === 'plural' || item.grammaticalNumber === 'singular') return item.grammaticalNumber;
+  if (/^(der|das) /.test(de)) return 'singular';
+  if (!de.startsWith('die ')) return '';
+  const noun = de.slice(4);
+  return fcPluralDE.has(noun) ? 'plural' : fcFeminineDE.has(noun) ? 'singular' : '';
+}
+// Interleave the already shuffled groups, keeping every card and its progress ID.
+function fcSingularFirst(deck) {
+  const sg = [], pl = [], other = [];
+  for (const card of deck) {
+    const n = fcNumberDE(card);
+    (n === 'plural' ? pl : n === 'singular' ? sg : other).push(card);
+  }
+  if (!sg.length || !pl.length) return deck;
+  let i = 0, j = 0, k = 0;
+  return deck.map(card => {
+    if (!fcNumberDE(card)) return other[k++];
+    return j < pl.length && (i === sg.length || (i > 0 && i % 3 === 0 && j < i / 3)) ? pl[j++] : sg[i++];
+  });
+}
+function fcNumberLabel(item) {
+  const n = fcNumberDE(item);
+  if (!n) return '';
+  return '<div class="fc-number ' + n + '" lang="de">Deutsch · ' +
+    (n === 'plural' ? 'Plural · Mehrzahl <span lang="cs">Množné číslo</span>' :
+    'Singular · Einzahl <span lang="cs">Jednotné číslo</span>') + '</div>';
+}
 function renderFlashcard(item, c) {
   _pFlipped = false;
   const dir = item._dir || 'cz-de';
@@ -2763,10 +2804,10 @@ function renderFlashcard(item, c) {
   const fb = showCZ ? '🇨🇿 Tschechisch' : '🇦🇹 Deutsch';
   const bb = showCZ ? '🇦🇹 Deutsch' : '🇨🇿 Tschechisch';
   c.innerHTML =
-    '<div class="fc-wrap" onclick="flipCard()">'
+    fcNumberLabel(item) + '<div class="fc-wrap" onclick="flipCard()">'
     + '<div class="fc-inner" id="the-card">'
-    + '<div class="fc-face fc-front"><div class="fc-badge">' + fb + '</div><div class="fc-word">' + esc(front) + '</div><div class="fc-tap">Tippen zum Aufdecken</div></div>'
-    + '<div class="fc-face fc-back"><div class="fc-badge">' + bb + '</div><div class="fc-word">' + esc(back) + '</div>'
+    + '<div class="fc-face fc-front"><div class="fc-badge">' + fb + '</div><div class="fc-word' + (String(front).length > 13 ? ' fc-long' : '') + '">' + esc(front) + '</div><div class="fc-tap">Tippen zum Aufdecken</div></div>'
+    + '<div class="fc-face fc-back"><div class="fc-badge">' + bb + '</div><div class="fc-word' + (String(back).length > 13 ? ' fc-long' : '') + '">' + esc(back) + '</div>'
     + (item.example ? '<div class="fc-ex">„' + esc(item.example) + '"</div>' : '')
     + '</div></div></div>'
     + '<div class="fc-btns" id="fc-btns" style="display:none">'
@@ -6252,7 +6293,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
   function ensureLessonSelectView(){ if(byId('lesson-select'))return; const mode=byId('mode-select'); if(!mode)return; const v=document.createElement('div'); v.className='view'; v.id='lesson-select'; v.innerHTML='<div class="navbar"><button class="btn-back" type="button" onclick="startModeSelect()">‹ Zurück</button><span class="navbar-title" id="lesson-select-title">Lektion wählen</span><span></span></div><div class="scroll"><div style="padding:16px 16px 90px" id="lesson-select-list"></div></div>'; mode.insertAdjacentElement('afterend',v); }
   window.openLessonSelect=function(mode){ normalizeApp(); const ch=getCurrentChapter(); if(!ch){toast('Bitte zuerst ein Kapitel auswählen.');return;} ensureLessonSelectView(); const all=itemsForMode(ch,mode); if(!all.length){toast('Keine Inhalte für diesen Modus.','err');return;} const names=[STANDARD_LESSON]; all.forEach(i=>{const n=lessonNameOf(i); if(n!==STANDARD_LESSON&&names.indexOf(n)<0)names.push(n);}); const title=byId('lesson-select-title'); if(title)title.textContent=(MODE_LABELS[mode]||mode)+' · Lektion wählen'; const list=byId('lesson-select-list'); if(!list)return; list.innerHTML='<div class="ch-card" data-senior-final-start="1" data-mode="'+html(mode)+'" data-lesson=""><div class="ch-body"><div class="ch-name">Alle gemeinsam</div><div class="ch-meta">'+all.length+' passende Einträge</div></div><div class="ch-arr">›</div></div>'+names.map(n=>{const cnt=all.filter(i=>lessonNameOf(i)===n).length; return '<div class="ch-card" data-senior-final-start="1" data-mode="'+html(mode)+'" data-lesson="'+html(n)+'"><div class="ch-body"><div class="ch-name">'+html(n)+'</div><div class="ch-meta">'+cnt+' Einträge</div></div><div class="ch-arr">›</div></div>';}).join(''); show('lesson-select'); };
   function applyDirection(items){ return arr(items).map(item=>{ if(item.ptype!=='vocab'&&item.ptype!=='sentence')return item; let d=(typeof _dir!=='undefined')?_dir:'cz-de'; if(d==='mixed')d=Math.random()<0.5?'cz-de':'de-cz'; return Object.assign({},item,{_dir:d}); }); }
-  window.startPractice=function(mode,lesson){ normalizeApp(); const ch=getCurrentChapter(); if(!ch){toast('Bitte zuerst ein Kapitel auswählen.');return;} let items=itemsForMode(ch,mode); if(lesson)items=items.filter(i=>lessonNameOf(i)===lesson); if(!items.length){toast('Keine Inhalte für diese Auswahl.','err');return;} items=applyDirection(items); const strict=['order','sentorder','fill'].indexOf(mode)>=0; try{_strictLessonSequenceActive=strict;}catch(e){} const deck=strict?items.slice():items.slice().sort(()=>Math.random()-.5); _pAllItems=deck;_pChunkStart=0;_pQ=strict?deck.slice():deck.slice(0,20);_pI=0;_pScore=0;_pFlipped=false;_pRound=1;_pOrigItems=_pQ.slice();_pTotalScore=0;_pTotalCards=0;_pMode=mode; try{_mistakeCount=0;_motivIdx=0;}catch(e){} const dirLabel=(typeof _dir!=='undefined')?(_dir==='cz-de'?'🇨🇿→🇦🇹':_dir==='de-cz'?'🇦🇹→🇨🇿':'↔'):''; if(typeof setPracticeModeTitle==='function')setPracticeModeTitle((MODE_LABELS[mode]||mode)+(lesson?' · '+lesson:' · alle Lektionen')+(dirLabel?' · '+dirLabel:''),typeof practiceModeCzLabel==='function'?practiceModeCzLabel(mode):''); if(typeof startTimer==='function')startTimer(); show('practice'); if(typeof refreshTimers==='function')refreshTimers(); if(typeof renderCard==='function')renderCard(); };
+  window.startPractice=function(mode,lesson){ normalizeApp(); const ch=getCurrentChapter(); if(!ch){toast('Bitte zuerst ein Kapitel auswählen.');return;} let items=itemsForMode(ch,mode); if(lesson)items=items.filter(i=>lessonNameOf(i)===lesson); if(!items.length){toast('Keine Inhalte für diese Auswahl.','err');return;} items=applyDirection(items); const strict=['order','sentorder','fill'].indexOf(mode)>=0; try{_strictLessonSequenceActive=strict;}catch(e){} const shuffled=strict?items.slice():items.slice().sort(()=>Math.random()-.5); const deck=mode==='flashcard'?fcSingularFirst(shuffled):shuffled; _pAllItems=deck;_pChunkStart=0;_pQ=strict?deck.slice():deck.slice(0,20);_pI=0;_pScore=0;_pFlipped=false;_pRound=1;_pOrigItems=_pQ.slice();_pTotalScore=0;_pTotalCards=0;_pMode=mode; try{_mistakeCount=0;_motivIdx=0;}catch(e){} const dirLabel=(typeof _dir!=='undefined')?(_dir==='cz-de'?'🇨🇿→🇦🇹':_dir==='de-cz'?'🇦🇹→🇨🇿':'↔'):''; if(typeof setPracticeModeTitle==='function')setPracticeModeTitle((MODE_LABELS[mode]||mode)+(lesson?' · '+lesson:' · alle Lektionen')+(dirLabel?' · '+dirLabel:''),typeof practiceModeCzLabel==='function'?practiceModeCzLabel(mode):''); if(typeof startTimer==='function')startTimer(); show('practice'); if(typeof refreshTimers==='function')refreshTimers(); if(typeof renderCard==='function')renderCard(); };
   function lessonCheckItems(ch){ let out=[]; ['flashcard','mc','sentences','order','sentorder','fill','typing','qa'].forEach(m=>itemsForMode(ch,m).forEach(i=>out.push(Object.assign({_lcMode:m},i)))); return out.sort(()=>Math.random()-.5); }
   window.lessonCheckItemsForChapter=ch=>lessonCheckItems(ch); window.lessonCheckItemsForAllChapters=function(){ let out=[]; chapters().forEach(ch=>lessonCheckItems(ch).forEach(i=>out.push(Object.assign({_chapterId:ch.id,_chapterName:ch.name||'Kapitel'},i)))); return out.sort(()=>Math.random()-.5); };
   function fmtDuration(ms){ const total=Math.max(0,Math.round((Number(ms)||0)/1000)),m=Math.floor(total/60),s=total%60; return m+':'+String(s).padStart(2,'0')+' min'; }

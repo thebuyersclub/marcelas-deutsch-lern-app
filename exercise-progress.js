@@ -1,8 +1,10 @@
-/* Foxly · learner-facing accuracy stars. Existing learning evidence is the
-   source of saved knowledge; this module does not collect typed answers. */
+/* Foxly · chapter mastery stars. Existing learning evidence is the source
+   of saved knowledge; this module does not collect typed answers. */
 (function(root){
   'use strict';
   const MODES=['flashcard','mc','order','sentences','sentorder','fill','typing','qa','clock','grammar','lessoncheck','weak'];
+  const FIXED_MODES=new Set(['flashcard','mc','order','sentences','sentorder','fill','typing','qa','grammar']);
+  const isMasteryMode=mode=>FIXED_MODES.has(mode==='gtable'?'grammar':mode);
   const percent=(right,total)=>total>0?Math.min(right===total?100:99,Math.max(0,Math.round(right/total*100))):null;
   const result=(right=0,total=0)=>({right,total,percent:percent(right,total)});
   const identityKey=(chapterId,table,id,dimension,fingerprint)=>
@@ -17,14 +19,27 @@
       const matching=rows.filter(e=>e.chapterId===chapter.id&&e.dimension==='clock'&&e.table==='clock');
       return result(matching.filter(e=>e.correct).length,matching.length);
     }
+    // Count each content item once, including unseen or not-yet-mastered
+    // items. Direction/attempt repetitions never increase the denominator.
     const keys=new Set();
+    let unidentified=0;
     for(const item of items||[]){
       const source=evidence.identity(item,chapter.id);
       const dimension=evidence.dimension(item,mode==='grammar'?'gtable':mode);
       if(source&&dimension)keys.add(identityKey(chapter.id,source.table,source.id,dimension,evidence.fingerprint(item)));
+      else unidentified++;
     }
     const matching=rows.filter(e=>keys.has(identityKey(e.chapterId,e.table,e.contentId,e.dimension,e.fingerprint)));
-    return result(matching.filter(e=>e.correct).length,matching.length);
+    if(!isMasteryMode(mode))return result(matching.filter(e=>e.correct).length,matching.length);
+    // Latest verdict across directions for the same card. A later error
+    // removes the card from the mastered count until it is answered correctly.
+    const latest=new Map();
+    for(const e of matching){
+      const key=identityKey(e.chapterId,e.table,e.contentId,e.dimension,e.fingerprint);
+      const old=latest.get(key);
+      if(!old||e.ts>old.ts||(e.ts===old.ts&&!e.correct&&old.correct))latest.set(key,e);
+    }
+    return result([...latest.values()].filter(e=>e.correct).length,keys.size+unidentified);
   }
   function examScore(record){
     if(!record||!Number.isFinite(Number(record.score))||!Number.isFinite(Number(record.total))||Number(record.total)<=0)return result();
@@ -60,7 +75,7 @@
     }
     function paint(el,stats,context){
       const value=stats.percent;
-      const label=value===null?'Noch nicht bewertet':stats.right+' von '+stats.total+' richtig ('+value+' %)';
+      const label=value===null?'Noch nicht bewertet':stats.right+' von '+stats.total+(context.includes('Lernstand')?' Aufgaben beherrscht (':' richtig (')+value+' %)';
       el.setAttribute('aria-label',context+': '+label);
       el.title=label;
       const badge=el.querySelector('.foxly-accuracy-star');
@@ -85,10 +100,10 @@
       }
       return historyScore(evidence,rows,ch,m,items??allItems(ch,m));
     }
-    function ensureCardStar(card,stats){
+    function ensureCardStar(card,stats,m){
       let star=card.querySelector('.foxly-accuracy');
       if(!star){star=createStar();card.append(star);card.classList.add('foxly-has-accuracy');}
-      paint(star,stats,'Bisherige Trefferquote');
+      paint(star,stats,isMasteryMode(m)?'Lernstand':'Bisherige Trefferquote');
     }
     function updateOverview(){
       const ch=chapter();
@@ -97,7 +112,7 @@
       if(menu.classList.contains('active')){
         for(const m of MODES){
           const card=byId('mode-'+m);
-          if(card)ensureCardStar(card,stored(ch,m,rows));
+          if(card)ensureCardStar(card,stored(ch,m,rows),m);
         }
       }
       const list=byId('lesson-select-list');
@@ -105,24 +120,22 @@
         for(const card of list.querySelectorAll('[data-mode][data-lesson]')){
           const m=card.dataset.mode,lesson=card.dataset.lesson;
           const items=allItems(ch,m).filter(i=>!lesson||String(i.lessonName||i.lesson||'')===lesson);
-          ensureCardStar(card,stored(ch,m,rows,items));
+          ensureCardStar(card,stored(ch,m,rows,items),m);
         }
       }
     }
-    function beforeFirstAnswer(){
+    function storedPracticeScore(){
       const ch=chapter(),m=mode();
       if(!ch||!evidence)return result();
       const rows=observations(evidence,db());
-      if(m==='gtable'){
-        const item=currentItem();
-        return stored(ch,'grammar',rows,item?[{...item,ptype:'gtable'}]:[]);
-      }
-      if(m==='weak'||m==='lessoncheck'||m==='clock')return stored(ch,m,rows);
-      const items=typeof _pAllItems!=='undefined'&&Array.isArray(_pAllItems)?_pAllItems:undefined;
-      return stored(ch,m,rows,items);
+      // The practice star represents the entire selected chapter, even when
+      // the active queue is limited to 20 cards or a particular lesson.
+      return stored(ch,m==='gtable'?'grammar':m,rows);
     }
     function updatePractice(){
-      if(active())paint(practiceStar,counts.total?counts:beforeFirstAnswer(),counts.total?'Trefferquote dieser Übung':'Bisherige Trefferquote');
+      if(!active())return;
+      if(isMasteryMode(mode()))paint(practiceStar,storedPracticeScore(),'Lernstand im Kapitel');
+      else paint(practiceStar,counts.total?counts:storedPracticeScore(),counts.total?'Trefferquote dieser Übung':'Bisherige Trefferquote');
     }
     function reset(){
       counts=result();seen=new WeakMap();
@@ -143,7 +156,9 @@
       if(indices.has(_pI))return;
       indices.add(_pI);
       counts=result(counts.right+(ok?1:0),counts.total+1);
-      updatePractice();
+      // For fixed decks, repaint after the existing evidence hook has saved
+      // the new verdict; never substitute the current round's hit rate.
+      if(!isMasteryMode(mode()))updatePractice();
     }
     for(const name of ['fcResult','showFeedback']){
       const fn=root[name];if(typeof fn!=='function')continue;
@@ -155,8 +170,8 @@
       };
     }
     // Standalone grammar tables do not call the usual feedback hook.
-    // Use their actual checked fields for the live display, and record the
-    // table as a single existing grammar-table observation for the overview.
+    // Record a fully correct table as a single mastered exercise, using the
+    // existing grammar-table evidence for both the overview and practice.
     const check=root.checkGrammarTablePractice;
     if(typeof check==='function')root.checkGrammarTablePractice=function(asCard){
       const value=check.apply(this,arguments);
@@ -164,7 +179,7 @@
         const inputs=Array.from(practice.querySelectorAll('.gt-practice-table input'));
         if(inputs.length){
           const right=inputs.filter(el=>el.classList.contains('ok')).length;
-          counts=result(right,inputs.length);updatePractice();
+          counts=result(right,inputs.length);
           const item=currentItem(),ch=chapter(),cache=db();
           const user=root.marcelaAuth?.user();
           if(item&&ch&&cache&&evidence&&user?.uid&&user.verified&&root.crypto?.randomUUID){
@@ -175,6 +190,7 @@
               root.save(cache);
             }
           }
+          updatePractice();
         }
       }
       return value;
@@ -222,7 +238,7 @@
     };
     observeLesson();transition();
   }
-  const api={percent,result,observations,historyScore,examScore,install};
+  const api={percent,result,observations,historyScore,examScore,isMasteryMode,install};
   if(typeof module==='object')module.exports=api;
   else install();
 })(typeof window==='object'?window:globalThis);

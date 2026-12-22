@@ -1,0 +1,19 @@
+/* Foxly · approved accuracy star; the daily goal and home streak stay intact. */
+.foxly-accuracy{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;white-space:nowrap;line-height:1.15;font-weight:900;min-width:0}
+.foxly-accuracy .foxly-accuracy-star{position:relative;display:grid;place-items:center;isolation:isolate;line-height:1;margin:0 0 3px;--foxly-star-cut:100%}
+.foxly-accuracy-star::before,.foxly-accuracy-star::after{content:"★";grid-area:1/1;font-size:26px;line-height:1;pointer-events:none}
+.foxly-accuracy-star::before{color:#fff4b7;text-shadow:0 2px #af5b20}
+.foxly-accuracy-star::after{color:#54994b;text-shadow:0 2px #356b33;clip-path:inset(var(--foxly-star-cut) 0 0 0);transition:clip-path .3s ease}
+.foxly-accuracy-value{font-size:15px;font-variant-numeric:tabular-nums;font-weight:1000}
+#practice .foxly-accuracy-slot .foxly-accuracy-value{font-size:17px}
+#mode-select .mode-card.foxly-has-accuracy{grid-template-columns:42px minmax(0,1fr) 48px;column-gap:8px}
+#mode-select .mode-card.foxly-has-accuracy::after{content:none}
+#mode-select .mode-card .foxly-accuracy{grid-column:3;grid-row:1/3;align-self:center;justify-self:center;color:#fff4cf}
+#mode-select .mode-card.disabled .foxly-accuracy{color:var(--muted)}
+#lesson-select .ch-card .foxly-accuracy{margin-left:auto;color:#fff4cf;min-width:43px;flex-shrink:0}
+#lesson-select .ch-card.foxly-has-accuracy .ch-arr{display:none}
+@media (max-width:375px){
+ #mode-select .mode-card.foxly-has-accuracy{grid-template-columns:36px minmax(0,1fr) 43px;column-gap:7px;padding-inline:9px}
+ #mode-select .mode-card .foxly-accuracy-value{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.foxly-accuracy-star::after{transition:none}}

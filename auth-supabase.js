@@ -184,17 +184,23 @@
       const panel = document.createElement('section');
       panel.id = 'marcela-login';
       panel.setAttribute('aria-label','Anmeldung zur Lern-App');
-      panel.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:#F2F2F7;display:grid;place-items:center;padding:24px;overflow:auto;font-family:Nunito,system-ui,sans-serif';
-      panel.innerHTML = `<form id="marcela-sign-in" name="login" method="post" autocomplete="on" style="box-sizing:border-box;background:white;border-radius:24px;padding:28px;width:100%;max-width:420px;color:#1C1C1E;box-shadow:0 8px 32px #0001">
-        <h1 style="margin-top:0">Marcela · Deutsch lernen</h1><p>Willkommen! Melde dich mit deinem Lern- oder Administrationskonto an.</p>
-        <label for="username" style="display:block">E-Mail<input id="username" name="username" type="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required style="box-sizing:border-box;display:block;width:100%;padding:12px;margin:8px 0 16px;border:1px solid #aaa;border-radius:10px;font:inherit"></label>
-        <label for="password" style="display:block">Passwort<input id="password" name="password" type="password" autocomplete="current-password" required style="box-sizing:border-box;display:block;width:100%;padding:12px;margin:8px 0 16px;border:1px solid #aaa;border-radius:10px;font:inherit"></label>
+      panel.style.cssText = 'position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;overflow:auto;font-family:Nunito,system-ui,sans-serif';
+      panel.innerHTML = `<form id="marcela-sign-in" name="login" method="post" autocomplete="on" class="foxly-loading-panel">
+        <div class="l-ico" aria-hidden="true"><span class="foxly-mascot foxly-loading-mascot"></span></div>
+        <div class="foxly-login-fields">
+        <input placeholder="E-Mail" aria-label="E-Mail" id="username" name="username" type="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+        <input placeholder="Passwort" aria-label="Passwort" id="password" name="password" type="password" autocomplete="current-password" required>
+        <div class="foxly-login-actions">
+        <details class="foxly-options"><summary aria-label="Anmeldeoptionen" title="Anmeldeoptionen">•••</summary>
         <details data-legacy-password><summary>Bisheriges Passwort (nur falls abweichend)</summary></details>
-        <label style="display:flex;gap:10px;align-items:center;margin-bottom:18px"><input name="remember" type="checkbox">30 Tage angemeldet bleiben</label>
-        <button type="submit" style="width:100%;padding:13px;border:0;border-radius:12px;background:#007AFF;color:white;font:inherit;font-weight:800">Anmelden</button>
+        <label class="foxly-remember"><input name="remember" type="checkbox">30 Tage angemeldet bleiben</label>
+        </details>
+        <button type="submit" aria-label="Anmelden" title="Anmelden"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+        </div>
         <p role="status" aria-live="polite"></p>
         <button type="button" data-retry-restore hidden>Gemerkte Anmeldung erneut versuchen</button>
         <div data-verification hidden><button type="button" data-send>Bestätigungs-E-Mail senden</button> <button type="button" data-check>Bestätigung prüfen</button></div>
+        </div>
       </form>`;
       const form=panel.querySelector('form'), status=form.querySelector('[role=status]');
       const legacy=form.querySelector('[data-legacy-password]');

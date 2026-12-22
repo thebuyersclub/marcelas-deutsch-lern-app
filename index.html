@@ -36,7 +36,7 @@
 <script src="config.js?v=20261105-teacher1"></script>
 <script src="test-environment.js"></script>
 <script src="session-store.js"></script>
-<script src="auth-supabase.js?v=20261221-cockpit2"></script>
+<script src="auth-supabase.js?v=20261222-login-case"></script>
 <script src="supabase-content.js?v=20261105-1"></script>
 <script src="learning-evidence.js?v=20261221-adaptive1"></script>
 <script src="progress-merge.js?v=20261221-adaptive1"></script>
@@ -559,12 +559,12 @@ textarea.fc{resize:vertical;min-height:68px}
 [data-theme="dark"] :is(body, #splash) { background: linear-gradient(#3c4143,#14191c); }
 [data-theme="dark"] .bento-btn { background: var(--action) !important; }
 [data-theme="dark"] .bento-ico-wrap svg { stroke: var(--ink2); }
-[data-theme="dark"] :is(#marcela-login, #marcela-login form, #marcela-signout, #marcela-save-status, #account-tools) {
+[data-theme="dark"] :is(#marcela-signout, #marcela-save-status, #account-tools) {
   background: var(--sur) !important;
   color: var(--text) !important;
 }
 [data-theme="dark"] #marcela-login form input:not([type="checkbox"]) { background: var(--sur2); color: var(--text); }
-[data-theme="dark"] #marcela-login form button[type="submit"] { background: var(--action) !important; }
+
 [data-theme="dark"] #marcela-signout { border-color: var(--sep) !important; }
 [data-theme="dark"] #marcela-save-status { border: 1px solid var(--sep); }
 [data-theme="dark"] #toast.ok { background: #345443; }
@@ -573,7 +573,7 @@ textarea.fc{resize:vertical;min-height:68px}
 [data-theme="dark"] .p-prog-bar { background: var(--sep); }
 </style>
 <link rel="stylesheet" href="teacher-ui.css?v=20261221-quiet-sync">
-<link rel="stylesheet" href="foxly-design.css?v=20261222-084c0f07">
+<link rel="stylesheet" href="foxly-design.css?v=20261222-login-case">
 <style>
 /* Mirror the visible outer edge of each illustration across its card. */
 #learn-home #learn-ch-list{container-type:inline-size}
@@ -673,7 +673,7 @@ textarea.fc{resize:vertical;min-height:68px}
         <div class="foxly-home-scene" aria-hidden="true"></div>
         <div class="foxly-brand">
           <span class="foxly-mascot foxly-brand-mascot" aria-hidden="true"></span>
-          <div class="foxly-wordmark">FOX<span>LY</span></div>
+          <div class="foxly-wordmark">Fox<span>ly</span></div>
         </div>
         <p class="foxly-welcome">Willkommen, <span class="spl-name" onclick="_sq(3)">Marcela</span>!</p>
       </header>
@@ -712,7 +712,7 @@ textarea.fc{resize:vertical;min-height:68px}
           <div class="foxly-daily-main">
             <div class="foxly-progress-track" id="foxly-progress" role="progressbar" aria-label="Tagesziel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <div class="foxly-progress-fill" id="foxly-progress-fill"></div>
-              <span class="foxly-progress-label" id="foxly-progress-label">TAGESZIEL</span>
+              <span class="foxly-progress-label" id="foxly-progress-label">Tagesziel</span>
             </div>
             <div class="foxly-progress-info">
               <button type="button" onclick="_sq(1)" class="foxly-time-button" aria-label="Heutige Lernzeit">
@@ -729,7 +729,7 @@ textarea.fc{resize:vertical;min-height:68px}
       </div>
 
       <button type="button" id="study-card" class="foxly-mode foxly-mode-solo" onclick="marcelaTeacher.study()">
-        <span class="foxly-mode-copy"><strong>LERNEN!</strong><span>Učit se samostatně</span><small>Kapitel, Vokabeln und Übungen</small></span>
+        <span class="foxly-mode-copy"><strong>Lernen!</strong><span>Učit se samostatně</span><small>Kapitel, Vokabeln und Übungen</small></span>
         <span class="foxly-home-art" aria-hidden="true"></span>
       </button>
 
@@ -739,21 +739,21 @@ textarea.fc{resize:vertical;min-height:68px}
       </button>
 
       <button id="foxly-errors" class="foxly-mode foxly-mode-errors" type="button" onclick="foxlyOpenWeakChapters()">
-        <span class="foxly-mode-copy"><strong>MEINE FEHLER ÜBEN</strong><span lang="cs">Procvičit chyby</span><small lang="cs">pro každou kapitolu</small></span>
+        <span class="foxly-mode-copy"><strong>Meine Fehler üben</strong><span lang="cs">Procvičit chyby</span><small lang="cs">pro každou kapitolu</small></span>
         <span class="foxly-home-art" aria-hidden="true"></span>
       </button>
 
       <section class="foxly-quick" aria-labelledby="foxly-quick-title">
-        <h2 id="foxly-quick-title">SCHNELL-ÜBERSETZER</h2>
+        <h2 id="foxly-quick-title">Schnell-Übersetzer</h2>
         <form id="foxly-quick-form" class="foxly-quick-panel">
-          <button class="foxly-quick-direction" id="foxly-quick-direction" type="button" aria-label="Übersetzungsrichtung wechseln">DEUTSCH · TSCHECHISCH <span aria-hidden="true">⇄</span></button>
+          <button class="foxly-quick-direction" id="foxly-quick-direction" type="button" aria-label="Übersetzungsrichtung wechseln">Deutsch · Tschechisch <span aria-hidden="true">⇄</span></button>
           <div class="foxly-quick-columns">
             <div>
-              <label id="foxly-quick-source-label" for="foxly-quick-input">DEUTSCH</label>
+              <label id="foxly-quick-source-label" for="foxly-quick-input">Deutsch</label>
               <textarea rows="2" id="foxly-quick-input" maxlength="2000" placeholder="Wort oder Satz …"></textarea>
             </div>
             <div>
-              <label id="foxly-quick-target-label" for="foxly-quick-output">TSCHECHISCH</label>
+              <label id="foxly-quick-target-label" for="foxly-quick-output">Tschechisch</label>
               <output id="foxly-quick-output" for="foxly-quick-input" aria-live="polite">Übersetzung</output>
             </div>
           </div>
@@ -765,7 +765,7 @@ textarea.fc{resize:vertical;min-height:68px}
       </section>
 
       <button type="button" class="foxly-weak foxly-signout" id="marcela-signout" hidden>
-        <span aria-hidden="true">↪</span><span><strong>ABMELDEN</strong><small>Odhlásit se</small></span><span aria-hidden="true">›</span>
+        <span aria-hidden="true">↪</span><span><strong>Abmelden</strong><small>Odhlásit se</small></span><span aria-hidden="true">›</span>
       </button>
     </main>
   </div>
@@ -803,7 +803,7 @@ textarea.fc{resize:vertical;min-height:68px}
           <div class="foxly-daily-main">
             <div class="foxly-progress-track" id="foxly-progress-learn" role="progressbar" aria-label="Tagesziel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <div class="foxly-progress-fill" id="foxly-progress-fill-learn"></div>
-              <span class="foxly-progress-label" id="foxly-progress-label-learn">TAGESZIEL</span>
+              <span class="foxly-progress-label" id="foxly-progress-label-learn">Tagesziel</span>
             </div>
             <div class="foxly-progress-info">
               <div class="foxly-time-button foxly-time-readout">
@@ -842,7 +842,7 @@ textarea.fc{resize:vertical;min-height:68px}
           <div class="foxly-daily-main">
             <div class="foxly-progress-track" id="foxly-progress-home" role="progressbar" aria-label="Tagesziel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <div class="foxly-progress-fill" id="foxly-progress-fill-home"></div>
-              <span class="foxly-progress-label" id="foxly-progress-label-home">TAGESZIEL</span>
+              <span class="foxly-progress-label" id="foxly-progress-label-home">Tagesziel</span>
             </div>
             <div class="foxly-progress-info">
               <div class="foxly-time-button foxly-time-readout">
@@ -1207,7 +1207,7 @@ textarea.fc{resize:vertical;min-height:68px}
           <div class="foxly-daily-main">
             <div class="foxly-progress-track" id="foxly-progress-practice" role="progressbar" aria-label="Tagesziel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <div class="foxly-progress-fill" id="foxly-progress-fill-practice"></div>
-              <span class="foxly-progress-label" id="foxly-progress-label-practice">TAGESZIEL</span>
+              <span class="foxly-progress-label" id="foxly-progress-label-practice">Tagesziel</span>
             </div>
             <div class="foxly-progress-info">
               <div class="foxly-time-button foxly-time-readout">
@@ -1698,7 +1698,7 @@ function refreshTimers() {
     const progress = document.getElementById('foxly-progress' + suffix);
     if (progress) progress.setAttribute('aria-valuenow', String(displayPct));
     const label = document.getElementById('foxly-progress-label' + suffix);
-    if (label) label.textContent = pct >= 1 ? 'ZIEL ERREICHT!' : 'TAGESZIEL';
+    if (label) label.textContent = pct >= 1 ? 'Ziel erreicht!' : 'Tagesziel';
   });
   const gb = document.getElementById('goal-banner');
   if (gb) gb.classList.toggle('show', pct >= 1);
@@ -6786,7 +6786,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 <script src="study-evidence.js?v=20261221-adaptive1"></script>
 <script src="teacher-ui.js?v=20261221-competence"></script>
 <script src="daily-report.js?v=20261220-1"></script>
-<script src="foxly-home.js?v=20261221-special"></script>
+<script src="foxly-home.js?v=20261222-login-case"></script>
 <script>
 /* Only move the labels. Their measured width stays constant across resizes. */
 (function mirrorChapterLabels(){

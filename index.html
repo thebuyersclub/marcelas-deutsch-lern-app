@@ -583,8 +583,11 @@ textarea.fc{resize:vertical;min-height:68px}
   overflow-wrap:anywhere;
 }
 #learn-home #learn-ch-list > .bento-card[data-fox-edge] .bento-info > :is(.bento-name,.bento-meta){
-  width:var(--fox-text-width,min(61.8cqi, calc(100% - var(--label-reserve,0px))));
-  text-wrap:var(--fox-text-wrap,balance);
+  width:var(--fox-text-width,100%);
+  /* Override the higher-specificity balanced wrapping in foxly-design.css. */
+  text-wrap:wrap !important;
+  word-break:normal;
+  hyphens:manual;
   position:relative;
   inset-inline-start:var(--label-shift,0px);
 }
@@ -6772,15 +6775,16 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
     if(!info || !title)return;
     // Measure the previous layout once per width so a different line break
     // cannot shrink the tile or resize its illustration.
-    const available=card.clientWidth;
+    const box=getComputedStyle(card);
+    const available=parseFloat(box.width)-parseFloat(box.borderLeftWidth)-parseFloat(box.borderRightWidth);
     if(info.dataset.measuredWidth!==String(available)){
       card.style.removeProperty('min-height');
       info.style.removeProperty('--fox-text-width');
-      info.style.removeProperty('--fox-text-wrap');
+      info.style.removeProperty('--label-shift');
       info.dataset.measuredWidth=String(available);
       card.style.minHeight=card.getBoundingClientRect().height+'px';
     }
-    const img=getComputedStyle(card,'::before'),box=getComputedStyle(card);
+    const img=getComputedStyle(card,'::before');
     const [w,h,transparent,inner]=art[card.dataset.foxArt];
     const iw=parseFloat(img.width),ih=parseFloat(img.height);
     if(!(iw>0 && ih>0))return;
@@ -6789,20 +6793,15 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
     const outer=card.dataset.foxArt==='family'?parseFloat(img.right):edge;
     const desired=outer+iw/2-(w/2-transparent)*Math.min(iw/w,ih/h);
     const base=parseFloat(left?box.paddingRight:box.paddingLeft);
-    // Reserve the largest possible inset at minimum tile height to avoid reflow loops.
-    const maxInset=outer+iw/2-(w/2-transparent)*Math.min(iw/w,Math.min(ih,card.dataset.foxArt==='family'?66:76)/h);
-    const reserve=Math.min(Math.max(0,info.clientWidth-158),Math.max(0,maxInset-base));
-    info.style.setProperty('--label-reserve',reserve.toFixed(2)+'px');
-    const shift=Math.min(reserve,Math.max(0,desired-base));
+    const shift=desired-base;
     const scale=Math.min(iw/w,ih/h);
     const visibleWidth=(w-transparent-inner)*scale;
     // The text starts one outer gap beyond the visible silhouette.
     const boundary=2*desired+visibleWidth;
-    const width=available-boundary-base-shift;
+    const width=available-boundary-desired;
     if(width<=0)return;
     const extra=left?Math.max(0,width-info.getBoundingClientRect().width):0;
     info.style.setProperty('--fox-text-width',width.toFixed(2)+'px');
-    info.style.setProperty('--fox-text-wrap','wrap');
     info.style.setProperty('--label-shift',(left?-shift-extra:shift).toFixed(2)+'px');
   }
   const sizes=new ResizeObserver(entries=>entries.forEach(entry=>place(entry.target)));

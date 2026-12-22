@@ -398,7 +398,20 @@
    if(item.promptLang)prompt.lang=item.promptLang;
    outer.append(prompt);
   }
-  if(item.correction)outer.append(node('p',item.correction,'foxly-prompt'));
+  if(item.side==='left'&&!translating){
+   if(item.correction){
+    outer.classList.add('foxly-feedback');
+    outer.append(node('p',item.correction,'foxly-correction'));
+    if(item.cz){
+     const explanation=node('p',item.cz,'foxly-explanation');explanation.lang='cs';outer.append(explanation);
+    }
+   }else outer.classList.add('foxly-coach');
+   const spoken=[item.de,item.promptLang==='cs'?'':item.prompt,item.correction].filter(Boolean).join(' ');
+   if(spoken){
+    const read=button('',()=>speak(false,spoken),true);
+    read.classList.add('foxly-read');read.setAttribute('aria-label','Vorlesen · Přečíst nahlas');outer.append(read);
+   }
+  }else if(item.correction)outer.append(node('p',item.correction,'foxly-prompt'));
   if((item.side==='left'||item.report)&&!translating){
    const details=node('details',undefined,'foxly-translation');
    const label=node('summary','Překlad');label.lang='cs';
@@ -445,7 +458,7 @@
   answer.type='text';if(!translating)answer.maxLength=2000;answer.autocomplete='off';
   answer.setAttribute('enterkeyhint','send');
   answer.placeholder=translating?'Napiš německy nebo česky…':
-   view?.kind==='free_response'?'Napiš odpověď německy…':'Napiš zprávu…';
+   view?.kind==='free_response'?'Napiš odpověď německy…':view?.kind==='exercise'?'Deine Antwort …':'Napiš zprávu…';
   answer.setAttribute('aria-label',answer.placeholder);answer.value=value;
   answer.oninput=()=>onInput(answer.value);
   form.append(answer);sendButton(form);
@@ -631,13 +644,22 @@
   },true);
   plus.setAttribute('aria-label','Nápověda');plus.setAttribute('aria-expanded',String(menuOpen));
   const panel=node('div',undefined,'foxly-help');panel.hidden=!menuOpen;
-  panel.append(button('Překlad',()=>{menuOpen=false;translating=true;stopSpeech();render();},true));
+  const translateNow=()=>{menuOpen=false;translating=true;stopSpeech();render();};
+  panel.append(button('Překlad',translateNow,true));
   if(view.status==='active'){
-   panel.append(button('? · Co mám udělat?',()=>{
+   const explain=()=>{
     menuOpen=false;panel.hidden=true;plus.setAttribute('aria-expanded','false');
     return send('event',{type:'help',action:'explain'});
-   },true));
+   };
+   panel.append(button('? · Co mám udělat?',explain,true));
    panel.append(button('Přečíst nahlas',()=>speak(),true));
+   if(view.kind!=='choice'&&!view.exercise?.items?.length){
+    const quick=node('div',undefined,'foxly-shortcuts');
+    const read=button('Vorlesen',()=>speak(),true);
+    read.classList.add('foxly-read-label');
+    quick.append(button('Tipp',explain,true),button('Übersetzen',translateNow,true),read);
+    parent.append(quick);
+   }
    for(const phrase of view.helpPhrases||[]){
     if(phrase.effect==='explain')continue;
     panel.append(button(phrase.cz||phrase.de,()=>['repeat','slower'].includes(phrase.effect)
@@ -650,9 +672,16 @@
  }
  function refreshHeader(){
   document.getElementById('foxly-profile').hidden=translating||!!view?.exam||!!examResult||!Array.isArray(view?.competence);
-  document.getElementById('foxly-clock').textContent=localTime(Date.now());
+  const topic=document.getElementById('foxly-topic');
+  const courseTitle=typeof view?.title==='string'?view.title:view?.title?.de;
+  topic.textContent=courseTitle||'Deutsch';
+  topic.title=topic.textContent;
+  document.getElementById('foxly-meta').hidden=translating||!!view?.exam||!!examResult||!view||!!view.empty;
+  const back=document.getElementById('foxly-back');
+  back.textContent=translating?'Zurück':'Start';
+  back.setAttribute('aria-label',translating?'Zurück zum Kurs':'Start');
   document.getElementById('foxly-score').textContent=translating||view?.exam||examResult?'':view?.score==null?'— %':view.score+' %';
-  document.getElementById('foxly-title').textContent=view?.exam||examResult?'Foxly · Prüfung':translating?'Übersetzer / Překlad':'Foxly – Spaß beim Lernen';
+  document.getElementById('foxly-title').textContent=view?.exam||examResult?'Foxly · Prüfung':translating?'Übersetzer / Překlad':'Lernen mit Foxly!';
  }
  function render(){
   const box=content(),composer=document.getElementById('foxly-composer');
@@ -747,10 +776,10 @@
   const page=node('div',undefined,'view');page.id='teacher-view';
   const wrap=node('div',undefined,'teacher-wrap'),header=node('header',undefined,'foxly-header');
   const meta=node('div',undefined,'foxly-meta'),clockLabel=node('span'),score=node('span');
-  clockLabel.id='foxly-clock';score.id='foxly-score';score.setAttribute('aria-label','Trefferquote');meta.append(clockLabel,score);
+  meta.id='foxly-meta';clockLabel.id='foxly-topic';score.id='foxly-score';score.setAttribute('aria-label','Trefferquote');meta.append(clockLabel,score);
   const bar=node('div',undefined,'foxly-bar'),back=button('‹',()=>leave('home'),true);
-  back.setAttribute('aria-label','Zurück');
-  const title=node('h1');title.id='foxly-title';const profile=button('Profil',openCompetence,true);profile.id='foxly-profile';profile.classList.add('foxly-profile-button');profile.setAttribute('aria-label','Můj pokrok – Lernprofil');profile.hidden=true;bar.append(back,title,profile);header.append(meta,bar);
+  back.id='foxly-back';back.setAttribute('aria-label','Start');
+  const title=node('h1');title.id='foxly-title';const profile=button('Profil',openCompetence,true);profile.id='foxly-profile';profile.classList.add('foxly-profile-button');profile.setAttribute('aria-label','Můj pokrok – Lernprofil');profile.hidden=true;bar.append(title,back);meta.append(profile);header.append(bar,meta);
   const box=node('main');box.id='teacher-content';box.setAttribute('role','log');box.setAttribute('aria-live','polite');
   const composer=node('div');composer.id='foxly-composer';
   const status=node('p');status.id='teacher-status';status.setAttribute('role','status');

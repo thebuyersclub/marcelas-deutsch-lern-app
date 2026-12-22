@@ -40,3 +40,9 @@
  #practice .foxly-daily-row:has(> .foxly-accuracy-slot) > :is(.foxly-accuracy-slot,.foxly-daily-main),
  #practice .foxly-accuracy-slot > .foxly-accuracy{grid-template-rows:33px minmax(44px,auto)}
 }
+
+/* Fractional percentages fit inside the existing star column without
+   moving the daily goal or widening the lesson buttons. */
+#practice .foxly-accuracy-slot .foxly-accuracy.has-decimals .foxly-accuracy-value{font-size:13px;letter-spacing:-.02em}
+#mode-select .mode-card .foxly-accuracy.has-decimals .foxly-accuracy-value,
+#lesson-select .ch-card .foxly-accuracy.has-decimals .foxly-accuracy-value{font-size:11px;letter-spacing:-.02em}

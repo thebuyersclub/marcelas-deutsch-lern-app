@@ -306,12 +306,17 @@ body:has(:is(#learn-home,#foxly-weak-chapters,#mode-select,#lesson-select,#pract
  overflow-wrap:anywhere;text-shadow:0 1px 2px #184d4b80;
 }
 #learn-home #learn-ch-list .bento-meta{color:#fff5da!important;font-size:12px;line-height:1.3}
-#learn-home #learn-ch-list .bento-btn{
- background:#fff7df!important;color:#215b52!important;border-radius:20px;
- min-height:44px;min-width:68px;padding:8px 13px;margin:7px 0 0;
- box-shadow:0 2px 0 #16443b45;font-weight:1000;
+/* Chapter cards are themselves clickable. Keep the action accessible to
+   keyboard and screen-reader users without drawing a second button. */
+#learn-home #learn-ch-list .bento-card{position:relative}
+#learn-home #learn-ch-list .bento-card .bento-btn{
+ position:absolute;width:1px;height:1px;min-width:0;min-height:0;
+ margin:-1px;padding:0;border:0;overflow:hidden;white-space:nowrap;
+ clip:rect(0,0,0,0);clip-path:inset(50%);box-shadow:none;
 }
-#learn-home #learn-ch-list #global-exam-card .bento-btn{color:#7a3515!important}
+#learn-home #learn-ch-list .bento-card:has(.bento-btn:focus-visible){
+ outline:3px solid #f3b749;outline-offset:3px;
+}
 #learn-home #learn-ch-list details[data-chapter-group]{
  border:2px solid var(--foxly-card-border)!important;border-radius:17px!important;
  background:var(--foxly-paper)!important;box-shadow:var(--foxly-paper-shadow);

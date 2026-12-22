@@ -229,7 +229,7 @@ body:has(#splash.active){
   background:light-dark(#fffbe9,#3c4230);
 }
 #splash .foxly-achievement-exam #last-exam-card{display:grid;gap:2px;line-height:1.2}
-.foxly-exam-label{font-size:10px;font-weight:900;color:var(--ink2);text-transform:uppercase;letter-spacing:.025em}
+.foxly-exam-label{font-size:10px;font-weight:900;color:var(--ink2);letter-spacing:.025em}
 #splash .foxly-achievement-exam #last-exam-main{font-size:13px!important;font-weight:1000;overflow-wrap:anywhere}
 #splash .foxly-achievement-exam #last-exam-sub{font-size:11px!important;color:var(--ink3);overflow-wrap:anywhere}
 #marcela-signout[hidden]{display:none!important}
@@ -431,16 +431,19 @@ body:has(:is(#learn-home,#foxly-weak-chapters,#mode-select,#lesson-select,#pract
 
 /* The first screen is part of the same Foxly design, not an unrelated
    spinner. The original, transparent mascot extends beyond the circle. */
+#marcela-login,
 #loading{
  background:radial-gradient(ellipse at 50% 12%,light-dark(#fff1bb,#41331e) 0%,light-dark(#f7dda4,#2c261d) 65%,light-dark(#e9c78e,#211f1a) 100%);
  padding:16px;box-sizing:border-box;overflow-y:auto;
 }
+#marcela-login .foxly-loading-panel,
 #loading .foxly-loading-panel{
  width:min(100%,330px);margin:auto;text-align:center;padding:48px 20px 30px;
  background:var(--foxly-screen);border-radius:28px 28px 20px 20px;
  box-shadow:0 4px 22px #9661282b,inset 0 1px 2px #ffffff90;
  display:flex;flex-direction:column;align-items:center;gap:23px;
 }
+#marcela-login .l-ico,
 #loading .l-ico{
  position:relative;isolation:isolate;width:clamp(128px,45vw,176px);height:auto;aspect-ratio:1;
  margin-top:14px;border:4px solid light-dark(#e8843d,#be783f);
@@ -448,6 +451,7 @@ body:has(:is(#learn-home,#foxly-weak-chapters,#mode-select,#lesson-select,#pract
  box-shadow:inset 0 2px 6px #ffffff50,0 4px 0 #b8612b,0 8px 14px #69411330;
  overflow:visible;
 }
+#marcela-login .foxly-loading-mascot,
 #loading .foxly-loading-mascot{
  position:absolute;bottom:-5px;left:50%;transform:translateX(-50%);
  width:127%;height:136%;background-size:contain;background-position:center bottom;
@@ -468,7 +472,9 @@ body:has(:is(#learn-home,#foxly-weak-chapters,#mode-select,#lesson-select,#pract
 }
 @keyframes foxly-loading-sweep{0%{transform:translateX(-105%)}100%{transform:translateX(235%)}}
 @media(prefers-reduced-motion:reduce){#loading .l-fill{animation:none;transform:none;width:44%}}
-@media(max-height:400px){#loading .foxly-loading-panel{padding-block:30px 18px;gap:14px}#loading .l-ico{width:120px;margin-top:8px}}
+@media(max-height:400px){#marcela-login .foxly-loading-panel,
+#loading .foxly-loading-panel{padding-block:30px 18px;gap:14px}#marcela-login .l-ico,
+#loading .l-ico{width:120px;margin-top:8px}}
 
 /* Start with an orange track; at exactly 90 minutes even the rim is green. */
 .foxly-progress-track[aria-valuenow="100"]{
@@ -529,4 +535,32 @@ body:has(:is(#learn-home,#foxly-weak-chapters,#mode-select,#lesson-select,#pract
 @media(max-width:360px){
  #learn-home #learn-ch-list > :is(#global-exam-card,.bento-card:nth-child(1 of .bento-card[data-chapter-id]:not(.foxly-pregnancy-card)),.bento-card:nth-child(2 of .bento-card[data-chapter-id]:not(.foxly-pregnancy-card)),.bento-card:nth-child(3 of .bento-card[data-chapter-id]:not(.foxly-pregnancy-card))){padding-inline:8px;gap:6px}
  #learn-home #learn-ch-list > :is(#global-exam-card,.bento-card:nth-child(1 of .bento-card[data-chapter-id]:not(.foxly-pregnancy-card)),.bento-card:nth-child(2 of .bento-card[data-chapter-id]:not(.foxly-pregnancy-card)),.bento-card:nth-child(3 of .bento-card[data-chapter-id]:not(.foxly-pregnancy-card)))::before{flex-basis:clamp(64px,26%,86px)}
+}
+
+#marcela-login .foxly-loading-panel{flex:none;color:var(--ink);box-sizing:border-box}
+#marcela-login .l-ico{border-radius:50%}
+#marcela-login input::placeholder{font:inherit;color:inherit;opacity:.76}
+#marcela-login .foxly-login-actions{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:start}
+#marcela-login .foxly-options>summary{list-style:none;display:grid;place-items:center;min-height:46px;font-size:18px;letter-spacing:2px}
+#marcela-login .foxly-options>summary::-webkit-details-marker{display:none}
+#marcela-login .foxly-options[open]{grid-column:1/-1}
+#marcela-login .foxly-options[open] + button{grid-column:1/-1}
+#marcela-login .foxly-remember{margin-top:12px}
+#marcela-login button svg{display:block;margin:auto}
+#marcela-login .foxly-login-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;width:100%;text-align:left;font-size:15px;font-weight:800;overflow-wrap:anywhere}
+#marcela-login input:not([type=checkbox]){display:block;box-sizing:border-box;width:100%;min-height:46px;padding:10px 12px;margin:5px 0 0;border:2px solid light-dark(#c99459,#886748);border-radius:13px;background:light-dark(#fffdf6,#302b24);color:var(--ink);font:inherit;font-size:16px;font-weight:600;box-shadow:inset 0 2px 4px #803e1714}
+#marcela-login :focus-visible{outline:3px solid light-dark(#146c67,#78d4ca);outline-offset:2px}
+#marcela-login summary{font-size:13px;cursor:pointer}
+#marcela-login .foxly-remember{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+#marcela-login input[type=checkbox]{width:20px;height:20px;accent-color:#237872}
+#marcela-login button{width:100%;min-height:46px;border:1px solid #ffffff55;border-radius:15px;background:var(--foxly-teal-surface);box-shadow:var(--foxly-plastic-teal);color:#fffaf0;font:inherit;font-weight:900;padding:10px;cursor:pointer}
+#marcela-login button[type=submit]{font-size:18px}
+#marcela-login button:active{transform:translateY(2px)}
+#marcela-login [role=status]{margin:4px 0 0;font-size:14px}
+#marcela-login [role=status]:empty{display:none}
+#marcela-login [data-check]{margin-top:12px}
+@media(max-height:740px){
+ #marcela-login .foxly-loading-panel{padding-block:34px 20px;gap:14px}
+ #marcela-login .l-ico{width:116px;margin-top:8px}
+ #marcela-login .foxly-login-fields{gap:10px}
 }

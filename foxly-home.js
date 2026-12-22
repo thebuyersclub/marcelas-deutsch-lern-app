@@ -55,9 +55,9 @@
    request++;out.textContent='Übersetzung';submit.disabled=false;submit.textContent='Übersetzen';
   };
   const labels=()=>{
-   byId('foxly-quick-source-label').textContent=dir==='de-cz'?'DEUTSCH':'TSCHECHISCH';
-   byId('foxly-quick-target-label').textContent=dir==='de-cz'?'TSCHECHISCH':'DEUTSCH';
-   direction.firstChild.textContent=dir==='de-cz'?'DEUTSCH · TSCHECHISCH ':'TSCHECHISCH · DEUTSCH ';
+   byId('foxly-quick-source-label').textContent=dir==='de-cz'?'Deutsch':'Tschechisch';
+   byId('foxly-quick-target-label').textContent=dir==='de-cz'?'Tschechisch':'Deutsch';
+   direction.firstChild.textContent=dir==='de-cz'?'Deutsch · Tschechisch ':'Tschechisch · Deutsch ';
    input.placeholder=dir==='de-cz'?'Wort oder Satz …':'Slovo nebo věta …';
   };
   const account=()=>{

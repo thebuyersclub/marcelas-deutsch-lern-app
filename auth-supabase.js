@@ -188,14 +188,14 @@
       panel.innerHTML = `<form id="marcela-sign-in" name="login" method="post" autocomplete="on" class="foxly-loading-panel">
         <div class="l-ico" aria-hidden="true"><span class="foxly-mascot foxly-loading-mascot"></span></div>
         <div class="foxly-login-fields">
-        <input placeholder="E-Mail" aria-label="E-Mail" id="username" name="username" type="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
-        <input placeholder="Passwort" aria-label="Passwort" id="password" name="password" type="password" autocomplete="current-password" required>
+        <label for="username" style="display:block;min-width:0"><span style="position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap">E-Mail</span><input id="username" name="username" type="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="E-Mail" inputmode="email" required></label>
+        <label for="password" style="display:block;min-width:0"><span style="position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap">Passwort</span><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Passwort" required></label>
         <div class="foxly-login-actions">
         <details class="foxly-options"><summary aria-label="Anmeldeoptionen" title="Anmeldeoptionen">•••</summary>
         <details data-legacy-password><summary>Bisheriges Passwort (nur falls abweichend)</summary></details>
         <label class="foxly-remember"><input name="remember" type="checkbox">30 Tage angemeldet bleiben</label>
         </details>
-        <button type="submit" aria-label="Anmelden" title="Anmelden"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+        <button type="submit" title="Anmelden"><span style="position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap">Anmelden</span><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
         </div>
         <p role="status" aria-live="polite"></p>
         <button type="button" data-retry-restore hidden>Gemerkte Anmeldung erneut versuchen</button>

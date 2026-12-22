@@ -390,7 +390,60 @@
    needsTranslation:!!view.task
   };
  }
- function bubble(item){
+ let currentTranslation=null;
+ function taskTranslation(parts,container){
+  const details=node('details',undefined,'foxly-translation');
+  const label=node('summary','Překlad');label.lang='cs';
+  const output=node('p','');output.lang='cs';output.setAttribute('aria-live','polite');
+  details.append(label,output);
+  const rows=[],seen=new Set();
+  function add(text,cz){
+   const source=String(text||'').trim();
+   if(!source||seen.has(source))return;
+   seen.add(source);rows.push({source,cz:String(cz||'').trim()});
+  }
+  for(const part of parts){
+   add(part.de,part.needsTranslation?'':part.cz);
+   add(part.prompt,part.promptLang==='cs'?part.prompt:'');
+  }
+  let pending=false;
+  function reveal(){
+   if(!details.open||!details.isConnected)return;
+   const box=container.getBoundingClientRect(),rect=details.getBoundingClientRect();
+   if(rect.height>box.height-20||rect.top<box.top)container.scrollTop+=rect.top-box.top-10;
+   else if(rect.bottom>box.bottom-10)container.scrollTop+=rect.bottom-box.bottom+10;
+  }
+  details.ontoggle=async()=>{
+   if(!details.open||pending)return;
+   const account=owner,run=generation;
+   const valid=()=>account===owner&&user()?.uid===account&&run===generation;
+   const display=()=>{output.textContent=rows.map(row=>row.cz||row.error||'Překládám…').join('\n\n');reveal();};
+   pending=true;
+   try{
+    for(const row of rows)row.error='';
+    display();
+    for(const row of rows){
+     if(row.cz)continue;
+     try{
+      const value=await window.marcelaTranslator.translate(row.source,'de-cz');
+      if(!valid())return;
+      if(!value?.trim())throw Error('empty');
+      row.cz=value.trim();
+     }catch{
+      if(!valid())return;
+      row.error='Překlad se nepodařil. Zavři ho a otevři znovu.';
+     }
+     display();
+    }
+   }finally{pending=false;}
+  };
+  return details;
+ }
+ function toggleTaskTranslation(){
+  if(!currentTranslation)return;
+  currentTranslation.open=!currentTranslation.open;
+ }
+ function bubble(item,taskParts=null){
   const outer=node('article',undefined,'foxly-bubble foxly-'+item.side);
   outer.append(node('p',item.de));
   if(item.prompt){
@@ -412,7 +465,11 @@
     read.classList.add('foxly-read');read.setAttribute('aria-label','Vorlesen · Přečíst nahlas');outer.append(read);
    }
   }else if(item.correction)outer.append(node('p',item.correction,'foxly-prompt'));
-  if((item.side==='left'||item.report)&&!translating){
+  if(Array.isArray(taskParts)&&!translating){
+   const details=taskTranslation(taskParts,content());
+   if(item.id===(view.chatThreadId||view.sessionId)+':task:'+view.stepId)currentTranslation=details;
+   outer.append(details);
+  }else if((item.side==='left'||item.report)&&!translating){
    const details=node('details',undefined,'foxly-translation');
    const label=node('summary','Překlad');label.lang='cs';
    const translated=node('p',item.cz||'');translated.lang='cs';
@@ -523,6 +580,9 @@
   form.append(top);
   const scroll=node('div',undefined,'foxly-order-body');
   if(prompt)scroll.append(node('p',prompt,'foxly-order-prompt'));
+  const taskKey=(view.chatThreadId||view.sessionId)+':task:'+view.stepId;
+  const taskParts=history.filter(entry=>entry.id===taskKey+':instruction'||entry.id===taskKey);
+  if(taskParts.length)scroll.append(taskTranslation(taskParts,scroll));
   const list=node('ol',undefined,'foxly-order-list');
   const footer=node('div',undefined,'foxly-order-footer');
   const count=node('span');
@@ -657,7 +717,7 @@
     const quick=node('div',undefined,'foxly-shortcuts');
     const read=button('Vorlesen',()=>speak(),true);
     read.classList.add('foxly-read-label');
-    quick.append(button('Tipp',explain,true),button('Übersetzen',translateNow,true),read);
+    quick.append(button('Tipp',explain,true),button('Übersetzen',toggleTaskTranslation,true),read);
     parent.append(quick);
    }
    for(const phrase of view.helpPhrases||[]){
@@ -695,6 +755,7 @@
   const composerMode=view?.exam||examResult?'exam':translating?'translation':view?.kind||'';
   const keepInput=focused?.className==='foxly-text-input'&&composer.contains(focused)&&
    composer.dataset.mode===composerMode&&(translating||textTask);
+  currentTranslation=null;
   box.replaceChildren();
   if(!keepInput){
    composer.replaceChildren();
@@ -720,7 +781,13 @@
      needsTranslation:!view.stepId.startsWith('linked-practice-')||exercise?.mode==='question',
      prompt:exercise?.prompt||'',promptLang:['words','vocabulary','writing'].includes(exercise?.mode)?'cs':''},true);
    }
-   box.append(...history.map(bubble));
+   const byId=new Map(history.map(entry=>[entry.id,entry]));
+   box.append(...history.map(entry=>{
+    if(entry.side!=='left'||!entry.id?.includes(':task:'))return bubble(entry);
+    const key=entry.id.replace(/:instruction$/,'');
+    const parts=[byId.get(key+':instruction'),byId.get(key)].filter(Boolean);
+    return bubble(entry,parts);
+   }));
    if(keepInput){
     focused.value=draft;
     box.scrollTop=box.scrollHeight;

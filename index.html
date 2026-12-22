@@ -6822,5 +6822,77 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
   attach();
 })();
 </script>
+<script>
+(function fitChapterHeadings(){
+  const list=document.getElementById('learn-ch-list');
+  if(!list || !window.ResizeObserver)return;
+  const originals=new WeakMap(), widths=new WeakMap();
+  function fit(label,force=false){
+    if(!label.isConnected || !label.clientWidth)return;
+    const width=parseFloat(getComputedStyle(label).width);
+    if(!(width>0) || (!force && widths.get(label)===width))return;
+    widths.set(label,width);
+    if(!originals.has(label))originals.set(label,label.textContent);
+    const text=originals.get(label);
+    label.style.removeProperty('font-size');
+    const base=parseFloat(getComputedStyle(label).fontSize);
+    const probe=document.createElement('span');
+    probe.style.cssText='position:fixed;visibility:hidden;pointer-events:none;white-space:nowrap;width:max-content;max-width:none;inset:0 auto auto 0';
+    probe.setAttribute('aria-hidden','true');
+    probe.textContent=text;
+    label.replaceChildren(probe);
+    const measure=size=>{
+      probe.style.fontSize=size+'px';
+      return probe.getBoundingClientRect().width;
+    };
+    let size=base;
+    if(measure(base)>width){
+      const floor=base*0.95;
+      if(measure(floor)<=width){
+        let lo=floor,hi=base;
+        for(let i=0;i<8;i++){
+          const mid=(lo+hi)/2;
+          if(measure(mid)<=width)lo=mid;else hi=mid;
+        }
+        size=lo;
+        label.style.fontSize=size+'px';
+      }else{
+        // A genuine multiline title keeps its full size. Break at the
+        // chapter boundary instead of leaving a separator on either line.
+        const match=text.match(/^([A-C]\d(?:\.\d+)?\s*[-–—]\s*Kapitel\s+\d+)\s*[-–—:]\s*(.+)$/iu);
+        const topic=match?match[2]:text;
+        const parts=topic.match(/^(.+?)\s+(\([^()]+\))$/u);
+        const phrase=(parts?parts[1]:topic).replace(/\s+(und|oder|a|nebo)\s+(\S+)$/iu,' $1\u00a0$2');
+        label.replaceChildren();
+        if(match)label.append(match[1],document.createElement('br'));
+        label.append(phrase);
+        if(parts){
+          const translation=document.createElement('span');
+          translation.style.cssText='display:inline-block;max-width:100%;vertical-align:top';
+          translation.textContent=parts[2];
+          label.append(' ',translation);
+        }
+        return;
+      }
+    }
+    label.textContent=text;
+  }
+  const observer=new ResizeObserver(entries=>entries.forEach(entry=>fit(entry.target)));
+  function refresh(){
+    observer.disconnect();
+    for(const title of list.querySelectorAll('.bento-card .bento-name')){
+      const labels=title.querySelectorAll('.foxly-special-de,.foxly-special-cz');
+      for(const label of labels.length?labels:[title]){
+        observer.observe(label);
+        fit(label,true);
+      }
+    }
+  }
+  new MutationObserver(refresh).observe(list,{childList:true});
+  if(document.fonts)document.fonts.ready.then(refresh);
+  window.addEventListener('resize',refresh);
+  refresh();
+})();
+</script>
 </body>
 </html>

@@ -280,3 +280,163 @@ body:has(#teacher-view.active) > #marcela-signout { display: none; }
 .foxly-competence-row progress { width: 100%; height: .7rem; accent-color: light-dark(#377860,#9bc7b0); }
 .foxly-competence-close { width: 100%; margin-top: .5rem; }
 
+
+/* Foxly-Unterricht */
+#teacher-view.active {
+ --paper:light-dark(#fffdf6,#302b25); --sand:light-dark(#fff6e5,#282420);
+ --edge:light-dark(#ebc590,#665139); --sea:light-dark(#176e69,#8ae1cd);
+ --leaf:light-dark(#326c31,#a1df92); --rust:light-dark(#aa4912,#ffb363);
+ --mint:light-dark(#e6f4eb,#253532);
+ --speaker:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' fill='none' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 9h4l5-4v14l-5-4H2zM15 8q4 4 0 8m3-11q7 7 0 14'/%3E%3C/svg%3E");
+ --house:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' fill='none' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 11l9-8 9 8v10h-6v-7H9v7H3z'/%3E%3C/svg%3E");
+ background:radial-gradient(ellipse at top,light-dark(#ffe6ac,#372e23),light-dark(#edc688,#211d19));
+ font:700 16px/1.36 Nunito,system-ui,sans-serif;
+ padding:8px;
+}
+#teacher-view.active .teacher-wrap{
+ background:var(--sand);border-radius:26px;overflow:hidden;box-shadow:0 6px 20px #59300c20;
+}
+#teacher-view.active .foxly-header{padding:0;background:transparent;border:none}
+#teacher-view.active .foxly-bar{
+ margin:0;padding:max(9px,env(safe-area-inset-top)) 12px 12px;
+ grid-template-columns:minmax(0,1fr) auto;
+ background:linear-gradient(light-dark(#b8eef1,#284d48),light-dark(#e5f4df,#384437));
+ border-bottom:1px solid #7faea2;
+}
+#teacher-view.active .foxly-bar h1{
+ display:flex;align-items:center;text-align:left;gap:6px;min-width:0;margin:0;
+ font-size:clamp(16px,5.15vw,24px);font-weight:1000;line-height:1.12;overflow-wrap:anywhere;
+}
+#teacher-view.active .foxly-bar h1::before{
+ flex:none;width:clamp(36px,12vw,55px);height:clamp(40px,13.4vw,60px);margin:0;
+ background:var(--foxly-mascot-image) center/contain no-repeat;border-radius:0;
+}
+#teacher-view.active .teacher-button{font-weight:900;border-radius:15px;cursor:pointer}
+#teacher-view.active #foxly-back,#teacher-view.active .foxly-actions>button,
+#teacher-view.active .teacher-button:not(.secondary):not(.foxly-order-text){
+ background:var(--foxly-teal-surface);box-shadow:var(--foxly-plastic-teal);color:#fffdf0;border:1px solid #ffffff73;
+}
+#teacher-view.active #foxly-back{display:flex;align-items:center;justify-content:center;gap:5px;font-size:14px;padding:7px 11px}
+#teacher-view.active #foxly-back::before,#foxly-topic::before,.foxly-read::before,.foxly-read-label::after{
+ content:"";display:inline-block;width:19px;height:19px;vertical-align:middle;background:currentColor;
+ -webkit-mask:var(--house) center/contain no-repeat;mask:var(--house) center/contain no-repeat;
+}
+#teacher-view.active #foxly-back[aria-label^="Zurück"]::before{content:none}
+#teacher-view.active #foxly-meta{
+ align-items:center;gap:10px;margin:12px 14px 0;padding:0 12px;min-height:44px;
+ border:1px solid var(--edge);border-radius:15px;background:light-dark(#ffefd0,#39342b);
+ font-size:14px;font-weight:900;
+}
+#teacher-view.active [hidden]{display:none!important}
+#foxly-topic{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.15;padding-block:5px;max-height:4.3em;overflow:auto}
+#foxly-topic::before{color:var(--rust);margin-right:7px}
+#foxly-score{color:var(--leaf);white-space:nowrap}
+#teacher-view.active #foxly-profile,#teacher-view.active .foxly-shortcuts .teacher-button,#teacher-view.active .teacher-button.foxly-read{
+ background:none;color:var(--sea);border:0;box-shadow:none;padding:0 5px;font-size:14px;
+}
+#teacher-view.active #foxly-profile::after{content:" ›";font-size:18px}
+#teacher-view.active #teacher-content{gap:17px;padding:18px 14px 21px;scroll-padding-bottom:16px}
+#teacher-view.active .foxly-bubble{
+ max-width:94%;padding:13px 15px 9px;border-radius:19px;border:1px solid var(--edge);
+ background:var(--paper);box-shadow:0 4px light-dark(#ebd6b3,#17140f);
+}
+#teacher-view.active .foxly-bubble::after{content:none}
+#teacher-view.active .foxly-right{
+ background:var(--foxly-teal-surface);box-shadow:var(--foxly-plastic-teal);
+ color:#fffdf0;border-color:#ffffff60;text-align:left;padding-block:12px;
+}
+#teacher-view.active .foxly-right :is(.foxly-time,.foxly-translation){color:#fff6de}
+#teacher-view.active .foxly-coach>p:first-child{
+ padding-left:clamp(52px,16vw,76px);min-height:60px;font-size:1.05em;line-height:1.28;font-weight:900;
+ background:var(--foxly-mascot-image) left top/auto clamp(48px,14vw,62px) no-repeat;
+}
+.foxly-coach>p:first-child::before{content:"Foxly";display:block;color:var(--rust);font-size:14px;margin-bottom:4px}
+#teacher-view.active .foxly-prompt{border-top:1px solid var(--edge);padding-top:10px;margin-top:10px}
+#teacher-view.active .foxly-feedback{
+ margin-top:12px;max-width:100%;width:100%;padding-top:25px;border-color:light-dark(#97bf73,#59764b);
+ background:linear-gradient(light-dark(#f1f8e6,#2b362b),light-dark(#e9f4dc,#273126));
+}
+.foxly-feedback::before{
+ content:"Korrektur";position:absolute;top:-13px;left:15px;padding:5px 16px;
+ font-size:14px;font-weight:1000;color:white;background:linear-gradient(#619f4a,#397a35);
+ border-radius:17px;box-shadow:0 3px #345f2b;
+}
+.foxly-correction{margin-top:7px;color:var(--leaf);font-size:1.1em;font-weight:1000;text-decoration:underline;text-underline-offset:3px}
+.foxly-explanation{border-top:1px solid #80a87980;padding-top:8px;margin-top:9px;font-size:14px}
+#teacher-view.active .foxly-translation{color:var(--sea);margin-right:40px}
+#teacher-view.active .foxly-time{font-size:10px;opacity:.85}
+#teacher-view.active .foxly-left .foxly-time{text-align:left}
+#teacher-view.active .teacher-button.foxly-read{position:absolute;right:5px;bottom:3px}
+.foxly-read::before,.foxly-read-label::after{
+ -webkit-mask-image:var(--speaker);mask-image:var(--speaker);width:22px;height:22px;
+}
+.foxly-read-label::after{margin-left:5px}
+#teacher-view.active #foxly-composer,#teacher-view.active #teacher-status:not(:empty),#teacher-view.active #teacher-retry:not(:empty){
+ background:var(--mint);border-top:1px solid #80b6a770;
+}
+#teacher-view.active #foxly-composer{padding:9px 13px max(16px,env(safe-area-inset-bottom))}
+#teacher-view.active:not(.foxly-order-workspace) #foxly-composer:has(.foxly-shortcuts){padding-top:45px}
+.foxly-shortcuts{position:absolute;top:0;left:8px;right:8px;display:flex;justify-content:space-around;align-items:center}
+#teacher-view.active .foxly-actions{order:-1;flex:none;padding-bottom:5px}
+#teacher-view.active .foxly-help{left:10px;right:auto;background:var(--paper);box-shadow:0 5px 24px #25180735}
+#teacher-view.active .foxly-input-row{align-items:center;padding:2px 1px 5px}
+#teacher-view.active .foxly-text-input{
+ background:var(--paper);border:2px solid light-dark(#8ebbb2,#61796e);border-radius:15px;
+ font-weight:600;min-height:46px;padding:9px 11px;
+}
+#teacher-view.active .foxly-input-row button[type=submit].teacher-button{
+ background:var(--foxly-orange-surface);box-shadow:var(--foxly-plastic-orange);font-size:25px;
+}
+#teacher-view.active .foxly-compose-main{padding:0 1px}
+#teacher-view.active:not(.foxly-order-workspace) .foxly-compose-main{max-height:min(34dvh,calc(var(--foxly-height,100dvh) * .34));overflow:auto}
+#teacher-view.active:not(.foxly-order-workspace) #foxly-composer{max-height:58%}
+#teacher-view.active:not(.foxly-order-workspace) .foxly-input-row{position:sticky;bottom:0;background:var(--mint)}
+#teacher-view.active .foxly-order-footer{padding-bottom:5px}
+#teacher-view.active .foxly-actions>button{display:grid;place-items:center;line-height:1}
+#teacher-view.active .foxly-coach{min-width:min(88%,320px)}
+#teacher-view.active .foxly-coach .foxly-time{padding-right:40px}
+#teacher-view.active .foxly-feedback .foxly-translation{margin-right:44px}
+#teacher-view.active .foxly-feedback .foxly-translation summary{font-weight:800}
+#teacher-view.active .foxly-exam-form{min-width:0;max-height:44dvh;overflow:auto;flex:1}
+#teacher-view.active .foxly-exam-form textarea{min-width:0;width:100%}
+#teacher-view.active #foxly-composer:has(.foxly-exam-form){flex-direction:column;align-items:stretch;overflow:auto}
+#teacher-view.active #foxly-composer:has(.foxly-exam-form) .foxly-exam-form{flex:none;max-height:none;overflow:visible}
+#teacher-view.active .foxly-input-row .foxly-text-input{min-width:0;width:0}
+#teacher-view.active .foxly-help .teacher-button{margin-block:5px}
+#teacher-view.active .foxly-shortcuts .teacher-button{font-size:clamp(12px,3.55vw,15px)}
+#teacher-view.active .foxly-translation summary{min-height:22px}
+#teacher-view.active .foxly-bar h1{flex-wrap:nowrap}
+#teacher-view.active .foxly-input-row button[type=submit]{flex:none}
+#teacher-view.active .foxly-bubble p{overflow-wrap:anywhere}
+#teacher-view.active .foxly-header{max-height:35%;overflow:auto}
+#teacher-view.active .foxly-order-body{min-height:0}
+#teacher-view.active .foxly-right{max-width:92%}
+#teacher-view.active .foxly-help{max-height:min(48dvh,calc(var(--foxly-height,100dvh) * .48),320px)}
+#teacher-view.active #foxly-composer{flex-shrink:0}
+#teacher-view.active .foxly-translation p{font-size:14px}
+#teacher-view.active .foxly-read{min-height:40px}
+#teacher-view.active .foxly-feedback .foxly-correction{white-space:pre-wrap}
+#teacher-view.active .foxly-compose-main>button{margin:4px 4px 7px 0}
+#teacher-view.active .foxly-exam-options{font-size:14px;color:var(--sea);margin-bottom:5px}
+#teacher-view.active .foxly-exam-options summary{cursor:pointer}
+#teacher-view.active .foxly-order-prompt{background:var(--paper);border:1px solid var(--edge);padding:10px;border-radius:14px}
+#teacher-view.active .foxly-order-text[aria-pressed=true]{background:light-dark(#ffefd0,#533d29);color:var(--ink);border-color:var(--rust)}
+#teacher-view.active .teacher-button:disabled{opacity:.6;cursor:default}
+.foxly-competence{font-family:Nunito,system-ui,sans-serif;border-radius:22px;padding:18px}
+@media(max-width:375px),(max-height:620px){
+ #teacher-view.active{padding:4px}
+ #teacher-view.active .foxly-bar{padding:max(4px,env(safe-area-inset-top)) 9px 7px}
+ #teacher-view.active .foxly-bar h1::before{width:34px;height:39px}
+ #teacher-view.active #foxly-meta{margin:7px 9px 0;gap:6px;padding-inline:8px;font-size:13px;min-height:36px}
+ #teacher-view.active #teacher-content{padding:13px 9px 17px;gap:13px}
+ #teacher-view.active .foxly-bubble{font-size:15px;padding-inline:11px;max-width:98%}
+ #teacher-view.active .foxly-coach>p:first-child{padding-left:50px;background-size:auto 47px;min-height:48px}
+ #teacher-view.active #foxly-composer{padding-inline:7px;padding-bottom:max(9px,env(safe-area-inset-bottom))}
+ #teacher-view.active .foxly-shortcuts .teacher-button{font-size:13px}
+}
+@media(max-height:460px){
+ #teacher-view.active #foxly-meta{display:none}
+ #teacher-view.active .foxly-bar h1::before{display:none}
+ #teacher-view.active .foxly-bar{padding-block:3px}
+ #teacher-view.active #teacher-content{padding-block:8px}
+}

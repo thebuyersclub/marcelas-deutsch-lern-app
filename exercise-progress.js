@@ -5,16 +5,11 @@
   const MODES=['flashcard','mc','order','sentences','sentorder','fill','typing','qa','clock','grammar','lessoncheck','weak'];
   const FIXED_MODES=new Set(['flashcard','mc','order','sentences','sentorder','fill','typing','qa','grammar']);
   const isMasteryMode=mode=>FIXED_MODES.has(mode==='gtable'?'grammar':mode);
-  // Calculate the actual share of the content pool. Keep two decimal places
-  // so a single card out of a large chapter is visible and not rounded to 1%.
-  const exactPercent=(right,total)=>total>0?Math.max(0,Math.min(100,right/total*100)):null;
-  const percent=(right,total)=>{
-    const value=exactPercent(right,total);
-    if(value===null)return null;
-    return Math.min(right>=total?100:99.99,Math.round(value*100)/100);
-  };
-  const formatter=new Intl.NumberFormat('de-AT',{maximumFractionDigits:2});
-  const formatPercent=value=>value===null?'—':formatter.format(value)+' %';
+  // Only award a whole percentage point once the corresponding share of
+  // the actual deck has been mastered. Multiply first to avoid rounding
+  // below exact boundaries (for example 29 of 100 must display 29%).
+  const percent=(right,total)=>total>0?Math.max(0,Math.min(100,Math.floor(right*100/total))):null;
+  const formatPercent=value=>value===null?'—':value+' %';
   const result=(right=0,total=0)=>({right,total,percent:percent(right,total)});
   const identityKey=(chapterId,table,id,dimension,fingerprint)=>
     JSON.stringify([chapterId,table,String(id),dimension,fingerprint]);
@@ -89,9 +84,8 @@
       el.setAttribute('aria-label',context+': '+label);
       el.title=label;
       const badge=el.querySelector('.foxly-accuracy-star');
-      // The visible fill uses the unrounded fraction of the actual deck.
-      badge.style.setProperty('--foxly-star-cut',(100-(exactPercent(stats.right,stats.total)??0))+'%');
-      el.classList.toggle('has-decimals',value!==null&&!Number.isInteger(value));
+      // Star and number reflect the same fully earned percentage points.
+      badge.style.setProperty('--foxly-star-cut',(100-(value??0))+'%');
       el.querySelector('.foxly-accuracy-value').textContent=formatted;
     }
     const practiceStar=createStar();
@@ -250,7 +244,7 @@
     };
     observeLesson();transition();
   }
-  const api={percent,exactPercent,formatPercent,result,observations,historyScore,examScore,isMasteryMode,install};
+  const api={percent,formatPercent,result,observations,historyScore,examScore,isMasteryMode,install};
   if(typeof module==='object')module.exports=api;
   else install();
 })(typeof window==='object'?window:globalThis);

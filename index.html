@@ -583,7 +583,8 @@ textarea.fc{resize:vertical;min-height:68px}
   overflow-wrap:anywhere;
 }
 #learn-home #learn-ch-list > .bento-card[data-fox-edge] .bento-info > :is(.bento-name,.bento-meta){
-  width:min(61.8cqi, calc(100% - var(--label-reserve,0px)));
+  width:var(--fox-text-width,min(61.8cqi, calc(100% - var(--label-reserve,0px))));
+  text-wrap:var(--fox-text-wrap,balance);
   position:relative;
   inset-inline-start:var(--label-shift,0px);
 }
@@ -6763,14 +6764,24 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 (function mirrorChapterLabels(){
   const list=document.getElementById('learn-ch-list');
   if(!list || !window.ResizeObserver)return;
-  // Source width, height and transparent pixels on the outward-facing side.
-  const art={exam:[275,300,15],book:[275,300,19],summit:[275,300,39],house:[300,274,6],family:[468,512,64]};
+  // Source dimensions and transparent pixels at the outer and inner edges.
+  const art={exam:[275,300,15,31],book:[275,300,19,21],summit:[275,300,39,8],house:[300,274,6,8],family:[468,512,64,64]};
   function place(card){
     if(!card.isConnected || !card.offsetWidth)return;
     const info=card.querySelector('.bento-info'),title=card.querySelector('.bento-name');
     if(!info || !title)return;
+    // Measure the previous layout once per width so a different line break
+    // cannot shrink the tile or resize its illustration.
+    const available=card.clientWidth;
+    if(info.dataset.measuredWidth!==String(available)){
+      card.style.removeProperty('min-height');
+      info.style.removeProperty('--fox-text-width');
+      info.style.removeProperty('--fox-text-wrap');
+      info.dataset.measuredWidth=String(available);
+      card.style.minHeight=card.getBoundingClientRect().height+'px';
+    }
     const img=getComputedStyle(card,'::before'),box=getComputedStyle(card);
-    const [w,h,transparent]=art[card.dataset.foxArt];
+    const [w,h,transparent,inner]=art[card.dataset.foxArt];
     const iw=parseFloat(img.width),ih=parseFloat(img.height);
     if(!(iw>0 && ih>0))return;
     const left=card.dataset.foxEdge==='left';
@@ -6783,7 +6794,16 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
     const reserve=Math.min(Math.max(0,info.clientWidth-158),Math.max(0,maxInset-base));
     info.style.setProperty('--label-reserve',reserve.toFixed(2)+'px');
     const shift=Math.min(reserve,Math.max(0,desired-base));
-    info.style.setProperty('--label-shift',((left?-1:1)*shift).toFixed(2)+'px');
+    const scale=Math.min(iw/w,ih/h);
+    const visibleWidth=(w-transparent-inner)*scale;
+    // The text starts one outer gap beyond the visible silhouette.
+    const boundary=2*desired+visibleWidth;
+    const width=available-boundary-base-shift;
+    if(width<=0)return;
+    const extra=left?Math.max(0,width-info.getBoundingClientRect().width):0;
+    info.style.setProperty('--fox-text-width',width.toFixed(2)+'px');
+    info.style.setProperty('--fox-text-wrap','wrap');
+    info.style.setProperty('--label-shift',(left?-shift-extra:shift).toFixed(2)+'px');
   }
   const sizes=new ResizeObserver(entries=>entries.forEach(entry=>place(entry.target)));
   function attach(){

@@ -104,7 +104,7 @@
     }
     return out;
   }
-  async function persistProgress(snapshot){
+  async function persistProgress(snapshot,recovering=false){
     for(let attempt=0;attempt<4;attempt++){
       if(user()?.uid!==snapshot.owner)throw new Error('Das Lernkonto wurde gewechselt.');
       const path='/progress/'+encodeURIComponent(snapshot.owner),doc=await request(path,{},true);
@@ -112,9 +112,19 @@
       const remote=doc?JSON.parse(doc.fields?.data?.stringValue||'{}'):{};
       const previous=remote._sync?.[snapshot.progressClient];
       if(previous&&previous.sequence>=snapshot.progressSequence){
+        if(recovering)return;
         progressAck=clone(snapshot.progress);progressAckSequence=snapshot.progressSequence;progressSignature=JSON.stringify(snapshot.progress);return;
       }
       const baseline=previous&&previous.sequence>snapshot.progressBaseSequence?previous.local:snapshot.progressBase;
+      if(recovering){
+        // Never replay across a different manual timer reset.
+        for(const day of Object.keys(snapshot.progress.stats||{})){
+          if(snapshot.progress.stats[day]!==baseline?.stats?.[day] &&
+             (remote.resets?.[day]?.id!==baseline?.resets?.[day]?.id ||
+              snapshot.progress.resets?.[day]?.id!==baseline?.resets?.[day]?.id))
+            throw new Error('Zeitkonflikt nach Tagesreset');
+        }
+      }
       const merged=mergeProgress(remote,baseline||{},snapshot.progress);
       // The monotonic study summary is merged independently, so it need not
       // be duplicated in every device's acknowledged progress snapshot.
@@ -123,6 +133,7 @@
       const condition=doc?'currentDocument.updateTime='+encodeURIComponent(doc.updateTime):'currentDocument.exists=false';
       try{
         await request(path+'?'+condition,{method:'PATCH',body:JSON.stringify({fields:{data:{stringValue:JSON.stringify(merged)},syncVersion:{integerValue:'2'}}})});
+        if(recovering)return;
         progressAck=clone(snapshot.progress);progressAckSequence=snapshot.progressSequence;progressSignature=JSON.stringify(snapshot.progress);return;
       }catch(error){if(error.code!=='CONFLICT')throw error;}
     }
@@ -154,16 +165,47 @@
     }
     return chapters;
   }
+  let retryRecovery=false;
+  async function recoverOtherTabs(uid){
+    if(config.provider!=='supabase')return;
+    retryRecovery=false;
+    const prefix=LS_KEY+'_pending_',keys=[];
+    try{
+      for(let i=0;i<localStorage.length;i++){
+        const key=localStorage.key(i);
+        if(key?.startsWith(prefix)&&key!==pendingKey())keys.push(key);
+      }
+    }catch(_){return false;}
+    for(const key of keys){
+      if(user()?.uid!==uid||accountId!==uid)return false;
+      try{
+        const raw=localStorage.getItem(key);
+        if(!raw)continue;
+        const p=JSON.parse(raw);
+        if(p?.owner!==uid||!p.progressClient||key!==prefix+p.progressClient)continue;
+        if(!p.progress?.stats||!p.progressBase?.stats||
+           !Number.isSafeInteger(p.progressSequence)||!Number.isSafeInteger(p.progressBaseSequence)||
+           p.progressBaseSequence<0||p.progressSequence<=p.progressBaseSequence)
+          throw new Error('Unbekannte Sicherung');
+        await persistProgress(p,true);
+        // Keep any newer snapshot written while the request was in flight.
+        if(localStorage.getItem(key)===raw)clearPending(key);
+      }catch(_){retryRecovery=true;}
+    }
+    return !retryRecovery;
+  }
   async function load() {
     const uid=user().uid;
     await saving;
     if(accountId&&accountId!==uid){memoryPending=null;dirty=false;conflicted=false;progressClient='';progressSequence=0;}
     accountId=uid;
+    if(!progressClient)progressClient=progressClientForTab();
+    const recovered=await recoverOtherTabs(uid);
+    if(user()?.uid!==uid)throw new Error('Konto gewechselt');
     const additions=await listAdditions();
     const [remote,progress]=await Promise.all([getBase(),request('/progress/'+encodeURIComponent(uid),{},true)]);
     baseVersion=remote.doc?.updateTime||null;baseSignature=JSON.stringify(remote.chapters);
     let personal=progress?JSON.parse(progress.fields?.data?.stringValue||'{}'):{};
-    if(!progressClient)progressClient=progressClientForTab();
     progressAck=clone(progressOf(personal));progressAckSequence=personal._sync?.[progressClient]?.sequence||0;
     progressSequence=Math.max(progressSequence,progressAckSequence);
     progressSignature=JSON.stringify(progressOf(personal));
@@ -193,7 +235,7 @@
       memoryPending={...pending,owner:uid,legacyKey:pending.legacyKey||legacyKey};
       personal=pending.progress;
       if(config.provider!=='supabase'&&user().role==='admin')chapters=pending.chapters;
-      dirty=true;conflicted=user().role==='admin'&&pending.baseVersion!==baseVersion&&JSON.stringify(pending.chapters)!==baseSignature;
+      dirty=true;conflicted=config.provider!=='supabase'&&user().role==='admin'&&pending.baseVersion!==baseVersion&&JSON.stringify(pending.chapters)!==baseSignature;
       if(conflicted)status('Lokale Änderungen und Cloud-Stand unterscheiden sich. Bitte vor weiteren Änderungen abgleichen.',true);
     }
     _cache={...progressOf(personal),chapters:withAdditions(chapters,additions)};
@@ -201,11 +243,12 @@
     writeLocal(LS_KEY,_cache);
     if(!pending){hideStatus(true);if(importLegacy)await save(_cache);}
     else if(!conflicted)void drainPending();
+    if(recovered===false)status('Lokaler Lernstand noch nicht vollständig abgeglichen. Sicherung bleibt erhalten.',true);
   }
   async function persistSnapshot(snapshot){
     const sig=JSON.stringify(snapshot.chapters),psig=JSON.stringify(snapshot.progress);
     // Ohne Adminrolle gibt es keinen Schreibaufruf auf gemeinsame Inhalte.
-    if(config.provider==='supabase'&&sig!==baseSignature)throw new Error('Gemeinsame Lerninhalte werden ausschließlich in Google Sheets bearbeitet.');
+    // Supabase content is read-only. Display normalization must never block personal saves.
     if(config.provider!=='supabase'&&user().role==='admin'&&sig!==baseSignature){
       const condition=baseVersion?'currentDocument.updateTime='+encodeURIComponent(baseVersion):'currentDocument.exists=false';
       const result=await request('/app/data?'+condition,{method:'PATCH',body:JSON.stringify({fields:{chapters:{stringValue:sig}}})});
@@ -243,7 +286,7 @@
     if(!owner||owner!==accountId)return Promise.resolve(false);
     localRevision++;
     const previous=activePending();
-    const snapshot={owner,chapters:clone(baseChapters(data)),progress:clone(progressOf(data)),baseVersion:conflicted&&previous?previous.baseVersion:baseVersion,
+    const snapshot={owner,chapters:config.provider==='supabase'?[]:clone(baseChapters(data)),progress:clone(progressOf(data)),baseVersion:conflicted&&previous?previous.baseVersion:baseVersion,
       progressClient,progressSequence:++progressSequence,progressBase:clone(progressAck||{}),progressBaseSequence:progressAckSequence,legacyKey:previous?.legacyKey};
     memoryPending=snapshot;dirty=true;
     snapshot.backedUp=writeLocal(pendingKey(),{...snapshot,backedUp:true});
@@ -391,6 +434,7 @@
       const revision=localRevision;
       let rendering=false;
       try{
+        if(retryRecovery)await recoverOtherTabs(account.uid);
         const [remote,additions,personalDoc]=await Promise.all([getBase(),listAdditions(),request('/progress/'+encodeURIComponent(account.uid),{},true)]);
         if(user()?.uid!==account.uid||dirty||revision!==localRevision)return;
         baseVersion=remote.doc?.updateTime||null;baseSignature=JSON.stringify(remote.chapters);

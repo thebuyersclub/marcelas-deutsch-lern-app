@@ -427,46 +427,85 @@
     return {exportedAt:new Date().toISOString(),projectId:config.supabaseProjectId||config.firebaseProjectId,
       documents:[shared.doc,stats,...additions].filter(Boolean)};
   }
+  // A slow chapter download must not hold up the personal five-second sync.
+  let readingContent=false;
+  async function refreshContent(){
+    const uid=user()?.uid;
+    if(readingContent||document.hidden||!uid||accountId!==uid||!user()?.verified||dirty)return;
+    readingContent=true;
+    const revision=localRevision;
+    try{
+      const [remote,additions]=await Promise.all([getBase(),listAdditions()]);
+      if(user()?.uid!==uid||accountId!==uid||dirty||revision!==localRevision)return;
+      baseVersion=remote.doc?.updateTime||null;baseSignature=JSON.stringify(remote.chapters);
+      _cache.chapters=withAdditions(remote.chapters,additions);
+      writeLocal(LS_KEY,_cache);
+      const view=document.querySelector('.view.active')?.id;
+      if(view==='home')window.renderAdminList();
+      if(view==='learn-home')window.renderLearnList();
+    }catch(_){
+      if(user()?.uid===uid)status('Lerninhalte konnten nicht aktualisiert werden. Foxly versucht es erneut.',true);
+    }finally{readingContent=false;}
+  }
   async function refreshFromCloud(){
-      const account=user();
-      if(syncing||dirty||document.hidden||!account?.verified)return;
-      syncing=true;
+    const uid=user()?.uid;
+    const active=()=>uid&&accountId===uid&&user()?.uid===uid&&user()?.verified;
+    if(syncing||document.hidden||!active()||conflicted)return;
+    syncing=true;
+    try{
+      // Flush outstanding changes first, including changes made between saves.
+      if(!await syncHome()||!active()||dirty||conflicted)return;
       const revision=localRevision;
-      let rendering=false;
-      try{
-        if(retryRecovery)await recoverOtherTabs(account.uid);
-        const [remote,additions,personalDoc]=await Promise.all([getBase(),listAdditions(),request('/progress/'+encodeURIComponent(account.uid),{},true)]);
-        if(user()?.uid!==account.uid||dirty||revision!==localRevision)return;
-        baseVersion=remote.doc?.updateTime||null;baseSignature=JSON.stringify(remote.chapters);
-        _cache.chapters=withAdditions(remote.chapters,additions);
-        if(personalDoc){
-          const personal=JSON.parse(personalDoc.fields?.data?.stringValue||'{}');
-          Object.assign(_cache,progressOf(personal));progressAck=clone(progressOf(personal));progressSignature=JSON.stringify(progressAck);
-          progressAckSequence=personal._sync?.[progressClient]?.sequence||0;progressSequence=Math.max(progressSequence,progressAckSequence);
+      if(retryRecovery)await recoverOtherTabs(uid);
+      if(!active()||dirty||revision!==localRevision)return;
+      const doc=await request('/progress/'+encodeURIComponent(uid),{},true);
+      if(!active()||dirty||revision!==localRevision||conflicted)return;
+      if(JSON.stringify(progressOf(_cache))!==progressSignature){await save(_cache);return;}
+      if(!doc){
+        if(Object.values(_cache.stats||{}).some(s=>s>0))throw new Error('Lernstand fehlt');
+        return;
+      }
+      const personal=JSON.parse(doc.fields.data.stringValue);
+      // A decrease is valid only after an explicit, newer timer reset.
+      for(const [day,seconds] of Object.entries(_cache.stats||{})){
+        if(Number(seconds)>Number(personal.stats?.[day]||0)){
+          const reset=personal.resets?.[day],prior=_cache.resets?.[day];
+          if(!reset?.id||reset.id===prior?.id||!(reset.ts>(prior?.ts||0))){
+            status('Abweichende Lernzeit. Foxly behält den lokalen Stand und prüft erneut.',true);
+            return;
+          }
         }
+      }
+      const next=progressOf(personal),signature=JSON.stringify(next);
+      progressAckSequence=personal._sync?.[progressClient]?.sequence||0;
+      progressSequence=Math.max(progressSequence,progressAckSequence);
+      if(signature!==progressSignature){
+        Object.assign(_cache,next);progressAck=clone(next);progressSignature=signature;
         writeLocal(LS_KEY,_cache);
-        rendering=true;
-        if(personalDoc){window.refreshStats?.();window.refreshTimers?.();}
-        const view=document.querySelector('.view.active')?.id;
-        if(view==='home')window.renderAdminList();
-        if(view==='learn-home')window.renderLearnList();
-        clearRefreshWarning();
-      }catch(error){
-        if(user()?.uid!==account.uid||dirty||conflicted||revision!==localRevision)return;
-        const message=rendering
-          ? 'Daten geladen. Die Anzeige konnte nicht aktualisiert werden.'
-          : 'Aktualisierung fehlgeschlagen. Die geladenen Inhalte bleiben nutzbar. Foxly versucht es erneut.';
+        window.refreshStats?.();window.refreshTimers?.();
+      }
+      clearRefreshWarning();
+    }catch(_){
+      if(active()&&!dirty){
+        const message='Lernstand noch nicht abgeglichen. Foxly versucht es erneut.';
         if(status(message,true))refreshWarning={message};
       }
-      finally{syncing=false;}
+    }finally{syncing=false;}
   }
   function poll(){
     if(pollStarted)return;pollStarted=true;
-    setInterval(refreshFromCloud,30000);
-    setInterval(()=>{if(!document.hidden&&memoryPending&&!conflicted)void drainPending();},5000);
-    const refreshWhenReady=()=>{if(!document.hidden)void drainPending().then(refreshFromCloud);};
-    document.addEventListener?.('visibilitychange',refreshWhenReady);
-    window.addEventListener?.('online',refreshWhenReady);
+    setInterval(refreshFromCloud,5000);
+    setInterval(refreshContent,30000);
+    const resume=()=>{if(!document.hidden){void refreshFromCloud();void refreshContent();}};
+    const flush=()=>{
+      if(!accountId||accountId!==user()?.uid||!user()?.verified||conflicted)return;
+      if(JSON.stringify(progressOf(_cache))!==progressSignature&&!memoryPending)void save(_cache);
+      else if(memoryPending)void drainPending();
+    };
+    document.addEventListener?.('visibilitychange',()=>document.hidden?flush():resume());
+    window.addEventListener?.('pagehide',flush);
+    window.addEventListener?.('pageshow',resume);
+    window.addEventListener?.('online',resume);
   }
   window.marcelaData=Object.freeze({load,save,retryPending,syncHome,localBackup,addEntry,importBackup,appendChapterPackage,verifyAndArchive,exportContent,chaptersFromBackup,status});
   window.loadData=load;
@@ -475,3 +514,4 @@
   window.save=function(data){_cache=data;return save(data);};
   window.startLiveSync=poll;
 })();
+

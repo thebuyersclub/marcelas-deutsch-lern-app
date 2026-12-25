@@ -27,7 +27,7 @@
   const write=(value,x,top,size=11,bold=false,max=W-2*M)=>{font(size,bold);const lines=wrap(ctx,value,max);lines.forEach((l,i)=>ctx.fillText(l,x,top+i*(size+3)));return lines.length*(size+3);};
   function finish(){if(!canvas)return;rule(M,H-38,W-M,H-38);write('FOXLY · Deutsch lernen | Seite '+page,M,H-23,9);pages.push(image(canvas,quality));canvas=null;}
   function start(){if(canvas)finish();page++;canvas=canvasFactory();ctx=canvas.getContext('2d');ctx.scale(canvas.width/W,canvas.height/H);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle='#000';ctx.strokeStyle='#000';ctx.textBaseline='alphabetic';
-   write('FOXLY',M,49,22,true);write(solutions?'Lösungsblatt / Řešení':'Übungsblatt / Pracovní list',M,73,17,true);let yy=94;yy+=write(chapter,M,yy,11,true);yy+=write('Arbeitsblatt: '+code+' · '+tasks.length+' Aufgaben',M,yy+3,10,true);yy+=write(solutions?'Markiere falsche Nummern. Gib die F2-Codes bei Foxly → Papierprüfung ein.':'Bearbeite die Aufgaben. Prüfe danach mit dem separaten Lösungsblatt.',M,yy+4,10);y=yy+12;rule(M,y,W-M,y);y+=17;
+   write('FOXLY',M,49,22,true);write(solutions?'Lösungsblatt / Řešení':'Übungsblatt / Pracovní list',M,73,17,true);let yy=94;yy+=write(chapter,M,yy,11,true);yy+=write('Arbeitsblatt: '+code+' · '+tasks.length+' Aufgaben',M,yy+3,10,true);yy+=write(solutions?'Markiere falsche Nummern. Hänge ihre F2-Codes mit + an den Arbeitsblattcode.':'Bearbeite die Aufgaben. Prüfe danach mit dem separaten Lösungsblatt.',M,yy+4,10);y=yy+12;rule(M,y,W-M,y);y+=17;
   }
   start();
   tasks.forEach((task,i)=>{
@@ -42,7 +42,7 @@
    else for(let j=0;j<lines;j++){rule(M+12,y+11,W-M,y+11);y+=21;}
    y+=10;
   });
-  if(solutions){const note='Arbeitsblatt wirklich fertig? Bestätige den Arbeitsblattcode unter Meine Fehler üben → Arbeitsblatt abschließen. Es zählt eine Minute je Aufgabe; gleiche Codes werden nicht erneut angerechnet.';font(10);if(y+wrap(ctx,note,W-2*M).length*13+28>H-55)start();rule(M,y,W-M,y);write(note,M,y+16,10,true);}
+  if(solutions){const note='Arbeitsblatt fertig? Öffne Meine Fehler üben → dieses Kapitel. Gib den FW1-Code ein, hänge bei Fehlern ihre F2-Codes mit + an und drücke Fertig. Es zählt eine Minute je Aufgabe; gleiche Codes werden nicht erneut angerechnet.';font(10);if(y+wrap(ctx,note,W-2*M).length*13+28>H-55)start();rule(M,y,W-M,y);write(note,M,y+16,10,true);}
   finish();return {bytes:buildPDF(pages),pageCount:pages.length};
  }
  const api={buildPDF,render};if(typeof module==='object')module.exports=api;else root.foxlyWorksheetPDF=api;

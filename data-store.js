@@ -515,7 +515,7 @@
     window.addEventListener?.('pageshow',resume);
     window.addEventListener?.('online',resume);
   }
-  window.marcelaData=Object.freeze({load,save,retryPending,syncHome,localBackup,addEntry,importBackup,appendChapterPackage,verifyAndArchive,exportContent,chaptersFromBackup,status});
+  window.marcelaData=Object.freeze({load,save,retryPending,syncHome,refreshProgress:refreshFromCloud,localBackup,addEntry,importBackup,appendChapterPackage,verifyAndArchive,exportContent,chaptersFromBackup,status});
   window.loadData=load;
   window.cloudLoad=load;
   window.cloudSave=save;

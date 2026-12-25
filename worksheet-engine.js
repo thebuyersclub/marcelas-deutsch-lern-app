@@ -5,6 +5,20 @@
  const code=(ch,kind,id,part='')=>{let a=2166136261,b=5381;for(const c of JSON.stringify([ch,kind,id,part])){a=Math.imul(a^c.charCodeAt(0),16777619);b=Math.imul(b,33)^c.charCodeAt(0);}return 'F2-'+(a>>>0).toString(16).padStart(8,'0').toUpperCase()+(b>>>0).toString(16).padStart(8,'0').toUpperCase();};
  const words=x=>arr(x).map(s).filter(Boolean);
  const cellval=c=>s(c?.text||c?.answer);
+ const printLabels={vocab:labels.vocab,grammar:'Grammatik',order:labels.order,sentences:labels.sentences,sentorder:labels.sentorder,fill:labels.fill,qa:labels.qa,clock:labels.clock};
+ // Bilingual headings and all seven forms come directly from the published
+ // conjugation grid. Existing F2 IDs are unchanged for old worksheets.
+ function verbColumns(t,cells){
+  const pair=value=>{const [de,...cz]=s(value).split(' · ');return {de:s(de),cz:s(cz.join(' · '))};};
+  const tense=t.title.includes('Präteritum')?'Präteritum':'Präsens';
+  return [1,2,3].map(col=>{
+   const header=pair(cellval(cells[col])),rows=Array.from({length:7},(_,i)=>({...pair(cellval(cells[(i+1)*4])),form:cellval(cells[(i+1)*4+col])}));
+   return header.de&&header.cz&&rows.every(r=>r.de&&r.cz&&r.form)?{...header,tense,rows}:null;
+  });
+ }
+ const printVerbKey=t=>JSON.stringify([t.chapterId,t.conjugation.tense,questionText(t.conjugation.de)]);
+ const verbCohort=t=>JSON.stringify([t.chapterId,t.conjugation.tense]);
+ const globalVerbKey=t=>JSON.stringify([t.conjugation.tense,questionText(t.conjugation.de)]);
  // Use the curated cloze options from the app. Keep the actual answer's
  // spelling, and remove equivalent duplicates (the app's checker ignores
  // case/punctuation). A legacy item with no distractors remains free recall;
@@ -41,10 +55,11 @@
    const rows=Number(t.rows),cols=Number(t.cols),cells=arr(t.cells);if(rows<2||cols<2||cells.length!==rows*cols)continue;
    const verbGrid=rows===8&&cols===4&&/^Verben \d+ · (Präsens|Präteritum) · /.test(t.title);
    const verb=verbGrid||/konjugation|časování|conjugation/i.test(t.title||'');
+   const columns=verbGrid?verbColumns(t,cells):[];
    for(let r=1;r<rows;r++)for(let c=1;c<cols;c++){
     const cell=cells[r*cols+c],answer=cellval(cell),row=cellval(cells[r*cols]),col=cellval(cells[c]);
     if(!answer||!row||!col||(!verbGrid&&cell.kind!=='white'))continue;
-    if(verbGrid){const name=col.split(' · ')[0],person=row.split(' · ')[0],tense=t.title.includes('Präteritum')?'Präteritum':'Präsens';add('verbs',t,`${r}:${c}`,`${tense}: ${name} · ${person} →`,answer,{table:'grammar_tables',reverse:`Bilde die Form: ${person} (${col}) · ${tense}`,reverseAnswer:answer});}
+    if(verbGrid){const name=col.split(' · ')[0],person=row.split(' · ')[0],tense=t.title.includes('Präteritum')?'Präteritum':'Präsens';add('verbs',t,`${r}:${c}`,`${tense}: ${name} · ${person} →`,answer,{table:'grammar_tables',reverse:`Bilde die Form: ${person} (${col}) · ${tense}`,reverseAnswer:answer,conjugation:columns[c-1],conjugationRow:r-1});}
     else add(verb?'verbs':'grammar',t,`${r}:${c}`,`${t.title}: ${row} · ${col} →`,answer,{table:'grammar_tables'});
    }
   }
@@ -52,6 +67,14 @@
   for(const g of arr(ch.grammar)){const pairs=s(g.text).split(/\n/).map(x=>x.match(/^([^=]{1,60})\s*=\s*([^=]{1,60})$/)).filter(Boolean);for(const [i,p] of pairs.entries()){const a=s(p[1]),b=s(p[2]);if(a&&b)add('grammar',g,'pair:'+a+'='+b,`${g.title}: Ergänze ${a} =`,b,{table:'grammar_notes'});}}
   if(includeClock){for(let h=0;h<24;h++)for(let m=0;m<60;m++){let n=h===1?'ein':number(h);const answer=n+' Uhr'+(m?' '+number(m):'');const time=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');add('clock',{id:h+':'+m},'',`Schreibe die Uhrzeit: ${time}`,answer,{table:'clock'});}}
   return out;
+ }
+ function printCatalog(ch,options={}){
+  return catalog(ch,options).flatMap(t=>t.kind==='grammar'?[]:t.kind==='verbs'?(t.conjugation?[{...t,kind:'grammar',topic:'Grammatik'}]:[]):[t]);
+ }
+ // The two dedicated verb lesson names duplicate the grammar focus. Verb
+ // vocabulary is still available through Karteikarten and the normal mix.
+ function printLessonNames(tasks){
+  return [...new Set(tasks.filter(t=>t.kind!=='clock'&&!/^(verben|verbkonjugation|grammatik)\s*(?:$|[(/·])/i.test(t.lesson)).map(t=>t.lesson))].sort();
  }
  function rank(tasks,state,ch){
   const weak=Object.values(state?.weak||{}).filter(w=>(w?.chId||w?._chapterId)===ch.id);
@@ -75,18 +98,37 @@
   // source IDs is still one question; different blanks remain distinct.
   return JSON.stringify(['prompt',questionText(prompt)]);
  }
- function select(tasks,{count,lessons=[],kinds=[],weak=true,rand=Math.random,previous=[]}){
+ function select(tasks,{count,lessons=[],kinds=[],weak=true,rand=Math.random,previous=[],conjugationTables=false}){
   if(!Number.isInteger(count)||count<10||count>50)throw Error('Wähle 10–50 Aufgaben.');
   const primary=tasks.filter(t=>(weak&&t.priority>0)||(t.kind!=='clock'&&lessons.includes(t.lesson))||kinds.includes(t.kind)||(!weak&&!lessons.length&&!kinds.length&&t.kind!=='clock'));
-  const picked=[],seen=new Set(),seenCodes=new Set();
+  const picked=[],seen=new Set(),seenCodes=new Set(),verbCounts=new Map(),verbOwners=new Map();
   // Fill each tier before moving to a broader one. Keep the highest-priority
   // duplicate and every eligible focus membership, but never repeat content
   // or stable codes, including across chapter boundaries.
   function fill(candidates,balance=false){
-   const pool=shuffled(candidates,rand),keyOf=new Map(pool.map(t=>[t,questionIdentity(t)])),reps=new Map();
+   let pool=shuffled(candidates,rand);
+   if(conjugationTables){
+    // Random triples rather than scattering ten blanks over ten tables.
+    // Repeated mistakes still override this order below.
+    const cohorts=new Map();
+    for(const t of pool.filter(x=>x.conjugation)){const cohort=verbCohort(t),key=printVerbKey(t);if(!cohorts.has(cohort))cohorts.set(cohort,new Map());const group=cohorts.get(cohort);if(!group.has(key))group.set(key,[]);group.get(key).push(t);}
+    const triples=[],clustered=[];
+    for(const group of cohorts.values()){const cols=[...group.values()];for(let i=0;i<cols.length;i+=3)triples.push(cols.slice(i,i+3));}
+    // For twenty grammar fields use two reasonably balanced grids instead of
+    // eighteen blanks on the first and just two on the second. More distant
+    // triples remain in reserve, and genuine mistakes keep priority.
+    const areas=Math.max(1,new Set(pool.map(t=>t.kind)).size),planned=Math.max(1,Math.ceil((count-picked.length)/areas/18));
+    const ordered=shuffled(triples,rand);
+    for(let i=0;i<ordered.length;i+=planned){
+     const columns=ordered.slice(i,i+planned).flat();
+     for(let r=0;r<Math.max(...columns.map(c=>c.length));r++)for(const col of columns)if(col[r])clustered.push(col[r]);
+    }
+    let n=0;pool=pool.map(t=>t.conjugation?clustered[n++]:t);
+   }
+   const keyOf=new Map(pool.map(t=>[t,questionIdentity(t)])),reps=new Map();
    for(const t of pool){const key=keyOf.get(t),prior=reps.get(key);if(!prior||(weak&&(t.priority||0)>(prior.priority||0)))reps.set(key,t);}
-   const available=t=>!!t&&!seen.has(keyOf.get(t))&&!seenCodes.has(reps.get(keyOf.get(t)).code);
-   const take=t=>{if(available(t)&&picked.length<count){const key=keyOf.get(t),chosen=reps.get(key);seen.add(key);seenCodes.add(chosen.code);picked.push(chosen);}};
+   const available=t=>{if(!t||seen.has(keyOf.get(t)))return false;const chosen=reps.get(keyOf.get(t));return !seenCodes.has(chosen.code)&&(!conjugationTables||!chosen.conjugation||((!verbOwners.has(globalVerbKey(chosen))||verbOwners.get(globalVerbKey(chosen))===printVerbKey(chosen))&&(verbCounts.get(printVerbKey(chosen))||0)<chosen.conjugation.rows.length-1));};
+   const take=t=>{if(available(t)&&picked.length<count){const key=keyOf.get(t),chosen=reps.get(key);seen.add(key);seenCodes.add(chosen.code);if(conjugationTables&&chosen.conjugation){const verb=printVerbKey(chosen);verbCounts.set(verb,(verbCounts.get(verb)||0)+1);verbOwners.set(globalVerbKey(chosen),verb);}picked.push(chosen);}};
    const groups=balance?[...kinds.map(k=>pool.filter(t=>t.kind===k)),...lessons.map(l=>pool.filter(t=>t.lesson===l&&t.kind!=='clock'))]:[];
    for(const g of groups)take(g.find(available));
    for(const t of pool.filter(x=>weak&&x.priority>0).sort((a,b)=>b.priority-a.priority))take(t);
@@ -107,10 +149,47 @@
   if(picked.length<count)throw Error('Im verfügbaren Lernstoff gibt es nur '+picked.length+' verschiedene Aufgaben.');
   return shuffled(picked,rand).map(t=>variant(t,rand,false));
  }
+ // Organize selected answer cells into grids of exactly three verbs. Each
+ // selected cell keeps its original chapter, F2 code and one-minute credit.
+ // Other cells simply give examples and receive no task number.
+ function printSelection(tasks,options){
+  const selected=select(tasks,{...options,conjugationTables:true});
+  const all=[...tasks,...(options.previous||[]).flat()],rand=options.rand||Math.random;
+  const cohorts=new Map(),usedGlobal=new Set(),groupFor=new Map();
+  for(const t of selected.filter(t=>t.conjugation)){
+   const cohort=verbCohort(t),key=printVerbKey(t);
+   if(!cohorts.has(cohort))cohorts.set(cohort,new Map());
+   const columns=cohorts.get(cohort);if(!columns.has(key))columns.set(key,{sample:t,tasks:[]});
+   columns.get(key).tasks.push(t);usedGlobal.add(globalVerbKey(t));
+  }
+  const selectedGlobal=new Set(usedGlobal);let serial=0;
+  for(const [cohort,columns] of cohorts){
+   const active=[...columns.values()],extras=shuffled(all.filter(t=>t.conjugation&&verbCohort(t)===cohort&&!columns.has(printVerbKey(t))),rand);
+   const fillers=[...new Map(extras.map(t=>[printVerbKey(t),t])).values()];
+   for(let start=0;start<active.length;start+=3){
+    const triple=active.slice(start,start+3);
+    while(triple.length<3){
+     const keySet=new Set(triple.map(c=>printVerbKey(c.sample)));
+     const extra=fillers.find(t=>!keySet.has(printVerbKey(t))&&!usedGlobal.has(globalVerbKey(t)))||fillers.find(t=>!keySet.has(printVerbKey(t))&&!selectedGlobal.has(globalVerbKey(t)));
+     if(!extra)throw Error('Für die Grammatik-Tabelle fehlen drei verschiedene Verben.');
+     triple.push({sample:extra,tasks:[]});usedGlobal.add(globalVerbKey(extra));
+    }
+    const tense=triple[0].sample.conjugation.tense,base=triple[0].sample.conjugation.rows;
+    const grid={id:'print-grammar-'+(++serial),title:tense==='Präteritum'?'Präteritum / Minulý čas':'Präsens / Přítomný čas',
+     columns:triple.map(({sample})=>({de:sample.conjugation.de,cz:sample.conjugation.cz})),
+     rows:base.map((row,i)=>({de:row.de,cz:row.cz,forms:triple.map(({sample,tasks})=>tasks.find(t=>t.conjugationRow===i)?.answer||sample.conjugation.rows[i].form)}))};
+    const members=triple.flatMap(({tasks},gridCol)=>tasks.map(t=>({...t,printGrid:grid,gridRow:t.conjugationRow,gridCol}))).sort((a,b)=>a.gridRow-b.gridRow||a.gridCol-b.gridCol);
+    for(const t of members)groupFor.set(t.code,members);
+   }
+  }
+  const output=[],emitted=new Set();
+  for(const t of selected){const group=groupFor.get(t.code);if(!group){output.push(t);continue;}if(emitted.has(group[0].printGrid.id))continue;emitted.add(group[0].printGrid.id);output.push(...group);}
+  return output;
+ }
  function resolve(codes,chapters){const tokens=String(codes).trim().toUpperCase().split(/[\s,+;]+/).filter(Boolean);if(!tokens.length||tokens.length>50||tokens.some(x=>!/^F2-[A-F0-9]{16}$/.test(x)))throw Error('Ungültiger Lerncode.');const map=new Map();for(const ch of arr(chapters)){for(const t of catalog(ch,{includeClock:true})){if(map.has(t.code))throw Error('Doppelte Lernkennung.');map.set(t.code,t);}}return [...new Set(tokens)].flatMap(c=>{const t=map.get(c);if(!t)throw Error('Lerncode nicht mehr verfügbar: '+c);return [0,1].map(round=>{const v=variant(t,Math.random,round===1);return {...v,round,mode:t.self?'self':'text',example:v.answer};});});}
  function normalize(v){return s(v).normalize('NFC').toLocaleLowerCase('de').replace(/[.!?;,:]/g,'').replace(/\s+/g,' ');}
  function answer(task,value){const ok=normalize(value)===normalize(task.answer)&&!!normalize(value);return{correct:ok,example:task.answer,feedback:ok?(s(value)===s(task.answer)?'Richtig!':'Richtig! Tipp: '+task.answer):'Noch nicht. Schau dir die Lösung an.'};}
  function cellObservation(state,task,correct,ts=Date.now()){const evidence=root.marcelaEvidence;if(!evidence||!task||task.table!=='grammar_tables')return false;const key=JSON.stringify([task.chapterId,'grammar_cells',task.code,'grammar_cell','cz-de']);const fp=evidence.fingerprint({de:task.answer,cz:task.prompt});const old=state.studyMemory?.[key];const failures=correct?0:Math.min(5,(old?.[1]===fp?Number(old[3])||0:0)+1);state.studyMemory=evidence.mergeStudyMemory(state.studyMemory,{[key]:[ts,fp,Number(correct),failures]});return true;}
- const api={labels,code,catalog,rank,select,resolve,answer,variant,cellObservation,questionIdentity};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
+ const api={labels,code,catalog,rank,select,resolve,answer,variant,cellObservation,questionIdentity,printCatalog,printLabels,printLessonNames,printSelection};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
 })(typeof window==='object'?window:globalThis);
 

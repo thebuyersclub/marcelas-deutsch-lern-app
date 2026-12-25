@@ -5120,7 +5120,7 @@ window.startGlobalLessonCheck = function startGlobalLessonCheckStrictLessons() {
   function renderVerbs(t,turn=0){
     const pc=document.getElementById('p-content'),verbs=verbModel(t,turn);
     const past=t.title.includes('Präteritum');
-    setPracticeModeTitle(past?'Verben · Präteritum':'Verben · Präsens',past?'Slovesa · minulý čas':'Slovesa · přítomný čas');
+    setPracticeModeTitle(past?'Grammatik · Präteritum':'Grammatik · Präsens',past?'Gramatika · minulý čas':'Gramatika · přítomný čas');
     const label=(de,cz)=>h(de)+'<small lang="cs">'+h(cz)+'</small>';
     const multi=verbs.flatMap(v=>v.items).find(x=>x.given&&x.answer.includes(' '));
     const tip=verbs.some(v=>v.de==='möchten')
@@ -5214,16 +5214,16 @@ window.startGlobalLessonCheck = function startGlobalLessonCheckStrictLessons() {
     select(0);
   }
 
-  window.showGrammar=function(){const c=ch(); if(!c)return; document.getElementById('gv-back').onclick=()=>startModeSelect(); document.getElementById('gv-title').textContent=c.name+' — Grammatik'; const tc=(c.grammar||[]).length, pc=(c.grammarTables||[]).length; document.getElementById('gv-list').innerHTML='<div class="grammar-menu-grid"><div class="grammar-menu-card" onclick="renderGrammarTitles()"><div class="grammar-menu-ico">📖</div><div class="grammar-menu-title">Theorie</div><div class="grammar-menu-sub">'+tc+' Schriftsätze / Regeln lesen<span class="cz">Přečíst si pravidla a vysvětlení</span></div></div><div class="grammar-menu-card" onclick="showGrammarPracticeMenu()"><div class="grammar-menu-ico">✍️</div><div class="grammar-menu-title">Praxis</div><div class="grammar-menu-sub">'+pc+' Tabellenübungen ausfüllen<span class="cz">Doplňovat gramatické tabulky</span></div></div></div>'; addVerbMenu();showView('grammar-view'); window.scrollTo(0,0);};
+  window.showGrammar=function(){const c=ch(); if(!c)return; document.getElementById('gv-back').onclick=()=>startModeSelect(); document.getElementById('gv-title').textContent=c.name+' — Grammatik'; const tc=(c.grammar||[]).length, pc=(c.grammarTables||[]).filter(isVerbGrid).length; document.getElementById('gv-list').innerHTML='<div class="grammar-menu-grid"><div class="grammar-menu-card" onclick="renderGrammarTitles()"><div class="grammar-menu-ico">📖</div><div class="grammar-menu-title">Theorie</div><div class="grammar-menu-sub">'+tc+' Schriftsätze / Regeln lesen<span class="cz">Přečíst si pravidla a vysvětlení</span></div></div><div class="grammar-menu-card" onclick="showGrammarPracticeMenu(true)"><div class="grammar-menu-ico">✍️</div><div class="grammar-menu-title">Grammatik üben</div><div class="grammar-menu-sub">'+pc+' Konjugationstabellen ausfüllen<span class="cz">Doplňovat tabulky časování sloves</span></div></div></div>'; showView('grammar-view'); window.scrollTo(0,0);};
   const oldRenderGrammarTitles=window.renderGrammarTitles; window.renderGrammarTitles=function(){if(oldRenderGrammarTitles)oldRenderGrammarTitles.apply(this,arguments); const back=document.getElementById('gv-back'); if(back)back.onclick=()=>showGrammar(); const title=document.getElementById('gv-title'),c=ch(); if(title&&c)title.textContent=c.name+' — Theorie';};
-  window.showGrammarPracticeMenu=function(verbsOnly=false){
+  window.showGrammarPracticeMenu=function(verbsOnly=true){
     const c=ch(); if(!c)return;
     const grids=(c.grammarTables||[]).filter(isVerbGrid);
-    const arr=(c.grammarTables||[]).filter(t=>!isVerbGrid(t));
+    const arr=verbsOnly?[]:(c.grammarTables||[]).filter(t=>!isVerbGrid(t));
     if(grids.length){
       const list=document.getElementById('gv-list');
       document.getElementById('gv-back').onclick=()=>showGrammar();
-      document.getElementById('gv-title').textContent=verbsOnly?'Verben üben':'Grammatik · Praxis';
+      document.getElementById('gv-title').textContent='Grammatik · Praxis';
       list.replaceChildren();list.parentElement.scrollTop=0;
       const cards=verbsOnly?grids:grids.concat(arr);
       for(const t of cards){
@@ -5231,7 +5231,7 @@ window.startGlobalLessonCheck = function startGlobalLessonCheckStrictLessons() {
         button.type='button';button.className='vc-row';
         if(isVerbGrid(t)){
           const vs=verbModel(t);
-          button.innerHTML='<span><b>'+h(t.title.split(' · ').slice(0,2).join(' · '))+'</b>'+h(vs.map(v=>v.de).join(' · '))+'<small lang="cs">'+h(vs.map(v=>v.cs).join(' · '))+'</small></span><span aria-hidden="true">›</span>';
+          button.innerHTML='<span><b>'+h(t.title.split(' · ').slice(0,2).join(' · ').replace(/^Verben /,'Grammatik '))+'</b>'+h(vs.map(v=>v.de).join(' · '))+'<small lang="cs">'+h(vs.map(v=>v.cs).join(' · '))+'</small></span><span aria-hidden="true">›</span>';
         }else button.textContent=t.title||'Grammatik-Tabelle';
         button.onclick=()=>window.startGrammarTablePractice(t.id);
         list.append(button);
@@ -7276,9 +7276,9 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 </script>
 
 <link rel="stylesheet" href="worksheet.css?v=20261225-print4">
-<script src="worksheet-engine.js?v=20261225-print5"></script>
-<script src="worksheet-pdf.js?v=20261225-print4"></script>
+<script src="worksheet-engine.js?v=20261225-print6"></script>
+<script src="worksheet-pdf.js?v=20261225-print5"></script>
 <script src="worksheet-weak.js?v=20261225-print2"></script>
-<script src="worksheet-ui.js?v=20261225-print8"></script>
+<script src="worksheet-ui.js?v=20261225-print9"></script>
 </body>
 </html>

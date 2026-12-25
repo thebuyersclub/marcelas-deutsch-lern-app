@@ -36,7 +36,7 @@
   const body=node('div'),status=node('p');status.setAttribute('role','status');
   const close=button('Zurück zum Unterricht',()=>dialog.close(),true);close.disabled=false;
   dialog.append(title,body,status,close);
-  let tasks=[],index=0,attempt=0,working=false;
+  let tasks=[],index=0,attempt=0,working=false,localPaper=false;
   const safe=fn=>async()=>{
    if(working)return;
    working=true;status.textContent='Einen Moment …';
@@ -47,14 +47,15 @@
   const intro=()=>{
    paperActive=false;body.replaceChildren();syncClock();
    const label=node('label','Fehlercodes aus dem Lösungsteil / Kódy chyb z řešení');
-   const codes=node('textarea');codes.rows=4;codes.maxLength=2000;codes.placeholder='K1:P2-03+P3-05';
+   const codes=node('textarea');codes.rows=4;codes.maxLength=2000;codes.placeholder='F2-… + F2-… oder K1:P2-03+P3-05';
    codes.style.width='100%';label.append(codes);
    const start=button('Gezielt üben',safe(async()=>{
-    const result=await paperRequest({operation:'paper_plan',codes:codes.value});
+    const isUniversal=/F2-/i.test(codes.value); const result=isUniversal?{tasks:window.foxlyWorksheet.resolve(codes.value,typeof _cache==='object'&&_cache?_cache.chapters:[])}:await paperRequest({operation:'paper_plan',codes:codes.value});
+    localPaper=isUniversal;
     if(paperDialog!==dialog)return;
     tasks=result.tasks;index=0;attempt=0;renderTask();
    }));start.disabled=false;
-   body.append(node('p','Gib einen Sammelcode (K1:P2-03+P3-05) oder einzelne Fehlercodes getrennt durch Leerzeichen oder Komma ein. Foxly zeigt dir zwei Übungen pro Thema. Die Papierprüfung wird nicht bewertet oder gespeichert; nur die tatsächliche Übungszeit zählt zum Tagesziel.'),node('p','Zadej kódy chyb z papírového testu. Foxly ti nabídne dvě cílené úlohy pro každý kód.'),label,start);
+   body.append(node('p','Gib die F2-Lerncodes vom Lösungsblatt ein, getrennt durch +, Leerzeichen oder Komma. Auch die bisherigen Kapitelcodes (K1:P2-03+P3-05) funktionieren weiterhin. Foxly zeigt dir zwei Übungen pro Thema. Die Papierprüfung wird nicht bewertet oder gespeichert; nur die tatsächliche Übungszeit zählt zum Tagesziel.'),node('p','Zadej kódy chyb z papírového testu. Foxly ti nabídne dvě cílené úlohy pro každý kód.'),label,start);
   };
   const advance=()=>{index++;attempt=0;renderTask();};
   function renderTask(){
@@ -77,18 +78,18 @@
    }
    const answer=node('textarea');answer.rows=2;answer.maxLength=2000;answer.placeholder='Deine Antwort';answer.style.width='100%';
    const label=node('label','Antwort');label.append(answer);
-   if(task.mode!=='self'||task.code.startsWith('K1-P6-'))body.append(label);
+   if(task.mode!=='self'||task.code.startsWith('K1-P6-')||localPaper)body.append(label);
    if(task.mode==='self'){
     body.append(node('p','Selbstkontrolle: Deine Antwort wird nicht automatisch benotet oder übertragen. / Porovnej svou odpověď se vzorem.'));
     const check=button('Beispiel ansehen',safe(async()=>{
-     const result=await paperRequest({operation:'paper_answer',code:task.code,round:task.round,answer:''});
+     const result=localPaper?{feedback:'Vergleiche deine Antwort mit diesem Beispiel.',example:task.answer}:await paperRequest({operation:'paper_answer',code:task.code,round:task.round,answer:''});
      if(paperDialog!==dialog)return;
      msg(result.feedback+' / Porovnej se vzorem: '+result.example);
      check.disabled=true;body.append(button('Weiter zur nächsten Übung',advance),button('Noch einmal üben',renderTask,true));
     }));body.append(check);return;
    }
    const check=button('Antwort prüfen',safe(async()=>{
-    const result=await paperRequest({operation:'paper_answer',code:task.code,round:task.round,answer:answer.value});
+    const result=localPaper?window.foxlyWorksheet.answer(task,answer.value):await paperRequest({operation:'paper_answer',code:task.code,round:task.round,answer:answer.value});
     if(paperDialog!==dialog)return;
     attempt++;
     msg(result.feedback+' '+(result.correct?'Správně! ': 'Zkus to znovu. Lösung / Řešení: ')+result.example);

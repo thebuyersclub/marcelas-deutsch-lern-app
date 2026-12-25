@@ -1,0 +1,93 @@
+/* Explicit, learner-selected printable practice. Does not read another account or mutate lesson progress. */
+(function(){'use strict';
+ const api=window.foxlyWorksheet,pdf=window.foxlyWorksheetPDF;
+ if(!api||!pdf)return;
+ const byId=id=>document.getElementById(id),uid=()=>window.marcelaAuth?.user()?.uid||null,state=()=>typeof _cache==='object'&&_cache?_cache:{chapters:[]};
+ let owner=null,chapterId=null,from='foxly-weak-chapters',draft=null,urls=[],session=0;
+ function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;}
+ const btn=(text,action,secondary=false)=>{const b=el('button',text,secondary?'teacher-button secondary':'teacher-button');b.type='button';b.onclick=action;return b;};
+ function guard(id,token){return uid()&&uid()===id&&owner===id&&token===session;}
+ function clear(){session++;draft=null;for(const url of urls)URL.revokeObjectURL(url);urls=[];}
+ function reset(){clear();owner=uid();}
+ function chapter(){return (state().chapters||[]).find(c=>c.id===chapterId);}
+ function view(id,title,back){let v=byId(id);if(!v){v=el('div',undefined,'view');v.id=id;(byId('foxly-weak-chapters')?.parentElement||document.body).append(v);}v.replaceChildren();const nav=el('div',undefined,'navbar'),b=el('button','‹ Zurück','btn-back');b.type='button';b.onclick=back;nav.append(b,el('div',title,'navbar-title'));const scroll=el('div',undefined,'scroll'),body=el('div',undefined,'foxly-print-body');scroll.append(body);v.append(nav,scroll);window.showView(id);return body;}
+ function menuBack(){reset();if(from==='mode-select')window.startModeSelect();else window.foxlyOpenWeakChapters();}
+ async function rpc(name,body,id){if(uid()!==id||!window.marcelaAuth.user()?.verified)throw Error('Bitte anmelden.');const cfg=window.MARCELA_CONFIG;const response=await fetch(cfg.supabaseUrl+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:cfg.supabasePublishableKey,'Content-Type':'application/json',...await window.marcelaAuth.headers()},body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(20000)});const result=await response.json();if(uid()!==id)throw Error('Konto gewechselt.');if(!response.ok){const message=String(result?.message||'');throw Error(/Arbeitsblattcode|Zu viele neue Arbeitsblätter|verschiedene gültige Lerncodes|Bitte bestätige zuerst/.test(message)?message:'Arbeitsblattdienst nicht erreichbar. Bitte erneut versuchen.');}return result;}
+ async function mail(body,id){if(uid()!==id)throw Error('Bitte erneut anmelden.');const url=window.MARCELA_CONFIG.teacherEndpoint.replace(/\/teacher\/?$/,'/worksheet-mail');const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...await window.marcelaAuth.headers()},body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(45000)});if(uid()!==id)throw Error('Konto gewechselt.');const d=await r.json();if(!r.ok)throw Error('E-Mail-Versand momentan nicht verfügbar. PDFs können heruntergeladen werden.');return d;}
+ function openMenu(id,parent='foxly-weak-chapters'){
+  if(!uid())return;reset();chapterId=id;from=parent;const ch=chapter();if(!ch)return;
+  _curChId=id;
+  const body=view('foxly-weak-menu','Meine Fehler üben',menuBack);body.append(el('h2',ch.name),el('p','Wähle, wie du heute üben möchtest. / Vyber, jak chceš dnes procvičovat.'));
+  body.append(btn('Übungen drucken · Tisk cvičení',openPrint),btn('Fehler in der App üben · Procvičit chyby',()=>{if(uid()!==owner)return;_curChId=chapterId;window.startWeakPractice();}),btn('Arbeitsblatt abschließen · Dokončit list',()=>openRedeem(()=>openMenu(id,parent)),true));
+ }
+ function choices(title,values,selected){const box=el('fieldset',undefined,'foxly-print-choices');box.append(el('legend',title));for(const [id,label] of values){const row=el('label'),input=el('input');input.type='checkbox';input.value=id;input.checked=selected.includes(id);row.append(input,el('span',label));box.append(row);}return box;}
+ function getChecked(box){return [...box.querySelectorAll('input:checked')].map(e=>e.value);}
+ function openPrint(){
+  clear();const ch=chapter(),id=owner;if(!ch||uid()!==id)return;const token=session;
+  const body=view('foxly-worksheet','Übungen drucken',()=>openMenu(chapterId,from));
+  const t=api.rank(api.catalog(ch,{includeClock:true}),state(),ch),weakCount=t.filter(x=>x.priority>0).length;
+  body.append(el('h2',ch.name),el('p','Offene Schwachstellen werden zuerst berücksichtigt. Bei zu vielen Fehlern werden die häufigsten bevorzugt. Ergänze ganze Lektionen oder Schwerpunkte.'));
+  const weakLabel=el('label',undefined,'foxly-print-check'),weak=el('input');weak.type='checkbox';weak.checked=true;weakLabel.append(weak,el('span','Meine Schwachstellen ('+weakCount+' passende Aufgaben)'));body.append(weakLabel);
+  const lessons=choices('Ganze Lektionen · Celé lekce',[...new Set(t.filter(x=>x.kind!=='clock').map(x=>x.lesson))].sort().map(x=>[x,x]),[]);
+  const kinds=choices('Zusätzliche Schwerpunkte · Další oblasti',Object.entries(api.labels).filter(([k])=>t.some(x=>x.kind===k)),[]);body.append(lessons,kinds);
+  const number=el('output','20'),range=el('input');range.type='range';range.min='10';range.max='50';range.step='1';range.value='20';const slider=el('label','Anzahl Aufgaben / Počet úloh: ');slider.append(number,range);body.append(slider,el('p','Eine Minute je tatsächlich erledigter Aufgabe. Das PDF-Erstellen selbst zählt nicht.'));
+  const result=el('div',undefined,'foxly-print-result'),status=el('p');status.setAttribute('role','status');let busy=false;
+  const clearDraft=()=>{draft=null;for(const url of urls)URL.revokeObjectURL(url);urls=[];result.replaceChildren();create.textContent='PDF erstellen';};
+  const changed=()=>{if(busy)return;clearDraft();number.textContent=range.value;status.textContent='';};body.append(status);
+  [lessons,kinds,weak,range].forEach(x=>x.addEventListener('change',changed));range.addEventListener('input',()=>{number.textContent=range.value;if(!busy)clearDraft();});
+  const create=btn('PDF erstellen',async()=>{
+   if(busy||!guard(id,token))return;busy=true;create.disabled=true;[...body.querySelectorAll('input')].forEach(x=>x.disabled=true);status.textContent='Arbeitsblatt wird erstellt …';
+   try{
+    if(draft?.completed)clearDraft();
+    if(!draft){const selected=api.select(t,{count:Number(range.value),lessons:getChecked(lessons),kinds:getChecked(kinds),weak:weak.checked});draft={tasks:selected,requestId:crypto.randomUUID()};}
+    if(!draft.code){const issued=await rpc('issue_worksheet',{p_task_codes:draft.tasks.map(x=>x.code),p_request_id:draft.requestId},id);if(!guard(id,token))return;if(issued.task_count!==draft.tasks.length||!issued.code||issued.worksheet_id!==draft.requestId)throw Error('Die Arbeitsblattkennung konnte nicht bestätigt werden.');draft.code=issued.code;}
+    if(!guard(id,token))return;
+    if(!draft.questions){const args={chapter:ch.name,tasks:draft.tasks,code:draft.code};draft.questions=pdf.render(args).bytes;draft.solutions=pdf.render({...args,solutions:true}).bytes;if(draft.questions.length+draft.solutions.length>2700000||Math.max(draft.questions.length,draft.solutions.length)>1900000){draft.questions=pdf.render({...args,quality:.55}).bytes;draft.solutions=pdf.render({...args,solutions:true,quality:.55}).bytes;}}
+    if(!guard(id,token))return;
+    showFiles(result,draft,id,token);status.textContent='Fertig: '+draft.tasks.length+' Aufgaben. Beide PDFs haben denselben Arbeitsblattcode. Du kannst sie ausdrucken oder bewusst per E-Mail teilen.';
+    draft.completed=true;create.textContent='Neues Arbeitsblatt erstellen';
+   }catch(e){if(guard(id,token))status.textContent=e.message||'PDF-Erstellung fehlgeschlagen.';}
+   finally{busy=false;if(guard(id,token)){create.disabled=false;[...body.querySelectorAll('input')].forEach(x=>x.disabled=false);}}
+  });
+  body.append(create,result);
+ }
+ function b64(bytes){let text='';for(let i=0;i<bytes.length;i+=0x4000)text+=String.fromCharCode(...bytes.slice(i,i+0x4000));return btoa(text);}
+ function showFiles(body,sheet,id,token){
+  body.replaceChildren();body.append(el('h3','Arbeitsblatt '+sheet.code));
+  const files=[['Foxly-Aufgaben.pdf',sheet.questions],['Foxly-Loesungen.pdf',sheet.solutions]];
+  for(const [name,bytes] of files){const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));urls.push(url);const a=el('a',name+' herunterladen','teacher-button secondary');a.href=url;a.download=name;body.append(a);}
+  const message=el('p');message.setAttribute('role','status');let confirming=false;const send=btn('Per E-Mail senden',async()=>{
+   if(!guard(id,token)||confirming)return;send.disabled=true;message.textContent='Empfänger prüfen …';try{const preview=await mail({operation:'preview'},id);if(!guard(id,token))return;if(preview.status!=='ready'||!preview.recipient){message.textContent='E-Mail-Versand nicht verfügbar. Beide PDFs bleiben zum Download bereit.';return;}
+    confirming=true;message.textContent='Beide ausgewählten PDFs an '+preview.recipient+' senden?';const yes=btn('E-Mail jetzt senden',async()=>{
+     if(!guard(id,token))return;yes.disabled=true;no.disabled=true;message.textContent='E-Mail wird versendet …';
+     try{const answer=await mail({operation:'send',confirmed:true,recipient:preview.recipient,worksheetId:sheet.requestId,questions:b64(sheet.questions),solutions:b64(sheet.solutions)},id);if(!guard(id,token))return;message.textContent=answer.status==='sent'?'E-Mail wurde versendet.':['already_requested','delivery_unknown'].includes(answer.status)?'Versand wurde bereits angefordert; die Zustellung ist noch nicht sicher bestätigt. Nicht erneut senden.':'E-Mail nicht versendet ('+answer.status+'). Die PDFs bleiben verfügbar.';}
+     catch(e){if(guard(id,token))message.textContent=e.message;}
+     finally{confirm.remove();confirming=false;send.disabled=false;}
+    }),no=btn('Abbrechen',()=>{confirm.remove();confirming=false;send.disabled=false;message.textContent='Nicht gesendet.';},true),confirm=el('div');confirm.append(yes,no);body.append(confirm);
+   }catch(e){if(guard(id,token))message.textContent=e.message;}finally{send.disabled=confirming;}
+  },true);body.append(send,message);
+  if(typeof navigator.share==='function'&&typeof File==='function')body.append(btn('PDFs über Teilen öffnen',async()=>{if(!guard(id,token))return;const attachments=files.map(([name,bytes])=>new File([bytes],name,{type:'application/pdf'}));try{if(navigator.canShare?.({files:attachments}))await navigator.share({files:attachments});else message.textContent='Bitte nutze die Download-Links.';}catch{}},true));
+ }
+ function openRedeem(back){
+  reset();const id=owner,token=session;if(!id)return;const body=view('foxly-worksheet-redeem','Arbeitsblatt abschließen',back);body.append(el('p','Erst wenn du dein Arbeitsblatt bearbeitet und kontrolliert hast, bestätige den Arbeitsblattcode. Pro Aufgabe wird einmalig eine Minute gezählt.'));
+  const label=el('label','Arbeitsblattcode / Kód pracovního listu'),input=el('input');input.type='text';input.placeholder='FW1-…';input.maxLength=80;input.autocapitalize='characters';label.append(input);body.append(label);
+  const check=el('input');check.type='checkbox';const checked=el('label',undefined,'foxly-print-check');checked.append(check,el('span','Ich habe das Arbeitsblatt vollständig bearbeitet.'));body.append(checked);
+  const status=el('p');status.setAttribute('role','status');const apply=btn('Lernzeit anrechnen',async()=>{
+   if(!guard(id,token)||!check.checked||!input.value.trim())return;apply.disabled=true;status.textContent='Arbeitsblatt wird geprüft …';try{const r=await rpc('redeem_worksheet',{p_code:input.value,p_confirmed:true},id);if(!guard(id,token))return;status.textContent=r.status==='credited'?r.task_count+' Minuten wurden einmalig angerechnet. Der Tagesfortschritt wird synchronisiert.':r.status==='already_redeemed'?'Dieses Arbeitsblatt wurde bereits angerechnet.':'Arbeitsblatt konnte nicht angerechnet werden.';if(['credited','already_redeemed'].includes(r.status)){check.checked=false;input.value='';}}
+   catch(e){if(guard(id,token))status.textContent=e.message;}finally{if(guard(id,token))apply.disabled=!check.checked||!input.value.trim();}
+  });apply.disabled=true;const changed=()=>apply.disabled=!check.checked||!input.value.trim();input.addEventListener('input',changed);check.addEventListener('change',changed);body.append(apply,status);
+ }
+ window.foxlyPrintMenu=openMenu;window.foxlyWorksheetRedeem=openRedeem;
+ // A chapter with zero current errors still offers printable practice.
+ const original=window.startModeSelect;window.startModeSelect=function(){const r=original.apply(this,arguments);const b=byId('mode-weak');if(b){b.classList.remove('disabled');b.setAttribute('aria-disabled','false');}return r;};
+ const oldOpen=window.foxlyOpenWeakChapters;window.foxlyOpenWeakChapters=function(){oldOpen.apply(this,arguments);const list=byId('foxly-weak-list');if(list){const b=btn('Arbeitsblatt abschließen / Dokončit list',()=>openRedeem(()=>window.foxlyOpenWeakChapters()),true);list.prepend(b);}};
+ // Existing grammar checker remains authoritative; retain only exact per-cell correctness, never raw learner answers.
+ const oldCheck=window.checkGrammarTablePractice;
+ if(typeof oldCheck==='function'){const seen=new WeakMap();window.checkGrammarTablePractice=function(asCard){const c=typeof getCh==='function'?getCh():null,item=typeof _pQ!=='undefined'?_pQ[_pI]:null,pc=byId('p-content'),inputs=pc?[...pc.querySelectorAll('.gt-practice-table input')]:[];const result=oldCheck.apply(this,arguments);
+  if(!asCard&&c&&item?.id&&uid()&&inputs.length){const tasks=new Map(api.catalog(c).filter(t=>t.id===item.id&&t.table==='grammar_tables').map(t=>[t.code,t]));const cols=[...pc.querySelectorAll('.vc-col')];let changed=false;
+   for(const input of inputs){if(seen.get(input)===input.value||(!input.classList.contains('ok')&&!input.classList.contains('bad')))continue;const section=input.closest('.vc-col'),row=input.closest('tr'),cell=input.closest('td');if(!row||!cell)continue;const r=row.rowIndex+(section?1:0),col=section?cols.indexOf(section)+1:cell.cellIndex;const part=r+':'+col;const task=tasks.get(api.code(c.id,'verbs',item.id,part))||tasks.get(api.code(c.id,'grammar',item.id,part));if(task){seen.set(input,input.value);changed=api.cellObservation(state(),task,input.classList.contains('ok'))||changed;}}
+   if(changed)window.save?.(state());
+  }return result;};}
+ // Remove volatile download URLs and state on logout/account switch, regardless of navigation.
+ new MutationObserver(()=>{if(owner&&uid()!==owner){reset();for(const id of ['foxly-worksheet','foxly-weak-menu','foxly-worksheet-redeem'])byId(id)?.replaceChildren();}}).observe(byId('splash'),{attributes:true,attributeFilter:['class']});
+})();

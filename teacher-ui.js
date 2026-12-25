@@ -11,9 +11,9 @@
  const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
  function button(label,action,secondary=false){const el=node('button',label,secondary?'teacher-button secondary':'teacher-button');el.type='button';el.disabled=busy;el.onclick=action;return el;}
  function stopSpeech(){speechGeneration++;if(speechEnd){speechEnd();speechEnd=null;}if(audio){audio.pause();audio=null;}if(audioURL){URL.revokeObjectURL(audioURL);audioURL=null;}}
- function clock(){const at=Date.now();if(lastTick&&user()?.uid===owner&&active()&&!profileDialog&&!document.hidden&&(!paperDialog&&view?.status==='active'&&!view.exam&&!examResult)){const delta=Math.min(5,Math.floor((at-lastTick)/1000));if(delta>0)window.addSecs?.(delta);}lastTick=at;}
+ function clock(){const at=Date.now();if(lastTick&&user()?.uid===owner&&active()&&!profileDialog&&!document.hidden&&(paperDialog?paperActive:view?.status==='active'&&!view.exam&&!examResult)){const delta=Math.min(5,Math.floor((at-lastTick)/1000));if(delta>0)window.addSecs?.(delta);}lastTick=at;}
  function stopClock(){if(tick){clock();clearInterval(tick);tick=null;}lastTick=0;}
- function syncClock(){if(active()&&!profileDialog&&!document.hidden&&(!paperDialog&&view?.status==='active'&&!view.exam&&!examResult)){if(!tick){lastTick=Date.now();tick=setInterval(clock,4000);}}else stopClock();}
+ function syncClock(){if(active()&&!profileDialog&&!document.hidden&&(paperDialog?paperActive:view?.status==='active'&&!view.exam&&!examResult)){if(!tick){lastTick=Date.now();tick=setInterval(clock,4000);}}else stopClock();}
  function content(){return document.getElementById('teacher-content');}
  function message(text){const el=document.getElementById('teacher-status');if(el)el.textContent=text;}
  function setBusy(value){busy=value;document.querySelectorAll('#teacher-view button').forEach(el=>el.disabled=value||el.dataset.orderBlocked==='true');content()?.setAttribute('aria-busy',String(value));}
@@ -41,12 +41,12 @@
    if(working)return;
    working=true;status.textContent='Einen Moment …';
    try{await fn();if(status.textContent==='Einen Moment …')status.textContent='';}
-   catch(error){status.textContent=error.message;}finally{working=false;}
+   catch(error){status.textContent=error.message+' / Zkontroluj prosím zadání nebo připojení.';}finally{working=false;}
   };
   const msg=(text)=>{status.textContent=text;};
   const intro=()=>{
    paperActive=false;body.replaceChildren();syncClock();
-   const label=node('label','Fehlercodes aus dem Lösungsteil');
+   const label=node('label','Fehlercodes aus dem Lösungsteil / Kódy chyb z řešení');
    const codes=node('textarea');codes.rows=4;codes.maxLength=2000;codes.placeholder='K1:P2-03+P3-05';
    codes.style.width='100%';label.append(codes);
    const start=button('Gezielt üben',safe(async()=>{
@@ -54,14 +54,14 @@
     if(paperDialog!==dialog)return;
     tasks=result.tasks;index=0;attempt=0;renderTask();
    }));start.disabled=false;
-   body.append(node('p','Gib einen Sammelcode (K1:P2-03+P3-05) oder einzelne Fehlercodes getrennt durch Leerzeichen oder Komma ein. Foxly zeigt dir zwei Übungen pro Thema. Die Papierprüfung wird nicht bewertet oder gespeichert. Diese kurze Zusatzübung verändert deinen regulären Lernstand und Zeitzähler nicht.'),label,start);
+   body.append(node('p','Gib einen Sammelcode (K1:P2-03+P3-05) oder einzelne Fehlercodes getrennt durch Leerzeichen oder Komma ein. Foxly zeigt dir zwei Übungen pro Thema. Die Papierprüfung wird nicht bewertet oder gespeichert; nur die tatsächliche Übungszeit zählt zum Tagesziel.'),node('p','Zadej kódy chyb z papírového testu. Foxly ti nabídne dvě cílené úlohy pro každý kód.'),label,start);
   };
   const advance=()=>{index++;attempt=0;renderTask();};
   function renderTask(){
    body.replaceChildren();msg('');
    if(index>=tasks.length){
     paperActive=false;syncClock();
-    body.append(node('p','Geschafft! Du hast deine ausgewählten Themen geübt. Dein regulärer Unterricht bleibt unverändert.'),button('Weitere Codes eingeben',intro,true));return;
+    body.append(node('p','Geschafft! Du hast deine ausgewählten Themen geübt. Dein regulärer Unterricht bleibt unverändert. Hotovo!'),button('Weitere Codes eingeben',intro,true));return;
    }
    paperActive=true;syncClock();
    const task=tasks[index];
@@ -79,11 +79,11 @@
    const label=node('label','Antwort');label.append(answer);
    if(task.mode!=='self'||task.code.startsWith('K1-P6-'))body.append(label);
    if(task.mode==='self'){
-    body.append(node('p','Selbstkontrolle: Deine Antwort wird nicht automatisch benotet oder übertragen.'));
+    body.append(node('p','Selbstkontrolle: Deine Antwort wird nicht automatisch benotet oder übertragen. / Porovnej svou odpověď se vzorem.'));
     const check=button('Beispiel ansehen',safe(async()=>{
      const result=await paperRequest({operation:'paper_answer',code:task.code,round:task.round,answer:''});
      if(paperDialog!==dialog)return;
-     msg(result.feedback+' Beispiel: '+result.example);
+     msg(result.feedback+' / Porovnej se vzorem: '+result.example);
      check.disabled=true;body.append(button('Weiter zur nächsten Übung',advance),button('Noch einmal üben',renderTask,true));
     }));body.append(check);return;
    }
@@ -91,7 +91,7 @@
     const result=await paperRequest({operation:'paper_answer',code:task.code,round:task.round,answer:answer.value});
     if(paperDialog!==dialog)return;
     attempt++;
-    msg(result.feedback+' '+(result.correct?'':'Lösung: ')+result.example);
+    msg(result.feedback+' '+(result.correct?'Správně! ': 'Zkus to znovu. Lösung / Řešení: ')+result.example);
     if(result.correct){check.disabled=true;answer.disabled=true;body.append(button('Weiter zur nächsten Übung',advance));}
     else if(attempt>=3){
      check.disabled=true;answer.disabled=true;

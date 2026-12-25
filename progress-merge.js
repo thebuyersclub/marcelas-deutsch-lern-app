@@ -21,6 +21,9 @@
       return clone(r); // Gleichzeitige widersprüchliche Änderungen nicht blind ersetzen.
     }
     const out=merge(progressOf(remote),progressOf(baseline),progressOf(local));out.stats={...(remote.stats||{})};
+    // Import provenance belongs to the account, never to a tab's editable state.
+    if(remote._migration!=null)out._migration=clone(remote._migration);
+    else delete out._migration;
     for(const day of new Set([...Object.keys(baseline.stats||{}),...Object.keys(local.stats||{})])){
       const delta=Number(local.stats?.[day]||0)-Number(baseline.stats?.[day]||0);
       const reset=local.resets?.[day],oldReset=baseline.resets?.[day];

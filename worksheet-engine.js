@@ -62,16 +62,34 @@
   return tasks.map(t=>{const open=weak.filter(w=>w.ptype==='paper'?w.code===t.code:t.kind==='clock'?String(w.hours)+':'+String(w.minutes)===t.id:w.id===t.id||w.source_sentence_id===t.id).length;if(weak.some(w=>w.ptype==='paper'&&w.code===t.code))return {...t,priority:35+open};const e=exact.get(t.code);const fp=evidence?.fingerprint({de:t.answer,cz:t.prompt});if(e&&e.fingerprint===fp)return {...t,priority:e.correct?0:20+(e.recentErrors||1)};return {...t,priority:(open?10+open:0)+(recent.get(t.table+'|'+t.id)||0)};});
  }
  function variant(t,rand=Math.random,reverse=false){if(t.tokens){const ordered=shuffled(t.tokens,rand);return{...t,prompt:t.orderLabel+(t.sentenceOrder?'\n'+ordered.map((v,i)=>String.fromCharCode(65+i)+') '+v).join('\n'):ordered.join(' / '))};}if(reverse&&t.reverse)return {...t,prompt:t.reverse,answer:t.reverseAnswer};if(t.choices?.length>1)return {...t,choices:shuffled(t.choices,rand)};return {...t};}
+ // Worksheet uniqueness is about what a learner actually has to answer,
+ // not database IDs, lesson membership, answer-option order, or punctuation.
+ const questionText=value=>s(value).normalize('NFC').toLocaleLowerCase('de')
+   .replace(/_+/g,' ___ ').replace(/[.!?;,:]+/g,' ').replace(/\s+/g,' ').trim();
+ function questionIdentity(t){
+  if(t.tokens?.length){return JSON.stringify([t.sentenceOrder?'sentence-order':'word-order',t.tokens.map(questionText).filter(Boolean).sort()]);}
+  const prompt=s(t.prompt);
+  const translation=prompt.match(/^(?:übersetze ins deutsche|schreibe auf deutsch):\s*(.+)$/is);
+  if(translation)return JSON.stringify(['cz-de',questionText(translation[1])]);
+  // One cloze question with differently ordered distractors or multiple
+  // source IDs is still one question; different blanks remain distinct.
+  return JSON.stringify(['prompt',questionText(prompt)]);
+ }
  function select(tasks,{count,lessons=[],kinds=[],weak=true,rand=Math.random}){
   if(!Number.isInteger(count)||count<10||count>50)throw Error('Wähle 10–50 Aufgaben.');
   const pool=shuffled(tasks.filter(t=>(weak&&t.priority>0)||(t.kind!=='clock'&&lessons.includes(t.lesson))||kinds.includes(t.kind)||(!weak&&!lessons.length&&!kinds.length)),rand);
-  // Keep the strongest signals first; balance selected additions so no requested focus is hidden by a long weakness list.
-  const urgent=pool.filter(x=>weak&&x.priority>0).sort((a,b)=>b.priority-a.priority),picked=[],seen=new Set();
-  const take=t=>{if(t&&!seen.has(t.code)&&picked.length<count){seen.add(t.code);picked.push(t);}};
+  // Preserve all source IDs in the catalogue for existing paper codes. In
+  // this one worksheet, choose the strongest eligible duplicate as its
+  // representative, while retaining every eligible lesson/focus membership.
+  const keyOf=new Map(pool.map(t=>[t,questionIdentity(t)])),representatives=new Map();
+  for(const t of pool){const key=keyOf.get(t),prior=representatives.get(key);if(!prior||(weak&&(t.priority||0)>(prior.priority||0)))representatives.set(key,t);}
+  const urgent=pool.filter(x=>weak&&x.priority>0).sort((a,b)=>b.priority-a.priority),picked=[],seen=new Set(),seenCodes=new Set();
+  const available=t=>!!t&&!seen.has(keyOf.get(t))&&!seenCodes.has(representatives.get(keyOf.get(t)).code);
+  const take=t=>{if(available(t)&&picked.length<count){const key=keyOf.get(t),chosen=representatives.get(key);seen.add(key);seenCodes.add(chosen.code);picked.push(chosen);}};
   const focusGroups=[...kinds.map(k=>pool.filter(t=>t.kind===k)),...lessons.map(l=>pool.filter(t=>t.lesson===l&&t.kind!=='clock'))];
-  for(const g of focusGroups)take(g.find(t=>!seen.has(t.code)));
+  for(const g of focusGroups)take(g.find(available));
   for(const t of urgent)take(t);
-  while(picked.length<count&&focusGroups.some(g=>g.some(x=>!seen.has(x.code)))){for(const g of focusGroups)take(g.find(x=>!seen.has(x.code)));}
+  while(picked.length<count&&focusGroups.some(g=>g.some(available))){for(const g of focusGroups)take(g.find(available));}
   for(const t of pool)take(t);
   if(picked.length<count)throw Error('Für diese Auswahl gibt es nur '+picked.length+' verschiedene Aufgaben. Wähle weitere Schwerpunkte oder eine kleinere Anzahl.');
   return shuffled(picked,rand).map(t=>variant(t,rand,false));
@@ -80,6 +98,6 @@
  function normalize(v){return s(v).normalize('NFC').toLocaleLowerCase('de').replace(/[.!?;,:]/g,'').replace(/\s+/g,' ');}
  function answer(task,value){const ok=normalize(value)===normalize(task.answer)&&!!normalize(value);return{correct:ok,example:task.answer,feedback:ok?(s(value)===s(task.answer)?'Richtig!':'Richtig! Tipp: '+task.answer):'Noch nicht. Schau dir die Lösung an.'};}
  function cellObservation(state,task,correct,ts=Date.now()){const evidence=root.marcelaEvidence;if(!evidence||!task||task.table!=='grammar_tables')return false;const key=JSON.stringify([task.chapterId,'grammar_cells',task.code,'grammar_cell','cz-de']);const fp=evidence.fingerprint({de:task.answer,cz:task.prompt});const old=state.studyMemory?.[key];const failures=correct?0:Math.min(5,(old?.[1]===fp?Number(old[3])||0:0)+1);state.studyMemory=evidence.mergeStudyMemory(state.studyMemory,{[key]:[ts,fp,Number(correct),failures]});return true;}
- const api={labels,code,catalog,rank,select,resolve,answer,variant,cellObservation};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
+ const api={labels,code,catalog,rank,select,resolve,answer,variant,cellObservation,questionIdentity};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
 })(typeof window==='object'?window:globalThis);
 

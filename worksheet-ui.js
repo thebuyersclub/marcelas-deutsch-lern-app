@@ -121,7 +121,7 @@
  function openPrint(){
   clear();const ch=chapter(),id=owner;if(!ch||uid()!==id)return;const token=session;
   const body=view('foxly-worksheet','Übungen drucken',()=>openMenu(chapterId,from));
-  const t=api.rank(api.catalog(ch,{includeClock:true}),state(),ch),weakCount=t.filter(x=>x.priority>0).length;
+  const t=api.rank(api.catalog(ch,{includeClock:true}),state(),ch),weakCount=new Set(t.filter(x=>x.priority>0).map(api.questionIdentity)).size;
   body.append(el('h2',chapterCaption(ch),'foxly-print-chapter'),el('p',bi('Offene Schwachstellen werden zuerst berücksichtigt. Bei zu vielen Fehlern werden die häufigsten bevorzugt. Ergänze ganze Lektionen oder Schwerpunkte.','Nejdříve se zařadí slabá místa. Pokud je chyb příliš mnoho, mají přednost ty nejčastější. Přidej celé lekce nebo další oblasti.')));
   const weakLabel=el('label',undefined,'foxly-print-check foxly-print-weak-option'),weak=el('input');weak.type='checkbox';weak.checked=true;weakLabel.append(weak,el('span',bi('Meine Schwachstellen ('+weakCount+' passende Aufgaben)','Moje slabá místa (vhodných úloh: '+weakCount+')')));body.append(weakLabel);
   const lessons=choices('Ganze Lektionen · Celé lekce',[...new Set(t.filter(x=>x.kind!=='clock').map(x=>x.lesson))].sort().map(x=>[x,lessonCaption(x)]),[]);

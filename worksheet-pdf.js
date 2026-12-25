@@ -17,6 +17,19 @@
   const result=new Uint8Array(cursor);let p=0;for(const b of chunks){result.set(b,p);p+=b.length;}return result;
  }
  function wrap(ctx,value,width){const lines=[];for(const para of String(value).split('\n')){let line='';for(const word of para.split(/\s+/)){const trial=line?line+' '+word:word;if(ctx.measureText(trial).width<=width){line=trial;continue;}if(line)lines.push(line);line='';let rest=word;while(ctx.measureText(rest).width>width){let n=1;while(n<rest.length&&ctx.measureText(rest.slice(0,n+1)).width<=width)n++;lines.push(rest.slice(0,n));rest=rest.slice(n);}line=rest;}lines.push(line);}return lines;}
+ const choiceLabel=i=>i<26?String.fromCharCode(65+i)+')':String(i+1)+')';
+ // Keep short options together on one line; leave long choices intact across
+ // wrapped lines. The same neutral typography is used for every option.
+ function choiceLines(ctx,choices,width){
+  const lines=[];let line='Auswahl / Výběr:';
+  for(const [i,value] of choices.entries()){
+   const option=choiceLabel(i)+' '+value,trial=line+(i?'   |   ':' ')+option;
+   if(ctx.measureText(trial).width<=width){line=trial;continue;}
+   if(line)lines.push(line);
+   const broken=wrap(ctx,option,width);lines.push(...broken.slice(0,-1));line=broken.at(-1);
+  }
+  if(line)lines.push(line);return lines;
+ }
  const makeCanvas=()=>{const c=document.createElement('canvas');c.width=Math.round(W*S);c.height=Math.round(H*S);return c;};
  function image(canvas,quality){const url=canvas.toDataURL('image/jpeg',quality),data=atob(url.split(',')[1]);return{width:canvas.width,height:canvas.height,bytes:Uint8Array.from(data,x=>x.charCodeAt(0))};}
  function render({chapter,tasks,code,solutions=false,canvasFactory=makeCanvas,quality=.74}){
@@ -31,13 +44,20 @@
   }
   start();
   tasks.forEach((task,i)=>{
-   const taskCode='A'+String(i+1).padStart(2,'0');const lead=(solutions?'[  ] ':'')+(i+1)+'. '+task.topic+(legacy?'':' · '+taskCode);const text=solutions?task.answer:task.prompt;
+   const taskCode='A'+String(i+1).padStart(2,'0');const lead=(solutions?'[  ] ':'')+(i+1)+'. '+task.topic+(legacy?'':' · '+taskCode);
+   const choices=Array.isArray(task.choices)&&task.choices.length>1?task.choices:[];
+   const answerIndex=choices.indexOf(task.answer);
+   const text=solutions?(answerIndex>=0?choiceLabel(answerIndex)+' '+task.answer:task.answer):task.kind==='fill'&&!choices.length?task.prompt+'\nFreie Antwort / Volná odpověď.':task.prompt;
    font(10,true);let heading=wrap(ctx,lead,W-2*M).length*13;font(11);let body=wrap(ctx,text,W-2*M-12).length*14;
+   font(10);const bank=!solutions&&choices.length?choiceLines(ctx,choices,W-2*M-12):[];
+   const bankHeight=bank.length?bank.length*13+4:0;
    const lines=solutions?0:task.kind==='sentorder'||task.kind==='sentences'||task.kind==='qa'?2:1;
-   const height=heading+body+lines*21+(solutions&&legacy?17:0)+10;
+   const height=heading+body+bankHeight+lines*21+(solutions&&legacy?17:0)+10;
    if(height>H-180)throw Error('Eine Aufgabe ist zu lang für ein A4-Blatt. Bitte wähle andere Inhalte.');
    if(y+height>H-55)start();
+   if(y+height>H-55)throw Error('Eine Aufgabe ist zu lang für ein A4-Blatt. Bitte wähle andere Inhalte.');
    y+=write(lead,M,y,10,true);y+=write(text,M+12,y+1,11,false,W-2*M-12);
+   if(bank.length){font(10);y+=4;for(const line of bank){ctx.fillText(line,M+12,y);y+=13;}}
    if(solutions){if(legacy)y+=write('Lerncode: '+task.code,M+12,y+4,9);}
    else for(let j=0;j<lines;j++){rule(M+12,y+11,W-M,y+11);y+=21;}
    y+=10;
@@ -47,3 +67,4 @@
  }
  const api={buildPDF,render};if(typeof module==='object')module.exports=api;else root.foxlyWorksheetPDF=api;
 })(typeof window==='object'?window:globalThis);
+

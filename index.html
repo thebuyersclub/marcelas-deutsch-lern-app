@@ -674,6 +674,50 @@ textarea.fc{resize:vertical;min-height:68px}
 #mode-select #mode-weak.mode-card.disabled .mode-ico{filter:grayscale(.4) drop-shadow(0 2px 1px #163c3850);opacity:.75}
 </style>
 <link rel="stylesheet" href="exercise-progress.css?v=20261222-floor1">
+<style>
+/* Verb practice: a single 3-column exercise with one verb visible on compact screens. */
+.vc-link,.vc button,.vc-row{font:inherit;color:var(--ink);cursor:pointer;border:none}
+.vc-link,.vc-row{display:flex;width:100%;align-items:center;text-align:left;justify-content:space-between;gap:8px;font-weight:900;border-radius:16px;margin-bottom:12px;padding:14px;overflow-wrap:anywhere}
+.vc-link,.vc button.vc-main{background:#14655e;color:white;box-shadow:0 3px 0 #0c4945}
+.vc-link b{white-space:nowrap;font-size:15px}
+.vc-row{background:var(--sur);box-shadow:0 2px 6px #0001}
+.vc-row b{display:block;color:var(--ink2);font-size:12px;margin-bottom:4px}
+.vc small,.vc-link small,.vc-row small{display:block;font-weight:600;font-size:12px;line-height:1.25;margin-top:2px;opacity:.92}
+#practice #p-content:has(.vc){padding:6px 0 max(24px,env(safe-area-inset-bottom));scroll-padding-block:12px 110px}
+#practice:has(.vc) .p-end-btn{display:none}
+.vc{flex:none;width:calc(100% - 16px);max-width:980px;color:var(--ink);font-size:15px;overflow-wrap:anywhere}
+.vc-tip,.vc-status:not(:empty){text-align:center;font-size:13px;font-weight:800;line-height:1.3;margin:4px 0 9px}
+.vc-tabs,.vc-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.vc-tabs{display:none}
+.vc button{min-width:0;border-radius:13px;padding:9px 5px;line-height:1.15;font-weight:900;min-height:44px;background:var(--sur);overflow-wrap:anywhere}
+.vc-tabs button{font-size:14px;border:2px solid var(--sep)}
+.vc-tabs button[aria-pressed=true]{background:#14655e;color:white;border-color:#14655e}
+.vc-tabs span{display:block;font-size:12px;margin-top:4px}
+.vc-tabs button.vc-missed span{color:#991c20;background:#ffe4e2;border-radius:9px}
+.vc-col{min-width:0;background:var(--sur);padding:4px;border-radius:16px}
+.vc-col h3{text-align:center;padding:8px}
+.vc .gt-practice-table{width:100%;min-width:0;table-layout:fixed;border-collapse:separate;border-spacing:3px}
+.vc .gt-practice-table th{width:38%;font-size:14px;text-align:left;line-height:1.12;padding-inline:4px;overflow-wrap:anywhere}
+.vc .gt-practice-table td{height:44px;min-width:0;border:0;padding:0}
+.vc td :is(input,strong,span){display:block;width:100%;min-width:0;padding:8px 4px;min-height:44px;line-height:1.35;font:inherit;font-weight:800;font-size:16px;border:2px solid var(--sep);background:var(--bg);color:var(--ink);border-radius:11px;text-align:center;overflow-wrap:anywhere}
+.vc td input[hidden]{display:none}
+.vc td input:focus{outline:2px solid var(--terra);outline-offset:-2px}
+.vc td .vc-example{background:light-dark(#d5f1ee,#194741);color:light-dark(#105a54,#cbfff6);border-color:transparent}
+.vc td .vc-good{background:light-dark(#e2f5df,#213f29);color:light-dark(#225826,#a5ecaa)}
+.vc td .vc-fix{background:light-dark(#ffebeb,#4e2027);color:light-dark(#b11222,#ff9d9d);border-color:currentColor}
+.vc-actions{display:grid;gap:9px;margin:10px 0 0}
+#practice.active:has(.vc){max-width:1020px}
+#practice #p-content:has(.vc){overflow:visible}
+.vc input{scroll-margin-block:86px}
+@media(min-width:820px){.vc-actions{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}}
+@media(max-width:819px){
+ #practice.active:has(.vc){max-width:460px}
+ .vc{max-width:500px}
+ .vc-tabs{display:grid;margin-bottom:7px}
+ .vc-cols{display:block}
+ .vc-col:not(.vc-active),.vc-col h3{display:none}
+}
+</style>
 </head>
 <body>
 
@@ -5037,13 +5081,161 @@ window.startGlobalLessonCheck = function startGlobalLessonCheckStrictLessons() {
   const oldOpenChapter=window.openChapter; if(typeof oldOpenChapter==='function')window.openChapter=function(){const r=oldOpenChapter.apply(this,arguments);setTimeout(ensureGrammarPracticeAdmin,0);return r;};
   const oldRenderGrammarList=window.renderGrammarList; window.renderGrammarList=function(){const r=oldRenderGrammarList?oldRenderGrammarList.apply(this,arguments):undefined;setTimeout(renderGrammarTableList,0);return r;};
 
-  window.showGrammar=function(){const c=ch(); if(!c)return; document.getElementById('gv-back').onclick=()=>startModeSelect(); document.getElementById('gv-title').textContent=c.name+' — Grammatik'; const tc=(c.grammar||[]).length, pc=(c.grammarTables||[]).length; document.getElementById('gv-list').innerHTML='<div class="grammar-menu-grid"><div class="grammar-menu-card" onclick="renderGrammarTitles()"><div class="grammar-menu-ico">📖</div><div class="grammar-menu-title">Theorie</div><div class="grammar-menu-sub">'+tc+' Schriftsätze / Regeln lesen<span class="cz">Přečíst si pravidla a vysvětlení</span></div></div><div class="grammar-menu-card" onclick="showGrammarPracticeMenu()"><div class="grammar-menu-ico">✍️</div><div class="grammar-menu-title">Praxis</div><div class="grammar-menu-sub">'+pc+' Tabellenübungen ausfüllen<span class="cz">Doplňovat gramatické tabulky</span></div></div></div>'; showView('grammar-view'); window.scrollTo(0,0);};
+
+  // Three verbs, one checked attempt. Keep the saved sheet cells unchanged.
+  function isVerbGrid(t){
+    return +t.rows===8 && +t.cols===4 && t.cells?.length===32 &&
+      /^Verben \d+ · (Präsens|Präteritum) · /.test(t.title);
+  }
+  function verbModel(t,turn=0){
+    const val=i=>String(t.cells[i].text||t.cells[i].answer||'').trim();
+    const pair=i=>val(i).split(' · ');
+    const persons=Array.from({length:7},(_,i)=>pair((i+1)*4));
+    return [1,2,3].map(col=>{
+      const [de,cs]=pair(col);
+      const hint=persons.findIndex((_,i)=>t.cells[(i+1)*4+col].kind==='black');
+      return {de,cs,items:persons.map(([person,cz],i)=>({
+        person,cz,answer:val((i+1)*4+col),given:i===(hint+turn+7)%7
+      }))};
+    });
+  }
+  function verbMatch(value,answer){
+    const actual=nt(value.normalize('NFC')), correct=nt(answer.normalize('NFC'));
+    if(correct.includes('ß') && value===value.toUpperCase() && actual===correct.replaceAll('ß','ss'))return true;
+    return actual===correct || (correct==='wickle' && actual==='wickele');
+  }
+  function addVerbMenu(){
+    const grids=(ch()?.grammarTables||[]).filter(isVerbGrid);
+    const list=document.getElementById('gv-list');
+    if(!grids.length||!list)return;
+    const link=document.createElement('button');
+    link.className='vc-link';link.type='button';
+    link.innerHTML='<span>Verben üben<small lang="cs">Procvičit časování sloves</small></span><b>'+grids.length+' × 3 ›</b>';
+    link.onclick=()=>window.showGrammarPracticeMenu(true);
+    list.prepend(link);
+    list.parentElement.scrollTop=0;window.scrollTo(0,0);
+  }
+  function renderVerbs(t,turn=0){
+    const pc=document.getElementById('p-content'),verbs=verbModel(t,turn);
+    const past=t.title.includes('Präteritum');
+    setPracticeModeTitle(past?'Verben · Präteritum':'Verben · Präsens',past?'Slovesa · minulý čas':'Slovesa · přítomný čas');
+    const label=(de,cz)=>h(de)+'<small lang="cs">'+h(cz)+'</small>';
+    const html=verbs.map((v,j)=>'<section class="vc-col"><h3>'+label(v.de,v.cs)+'</h3>'+
+      '<table class="gt-practice-table" aria-label="'+h(v.de+' · '+v.cs)+'"><tbody>'+
+      v.items.map(x=>'<tr><th scope="row">'+label(x.person,x.cz)+'</th><td>'+
+        (x.given?'<span class="vc-example">'+h(x.answer)+'</span>':
+         '<input type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" aria-label="'+h(x.person+' · '+x.cz+' – '+v.de+' · '+v.cs)+'" data-answer="'+h(x.answer)+'">')+
+        '</td></tr>').join('')+'</tbody></table></section>').join('');
+    pc.innerHTML='<div class="vc"><p class="vc-tip">'+label('Ergänze die Formen. Türkis ist vorgegeben.','Doplň tvary. Tyrkysová pole jsou vyplněná.')+'</p>'+
+      '<div class="vc-tabs">'+verbs.map(v=>'<button type="button">'+label(v.de,v.cs)+'<span></span></button>').join('')+'</div>'+
+      '<div class="vc-status" role="status"></div><div class="vc-cols">'+html+'</div>'+
+      '<div class="vc-actions"><button type="button" class="vc-main"></button><button type="button" class="vc-back">'+label('Zurück zur Auswahl','Zpět na výběr')+'</button></div></div>';
+    const root=pc.querySelector('.vc'),tabs=[...root.querySelectorAll('.vc-tabs button')],cols=[...root.querySelectorAll('.vc-col')];
+    const fields=cols.map(el=>[...el.querySelectorAll('input')]),inputs=fields.flat();
+    const main=root.querySelector('.vc-main'),status=root.querySelector('.vc-status');
+    const count=document.getElementById('p-count'),fill=document.getElementById('p-fill');
+    let current=0,done=false;
+    const empty=el=>!nt(el.value);
+    const nextEmpty=()=>[current,(current+1)%3,(current+2)%3].find(j=>fields[j].some(empty));
+    function select(j,scroll=true){
+      current=j;
+      tabs.forEach((b,k)=>{b.setAttribute('aria-pressed',String(j===k));cols[k].classList.toggle('vc-active',j===k)});
+      if(scroll){pc.scrollTop=0;window.scrollTo(0,0)}
+      if(!done)refresh();
+    }
+    function refresh(){
+      const n=inputs.filter(el=>!empty(el)).length;
+      count.textContent=n+' / '+inputs.length;
+      fill.style.width=(100*n/inputs.length)+'%';
+      fields.forEach((fs,j)=>tabs[j].querySelector('span').textContent=fs.filter(el=>!empty(el)).length+' / '+fs.length);
+      const next=nextEmpty();
+      main.innerHTML=next===undefined?label('Tabelle prüfen','Zkontrolovat tabulku'):
+        next===current?label('Zum nächsten Feld','Na další pole'):label('Weiter · '+verbs[next].de,'Dále · '+verbs[next].cs);
+    }
+    function focusField(el){
+      select(fields.findIndex(fs=>fs.includes(el)),false);
+      el.focus({preventScroll:true});
+      el.scrollIntoView({block:'center',inline:'nearest'});
+    }
+    tabs.forEach((b,j)=>b.onclick=()=>select(j));
+    inputs.forEach((el,i)=>{
+      el.oninput=refresh;
+      el.onfocus=()=>{if(!done)select(fields.findIndex(fs=>fs.includes(el)),false)};
+      el.onkeydown=e=>{
+        if(e.key!=='Enter'||e.isComposing)return;
+        e.preventDefault();
+        const next=inputs.slice(i+1).concat(inputs.slice(0,i+1)).find(empty);
+        if(next)focusField(next);else main.focus();
+      };
+    });
+    root.querySelector('.vc-back').onclick=()=>{stopTimer();showGrammarPracticeMenu(true);showView('grammar-view')};
+    main.onclick=()=>{
+      if(done)return;
+      const next=nextEmpty();
+      if(next!==undefined){focusField(fields[next].find(empty));return}
+      // Use the existing progress hook once, before replacing the visible answers.
+      done=true;
+      window.checkGrammarTablePractice(false);
+      const right=inputs.filter(el=>el.classList.contains('ok')).length;
+      inputs.forEach(el=>{
+        const good=el.classList.contains('ok'),out=document.createElement('strong');
+        out.className=good?'vc-good':'vc-fix';
+        out.textContent=(good?'✓ ':'✗ ')+el.dataset.answer;
+        out.setAttribute('aria-label',(good?'Richtig: ':'Korrektur: ')+el.dataset.answer);
+        el.value=el.dataset.answer;el.hidden=true;el.after(out);
+      });
+      const misses=fields.map((fs,j)=>{
+        const n=fs.filter(el=>!el.classList.contains('ok')).length;
+        tabs[j].querySelector('span').textContent=n?'✗ '+n:'✓';
+        tabs[j].classList.toggle('vc-missed',!!n);
+        return n;
+      });
+      root.querySelector('.vc-tip').hidden=true;
+      status.innerHTML=label(right+' / '+inputs.length+' richtig'+(right<inputs.length?' · Rot zeigt die Lösung.':' · Alles richtig!'),
+        right+' / '+inputs.length+' správně'+(right<inputs.length?' · Červeně je správný tvar.':' · Výborně!'));
+      select(Math.max(0,misses.findIndex(Boolean)));
+      main.innerHTML=label('Noch einmal','Zkusit znovu');
+      main.onclick=()=>renderVerbs(t,turn+1);
+      const all=(ch()?.grammarTables||[]).filter(isVerbGrid),index=all.findIndex(g=>g.id===t.id);
+      if(index>=0&&index+1<all.length){
+        const nextButton=document.createElement('button');nextButton.type='button';nextButton.className='vc-main';
+        nextButton.innerHTML=label('Nächste Tabelle','Další tabulka');
+        nextButton.onclick=()=>{stopTimer();window.startGrammarTablePractice(all[index+1].id)};
+        main.after(nextButton);
+      }
+    };
+    select(0);
+  }
+
+  window.showGrammar=function(){const c=ch(); if(!c)return; document.getElementById('gv-back').onclick=()=>startModeSelect(); document.getElementById('gv-title').textContent=c.name+' — Grammatik'; const tc=(c.grammar||[]).length, pc=(c.grammarTables||[]).length; document.getElementById('gv-list').innerHTML='<div class="grammar-menu-grid"><div class="grammar-menu-card" onclick="renderGrammarTitles()"><div class="grammar-menu-ico">📖</div><div class="grammar-menu-title">Theorie</div><div class="grammar-menu-sub">'+tc+' Schriftsätze / Regeln lesen<span class="cz">Přečíst si pravidla a vysvětlení</span></div></div><div class="grammar-menu-card" onclick="showGrammarPracticeMenu()"><div class="grammar-menu-ico">✍️</div><div class="grammar-menu-title">Praxis</div><div class="grammar-menu-sub">'+pc+' Tabellenübungen ausfüllen<span class="cz">Doplňovat gramatické tabulky</span></div></div></div>'; addVerbMenu();showView('grammar-view'); window.scrollTo(0,0);};
   const oldRenderGrammarTitles=window.renderGrammarTitles; window.renderGrammarTitles=function(){if(oldRenderGrammarTitles)oldRenderGrammarTitles.apply(this,arguments); const back=document.getElementById('gv-back'); if(back)back.onclick=()=>showGrammar(); const title=document.getElementById('gv-title'),c=ch(); if(title&&c)title.textContent=c.name+' — Theorie';};
-  window.showGrammarPracticeMenu=function(){const c=ch(); if(!c)return; const arr=c.grammarTables||[]; document.getElementById('gv-back').onclick=()=>showGrammar(); document.getElementById('gv-title').textContent=c.name+' — Praxis'; document.getElementById('gv-list').innerHTML=!arr.length?'<div class="grammar-empty"><div class="grammar-empty-icon">✍️</div><div style="font-size:15px;font-weight:800;color:var(--text)">Keine Praxisübungen</div><div style="font-size:13px;margin-top:6px">Füge im Admin-Bereich unter Grammatik eine Tabellenübung hinzu.</div><div style="font-size:12px;margin-top:4px;color:var(--ink3)">Přidej v administraci gramatickou tabulku.</div></div>':arr.map(t=>'<div class="grammar-title-row" onclick="startGrammarTablePractice(\''+j(t.id)+'\')"><div><div class="gtr-title">'+h(t.title)+'</div><div class="ch-meta">'+t.cols+' Spalten × '+t.rows+' Reihen<span class="cz"> · gramatická tabulka</span></div></div><div class="gtr-arr">›</div></div>').join('');};
-  window.startGrammarTablePractice=function(id){const c=ch(); if(!c)return; gtActive=(c.grammarTables||[]).find(x=>x.id===id); if(!gtActive)return; _pMode='gtable'; _pI=0; _pScore=0; _pQ=[gtActive]; _pAllItems=[gtActive]; if(typeof startTimer==='function')startTimer(); if(typeof setPracticeModeTitle==='function')setPracticeModeTitle('Grammatik-Praxis · '+gtActive.title,'Gramatika – cvičení'); showView('practice'); renderGrammarTablePractice(gtActive,false);};
+  window.showGrammarPracticeMenu=function(verbsOnly=false){
+    const c=ch(); if(!c)return;
+    const grids=(c.grammarTables||[]).filter(isVerbGrid);
+    const arr=(c.grammarTables||[]).filter(t=>!isVerbGrid(t));
+    if(grids.length){
+      const list=document.getElementById('gv-list');
+      document.getElementById('gv-back').onclick=()=>showGrammar();
+      document.getElementById('gv-title').textContent=verbsOnly?'Verben üben':'Grammatik · Praxis';
+      list.replaceChildren();list.parentElement.scrollTop=0;
+      const cards=verbsOnly?grids:grids.concat(arr);
+      for(const t of cards){
+        const button=document.createElement('button');
+        button.type='button';button.className='vc-row';
+        if(isVerbGrid(t)){
+          const vs=verbModel(t);
+          button.innerHTML='<span><b>'+h(t.title.split(' · ').slice(0,2).join(' · '))+'</b>'+h(vs.map(v=>v.de).join(' · '))+'<small lang="cs">'+h(vs.map(v=>v.cs).join(' · '))+'</small></span><span aria-hidden="true">›</span>';
+        }else button.textContent=t.title||'Grammatik-Tabelle';
+        button.onclick=()=>window.startGrammarTablePractice(t.id);
+        list.append(button);
+      }
+      return;
+    }
+     document.getElementById('gv-back').onclick=()=>showGrammar(); document.getElementById('gv-title').textContent=c.name+' — Praxis'; document.getElementById('gv-list').innerHTML=!arr.length?'<div class="grammar-empty"><div class="grammar-empty-icon">✍️</div><div style="font-size:15px;font-weight:800;color:var(--text)">Keine Praxisübungen</div><div style="font-size:13px;margin-top:6px">Füge im Admin-Bereich unter Grammatik eine Tabellenübung hinzu.</div><div style="font-size:12px;margin-top:4px;color:var(--ink3)">Přidej v administraci gramatickou tabulku.</div></div>':arr.map(t=>'<div class="grammar-title-row" onclick="startGrammarTablePractice(\''+j(t.id)+'\')"><div><div class="gtr-title">'+h(t.title)+'</div><div class="ch-meta">'+t.cols+' Spalten × '+t.rows+' Reihen<span class="cz"> · gramatická tabulka</span></div></div><div class="gtr-arr">›</div></div>').join('');};
+  window.startGrammarTablePractice=function(id){const c=ch(); if(!c)return; gtActive=(c.grammarTables||[]).find(x=>x.id===id); if(!gtActive)return; _pMode='gtable'; _pI=0; _pScore=0; _pQ=[gtActive]; _pAllItems=[gtActive]; if(typeof startTimer==='function')startTimer(); if(typeof setPracticeModeTitle==='function')setPracticeModeTitle('Grammatik-Praxis · '+gtActive.title,'Gramatika – cvičení'); showView('practice'); if(isVerbGrid(gtActive))return renderVerbs(gtActive); renderGrammarTablePractice(gtActive,false);};
   function grammarTableHtml(t){const rows=[]; for(let r=0;r<t.rows;r++){let cells=''; for(let c=0;c<t.cols;c++){const idx=r*t.cols+c, cell=(t.cells||[])[idx]||{kind:'white',answer:''}; cells+=cell.kind==='black'?'<td class="gt-black">'+h(cell.text)+'</td>':'<td class="gt-white"><input data-answer="'+h(cell.answer)+'" placeholder="…" autocomplete="off"/></td>';} rows.push('<tr>'+cells+'</tr>');} return '<div class="gt-practice-wrap"><table class="gt-practice-table">'+rows.join('')+'</table></div>';}
   function renderGrammarTablePractice(t,asCard){const pc=document.getElementById('p-content'); if(!t||!pc)return; pc.innerHTML='<div class="p-card"><div class="p-badge">Grammatik-Tabelle</div><div class="p-word" style="font-size:22px">'+h(t.title)+'</div><div class="p-hint">Fülle die weißen Felder aus.<br><span class="cz">Doplň bílá pole.</span></div></div>'+grammarTableHtml(t)+'<button class="btn-check" onclick="checkGrammarTablePractice('+(asCard?'true':'false')+')">Prüfen</button><button class="btn-skip" onclick="'+(asCard?'nextCard()':'showGrammarPracticeMenu();showView(\'grammar-view\');if(typeof stopTimer===\'function\')stopTimer();')+'">'+(asCard?'Weiter':'Zurück')+'</button>'; const fill=document.getElementById('p-fill'); if(fill)fill.style.width='0%'; const count=document.getElementById('p-count'); if(count)count.textContent='0 / '+pc.querySelectorAll('input').length;}
-  window.checkGrammarTablePractice=function(asCard){const inputs=Array.from(document.querySelectorAll('.gt-practice-table input')); let ok=0; inputs.forEach(inp=>{const good=nt(inp.value)===nt(inp.dataset.answer); inp.classList.toggle('ok',good); inp.classList.toggle('bad',!good); if(good)ok++;}); const allOk=ok===inputs.length; const fill=document.getElementById('p-fill'); if(fill)fill.style.width=(inputs.length?ok/inputs.length*100:100)+'%'; const count=document.getElementById('p-count'); if(count)count.textContent=ok+' / '+inputs.length; if(asCard&&typeof showFeedback==='function')return showFeedback(allOk,answers((_pQ||[])[_pI]||gtActive||{})); showToast(allOk?'Alles richtig!':(ok+' von '+inputs.length+' richtig'),allOk?'ok':'err');};
+  window.checkGrammarTablePractice=function(asCard){const inputs=Array.from(document.querySelectorAll('.gt-practice-table input')); let ok=0; inputs.forEach(inp=>{const good=inp.closest('.vc')?verbMatch(inp.value,inp.dataset.answer):nt(inp.value)===nt(inp.dataset.answer); inp.classList.toggle('ok',good); inp.classList.toggle('bad',!good); if(good)ok++;}); const allOk=ok===inputs.length; const fill=document.getElementById('p-fill'); if(fill)fill.style.width=(inputs.length?ok/inputs.length*100:100)+'%'; const count=document.getElementById('p-count'); if(count)count.textContent=ok+' / '+inputs.length; if(asCard&&typeof showFeedback==='function')return showFeedback(allOk,answers((_pQ||[])[_pI]||gtActive||{})); showToast(allOk?'Alles richtig!':(ok+' von '+inputs.length+' richtig'),allOk?'ok':'err');};
 
   function gtItems(c){return (c.grammarTables||[]).map(t=>({ptype:'gtable',_lcMode:'gtable',...t}));}
   const oldLabel=window.lessonCheckLabel; window.lessonCheckLabel=function(item){if(item&&item._lcMode==='gtable')return'Grammatik-Praxis'; return oldLabel?oldLabel(item):'Lektionsüberprüfung';};

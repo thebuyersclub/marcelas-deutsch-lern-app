@@ -38,6 +38,7 @@
    button.addEventListener('click',()=>{
     if(!(_cache.chapters||[]).some(c=>c.id===chapter.id))return;
     _curChId=chapter.id;
+    if(window.foxlyPrintMenu)return window.foxlyPrintMenu(chapter.id,'foxly-weak-chapters');
     startModeSelect();
     startWeakPractice();
    });

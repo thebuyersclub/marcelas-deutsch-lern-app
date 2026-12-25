@@ -1209,7 +1209,7 @@ textarea.fc{resize:vertical;min-height:68px}
         <div class="mode-desc" id="lessoncheck-record">Noch kein Rekord<span class="cz">Smíšený test lekce</span></div>
         <div class="mode-bar" style="background:light-dark(#1A1714,#202222)"></div>
       </div>
-      <button id="mode-weak" class="mode-card foxly-mode-errors" type="button" aria-describedby="weak-count-lbl" onclick="startWeakPractice()">
+      <button id="mode-weak" class="mode-card foxly-mode-errors" type="button" aria-describedby="weak-count-lbl" onclick="window.foxlyPrintMenu(getCh().id,'mode-select')">
         <span class="mode-ico foxly-home-art" aria-hidden="true"></span>
         <span class="mode-name">Meine Fehler üben</span>
         <span class="mode-desc" lang="cs">Procvičit chyby<span class="cz">pro každou kapitolu</span></span>
@@ -2772,7 +2772,7 @@ function startModeSelect() {
   dis('typing', hasVocab || hasSent);
   dis('clock', true); // always available
   dis('grammar', (ch.grammar||[]).length > 0);
-  dis('weak', Object.keys(currentChapterWeak()).length > 0);
+  dis('weak', true);
 
   const hints = [];
   if (!hasVocab && !hasSent) hints.push('Vokabeln oder Sätze hinzufügen für Karteikarten & Schreiben.');
@@ -5350,7 +5350,7 @@ window.startGlobalLessonCheck = function startGlobalLessonCheckStrictLessons() {
     const dis = (id, ok) => { const el = byId('mode-' + id); if (el) el.classList.toggle('disabled', !ok); };
     dis('flashcard', hasVocab); dis('mc', hasVocab); dis('sentences', hasSent);
     dis('order', hasOrder); dis('sentorder', hasSentenceOrder); dis('fill', hasFill); dis('qa', hasQA);
-    dis('typing', hasVocab || hasSent); dis('clock', true); dis('grammar', hasGrammar); dis('weak', hasWeak);
+    dis('typing', hasVocab || hasSent); dis('clock', true); dis('grammar', hasGrammar); dis('weak', true);
     const lessonCard = forceEnsureLessonCheckCard(); if (lessonCard) lessonCard.classList.toggle('disabled', !hasAny);
     const hints = [];
     if (!hasVocab && !hasSent) hints.push('Vokabeln oder Sätze hinzufügen für Karteikarten & Schreiben.');
@@ -5627,7 +5627,7 @@ Ziel:
   window.renderLearnList=stableRenderLearnList;
   function ensureLessonSelectViewStable(){ if(byId('lesson-select'))return; var mode=byId('mode-select'); if(!mode||!mode.parentNode)return; var view=document.createElement('div'); view.className='view'; view.id='lesson-select'; view.innerHTML='<div class="navbar"><button class="btn-back" type="button" data-action="back-mode"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg> Zurück</button><span class="navbar-title" id="lesson-select-title">Lektion wählen</span><span></span></div><div class="scroll"><div style="padding:16px 16px 90px" id="lesson-select-list"></div></div>'; mode.insertAdjacentElement('afterend',view); }
   function setCardState(id,ok){ var el=byId('mode-'+id); if(!el)return; el.classList.toggle('disabled',!ok); el.style.pointerEvents=ok?'auto':''; }
-  function stableStartModeSelect(){ var ch=currentChapter(); if(!ch){ toast('Bitte zuerst ein Kapitel auswählen.'); stableOpenLearnHome(); return; } ensureLessonSelectViewStable(); var hasVocab=arr(ch.vocab).length>0,hasSent=arr(ch.sentences).length>0,hasOrder=arr(ch.lessons).some(function(l){return l&&l.type==='order';}),hasSentOrder=arr(ch.lessons).some(function(l){return l&&l.type==='sentence-order';}),hasFill=arr(ch.lessons).some(function(l){return l&&l.type==='fill';}),hasQA=arr(ch.lessons).some(function(l){return l&&l.type==='qa';}),hasGrammar=arr(ch.grammar).length>0||arr(ch.grammarTables).length>0,hasWeak=cache().weak&&Object.keys(currentChapterWeak()).length>0; setCardState('flashcard',hasVocab); setCardState('mc',hasVocab); setCardState('order',hasOrder); setCardState('sentorder',hasSentOrder); setCardState('fill',hasFill); setCardState('typing',hasVocab||hasSent); setCardState('qa',hasQA); setCardState('clock',true); setCardState('grammar',hasGrammar); setCardState('weak',hasWeak); setCardState('lessoncheck',hasAnyPracticeContent(ch)); var lc=byId('mode-lessoncheck'); if(lc)lc.setAttribute('data-action','lesson-check'); var hint=byId('mode-hint'); if(hint)hint.textContent=hasAnyPracticeContent(ch)?'':'Füge zuerst Inhalte in diesem Kapitel hinzu.'; if(typeof updateWeakCount==='function')updateWeakCount(); show('mode-select'); }
+  function stableStartModeSelect(){ var ch=currentChapter(); if(!ch){ toast('Bitte zuerst ein Kapitel auswählen.'); stableOpenLearnHome(); return; } ensureLessonSelectViewStable(); var hasVocab=arr(ch.vocab).length>0,hasSent=arr(ch.sentences).length>0,hasOrder=arr(ch.lessons).some(function(l){return l&&l.type==='order';}),hasSentOrder=arr(ch.lessons).some(function(l){return l&&l.type==='sentence-order';}),hasFill=arr(ch.lessons).some(function(l){return l&&l.type==='fill';}),hasQA=arr(ch.lessons).some(function(l){return l&&l.type==='qa';}),hasGrammar=arr(ch.grammar).length>0||arr(ch.grammarTables).length>0,hasWeak=cache().weak&&Object.keys(currentChapterWeak()).length>0; setCardState('flashcard',hasVocab); setCardState('mc',hasVocab); setCardState('order',hasOrder); setCardState('sentorder',hasSentOrder); setCardState('fill',hasFill); setCardState('typing',hasVocab||hasSent); setCardState('qa',hasQA); setCardState('clock',true); setCardState('grammar',hasGrammar); setCardState('weak',true); setCardState('lessoncheck',hasAnyPracticeContent(ch)); var lc=byId('mode-lessoncheck'); if(lc)lc.setAttribute('data-action','lesson-check'); var hint=byId('mode-hint'); if(hint)hint.textContent=hasAnyPracticeContent(ch)?'':'Füge zuerst Inhalte in diesem Kapitel hinzu.'; if(typeof updateWeakCount==='function')updateWeakCount(); show('mode-select'); }
   window.startModeSelect=stableStartModeSelect;
   function lessonNamesForMode(ch,mode){ if(mode==='flashcard'||mode==='mc'||mode==='typing')return[]; var typeMap={order:'order',sentorder:'sentence-order',fill:'fill',qa:'qa'},type=typeMap[mode]; if(!type)return[]; var names=[]; arr(ch.lessons).forEach(function(l){ if(l&&l.type===type){ var n=l.lessonName||l.lesson||l.name||'Standard'; if(names.indexOf(n)===-1)names.push(n); } }); return names; }
   function stableOpenLessonSelect(mode){ var ch=currentChapter(); if(!ch)return stableStartModeSelect(); ensureLessonSelectViewStable(); var title=byId('lesson-select-title'),list=byId('lesson-select-list'); if(title)title.textContent='Lektion wählen'; if(!list)return; var names=lessonNamesForMode(ch,mode); if(!names.length){ stableStartPractice(mode,null); return; } var html='<div class="ch-card" data-action="start-practice" data-mode="'+escText(mode)+'" data-lesson=""><div class="ch-body"><div class="ch-name">Alle gemeinsam</div><div class="ch-meta">Alle passenden Inhalte gemischt</div></div><div class="ch-arr">›</div></div>'; names.forEach(function(n){ html+='<div class="ch-card" data-action="start-practice" data-mode="'+escText(mode)+'" data-lesson="'+escText(n)+'"><div class="ch-body"><div class="ch-name">'+escText(n)+'</div><div class="ch-meta">Diese Lektion üben</div></div><div class="ch-arr">›</div></div>'; }); list.innerHTML=html; show('lesson-select'); }
@@ -7055,9 +7055,9 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 <script src="account-ui.js?v=20261221-home-sync"></script>
 <script src="chapter-groups.js?v=20261221-special"></script>
 <script src="study-evidence.js?v=20261221-adaptive1"></script>
-<script src="teacher-ui.js?v=20261225-paper1"></script>
+<script src="teacher-ui.js?v=20261225-print1"></script>
 <script src="daily-report.js?v=20261220-1"></script>
-<script src="foxly-home.js?v=20261222-login-case"></script>
+<script src="foxly-home.js?v=20261225-print1"></script>
 <script>
 /* Only move the labels. Their measured width stays constant across resizes. */
 (function mirrorChapterLabels(){
@@ -7250,7 +7250,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 /* Foxly practice back navigation – return to the view that opened the exercise. */
 (function(){
   const show=window.showView, oldExit=window.exitPractice;
-  const parents=new Set(['lesson-select','grammar-view','mode-select','learn-home','foxly-weak-chapters','splash']);
+  const parents=new Set(['lesson-select','grammar-view','mode-select','learn-home','foxly-weak-chapters','foxly-weak-menu','splash']);
   let practiceParent=null;
   window.showView=function(id){
     if(id==='practice'){
@@ -7274,5 +7274,9 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 })();
 </script>
 
+<link rel="stylesheet" href="worksheet.css?v=20261225-print1">
+<script src="worksheet-engine.js?v=20261225-print1"></script>
+<script src="worksheet-pdf.js?v=20261225-print1"></script>
+<script src="worksheet-ui.js?v=20261225-print1"></script>
 </body>
 </html>

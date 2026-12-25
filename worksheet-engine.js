@@ -1,0 +1,69 @@
+/* Foxly printable practice: stable skill codes, separate random worksheet ID. No learner data in codes. */
+(function(root){'use strict';
+ const labels={vocab:'Karteikarten',grammar:'Grammatik',verbs:'Verbkonjugation',order:'Satzbau',sentences:'Schreiben / Sätze',sentorder:'Satz-Reihenfolge',fill:'Lückentext',qa:'Frage-Antwort',clock:'Uhrzeit'};
+ const arr=x=>Array.isArray(x)?x:[], s=x=>String(x??'').trim(), lesson=x=>s(x.lessonName||x.lesson)||'Standard';
+ const code=(ch,kind,id,part='')=>{let a=2166136261,b=5381;for(const c of JSON.stringify([ch,kind,id,part])){a=Math.imul(a^c.charCodeAt(0),16777619);b=Math.imul(b,33)^c.charCodeAt(0);}return 'F2-'+(a>>>0).toString(16).padStart(8,'0').toUpperCase()+(b>>>0).toString(16).padStart(8,'0').toUpperCase();};
+ const words=x=>arr(x).map(s).filter(Boolean);
+ const cellval=c=>s(c?.text||c?.answer);
+ function shuffled(xs,rand=Math.random){const a=xs.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]];}if(a.length>1&&a.every((e,i)=>e===xs[i]))a.push(a.shift());return a;}
+ const clockWords=['null','eins','zwei','drei','vier','fünf','sechs','sieben','acht','neun','zehn','elf','zwölf','dreizehn','vierzehn','fünfzehn','sechzehn','siebzehn','achtzehn','neunzehn'];
+ const number=n=>n<20?clockWords[n]:((n%10?(n%10===1?'ein':clockWords[n%10])+'und':'')+['','','zwanzig','dreißig','vierzig','fünfzig'][Math.floor(n/10)]);
+ function catalog(ch,{includeClock=false}={}){
+  if(!ch?.id)return [];const out=[],seen=new Set();
+  function add(kind,item,part,prompt,answer,more={}){
+   if(!item.id||!s(prompt)||!s(answer))return;const c=code(ch.id,kind,item.id,part);if(seen.has(c))return;seen.add(c);
+   out.push({code:c,chapterId:ch.id,id:String(item.id),kind,lesson:lesson(item),topic:labels[kind],prompt:s(prompt),answer:s(answer),...more});
+  }
+  for(const item of arr(ch.vocab)){if(s(item.cz)&&s(item.de))add('vocab',item,'','Übersetze ins Deutsche: '+item.cz,item.de,{reverse:'Übersetze ins Tschechische: '+item.de,reverseAnswer:item.cz,table:'vocabulary'});}
+  for(const item of arr(ch.sentences)){if(s(item.cz)&&s(item.de)){add('sentences',item,'','Schreibe auf Deutsch: '+item.cz,item.de,{table:'sentences',reverse:'Übersetze ins Tschechische: '+item.de,reverseAnswer:item.cz});const w=item.de.split(/\s+/).filter(Boolean);if(w.length>2)add('order',item,'sentence','Ordne die Wörter zu einem Satz: '+shuffled(w,()=>.42).join(' / '),item.de,{table:'sentences',tokens:w,orderLabel:'Ordne die Wörter zu einem Satz: '});}}
+  for(const item of arr(ch.lessons)){
+   if(item.type==='fill')add('fill',item,'','Ergänze: '+s(item.sentence),s(item.correct),{table:'exercises'});
+   else if(item.type==='qa')add('qa',item,'','Schreibe eine passende Antwort / Frage: '+s(item.base||item.question),s(item.solution||item.correct),{table:'exercises',self:true});
+   else if(item.type==='order'){const w=words(item.correct);if(w.length>1)add('order',item,'','Ordne die Wörter zu einem Satz: '+shuffled(w,()=>.42).join(' / '),w.join(' '),{table:'exercises',tokens:w,orderLabel:'Ordne die Wörter zu einem Satz: '});}
+   else if(['sentence-order','sentorder','sentence_order'].includes(item.type)){const w=arr(item.sentences).map(x=>Array.isArray(x)?x.join(' '):s(x)).filter(Boolean);if(w.length>1)add('sentorder',item,'','Ordne die Sätze: '+shuffled(w,()=>.42).map((v,i)=>String.fromCharCode(65+i)+') '+v).join('\n'),w.join('\n'),{table:'exercises',tokens:w,orderLabel:'Ordne die Sätze: ',sentenceOrder:true});}
+  }
+  for(const t of arr(ch.grammarTables)){
+   const rows=Number(t.rows),cols=Number(t.cols),cells=arr(t.cells);if(rows<2||cols<2||cells.length!==rows*cols)continue;
+   const verbGrid=rows===8&&cols===4&&/^Verben \d+ · (Präsens|Präteritum) · /.test(t.title);
+   const verb=verbGrid||/konjugation|časování|conjugation/i.test(t.title||'');
+   for(let r=1;r<rows;r++)for(let c=1;c<cols;c++){
+    const cell=cells[r*cols+c],answer=cellval(cell),row=cellval(cells[r*cols]),col=cellval(cells[c]);
+    if(!answer||!row||!col||(!verbGrid&&cell.kind!=='white'))continue;
+    if(verbGrid){const name=col.split(' · ')[0],person=row.split(' · ')[0],tense=t.title.includes('Präteritum')?'Präteritum':'Präsens';add('verbs',t,`${r}:${c}`,`${tense}: ${name} · ${person} →`,answer,{table:'grammar_tables',reverse:`Bilde die Form: ${person} (${col}) · ${tense}`,reverseAnswer:answer});}
+    else add(verb?'verbs':'grammar',t,`${r}:${c}`,`${t.title}: ${row} · ${col} →`,answer,{table:'grammar_tables'});
+   }
+  }
+  // Topic-specific notes only when a clear, verifiable question can be extracted from the note.
+  for(const g of arr(ch.grammar)){const pairs=s(g.text).split(/\n/).map(x=>x.match(/^([^=]{1,60})\s*=\s*([^=]{1,60})$/)).filter(Boolean);for(const [i,p] of pairs.entries()){const a=s(p[1]),b=s(p[2]);if(a&&b)add('grammar',g,'pair:'+a+'='+b,`${g.title}: Ergänze ${a} =`,b,{table:'grammar_notes'});}}
+  if(includeClock){for(let h=0;h<24;h++)for(let m=0;m<60;m++){let n=h===1?'ein':number(h);const answer=n+' Uhr'+(m?' '+number(m):'');const time=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');add('clock',{id:h+':'+m},'',`Schreibe die Uhrzeit: ${time}`,answer,{table:'clock'});}}
+  return out;
+ }
+ function rank(tasks,state,ch){
+  const weak=Object.values(state?.weak||{}).filter(w=>(w?.chId||w?._chapterId)===ch.id);
+  const recent=new Map();const evidence=root.marcelaEvidence;const exact=new Map((evidence?.memoryObservations(state?.studyMemory)||[]).filter(e=>e.chapterId===ch.id&&e.table==='grammar_cells').map(e=>[e.contentId,e]));
+  for(const e of [...(evidence?.memoryObservations(state?.studyMemory)||[]),...(evidence?.summarize(state?.learningEvidence)||[])]){
+   if(e.chapterId!==ch.id||e.correct)continue;const k=e.table+'|'+e.contentId;recent.set(k,Math.max(recent.get(k)||0,Number(e.recentErrors)||1));
+  }
+  return tasks.map(t=>{const open=weak.filter(w=>t.kind==='clock'?String(w.hours)+':'+String(w.minutes)===t.id:w.id===t.id||w.source_sentence_id===t.id).length;const e=exact.get(t.code);const fp=evidence?.fingerprint({de:t.answer,cz:t.prompt});if(e&&e.fingerprint===fp)return {...t,priority:e.correct?0:20+(e.recentErrors||1)};return {...t,priority:(open?10+open:0)+(recent.get(t.table+'|'+t.id)||0)};});
+ }
+ function variant(t,rand=Math.random,reverse=false){if(t.tokens){const ordered=shuffled(t.tokens,rand);return{...t,prompt:t.orderLabel+(t.sentenceOrder?'\n'+ordered.map((v,i)=>String.fromCharCode(65+i)+') '+v).join('\n'):ordered.join(' / '))};}if(reverse&&t.reverse)return {...t,prompt:t.reverse,answer:t.reverseAnswer};return {...t};}
+ function select(tasks,{count,lessons=[],kinds=[],weak=true,rand=Math.random}){
+  if(!Number.isInteger(count)||count<10||count>50)throw Error('Wähle 10–50 Aufgaben.');
+  const pool=shuffled(tasks.filter(t=>(weak&&t.priority>0)||(t.kind!=='clock'&&lessons.includes(t.lesson))||kinds.includes(t.kind)||(!weak&&!lessons.length&&!kinds.length)),rand);
+  // Keep the strongest signals first; balance selected additions so no requested focus is hidden by a long weakness list.
+  const urgent=pool.filter(x=>weak&&x.priority>0).sort((a,b)=>b.priority-a.priority),picked=[],seen=new Set();
+  const take=t=>{if(t&&!seen.has(t.code)&&picked.length<count){seen.add(t.code);picked.push(t);}};
+  const focusGroups=[...kinds.map(k=>pool.filter(t=>t.kind===k)),...lessons.map(l=>pool.filter(t=>t.lesson===l&&t.kind!=='clock'))];
+  for(const g of focusGroups)take(g.find(t=>!seen.has(t.code)));
+  for(const t of urgent)take(t);
+  while(picked.length<count&&focusGroups.some(g=>g.some(x=>!seen.has(x.code)))){for(const g of focusGroups)take(g.find(x=>!seen.has(x.code)));}
+  for(const t of pool)take(t);
+  if(picked.length<count)throw Error('Für diese Auswahl gibt es nur '+picked.length+' verschiedene Aufgaben. Wähle weitere Schwerpunkte oder eine kleinere Anzahl.');
+  return shuffled(picked,rand).map(t=>variant(t,rand,false));
+ }
+ function resolve(codes,chapters){const tokens=String(codes).trim().toUpperCase().split(/[\s,+;]+/).filter(Boolean);if(!tokens.length||tokens.length>50||tokens.some(x=>!/^F2-[A-F0-9]{16}$/.test(x)))throw Error('Ungültiger Lerncode.');const map=new Map();for(const ch of arr(chapters)){for(const t of catalog(ch,{includeClock:true})){if(map.has(t.code))throw Error('Doppelte Lernkennung.');map.set(t.code,t);}}return [...new Set(tokens)].flatMap(c=>{const t=map.get(c);if(!t)throw Error('Lerncode nicht mehr verfügbar: '+c);return [0,1].map(round=>{const v=variant(t,Math.random,round===1);return {...v,round,mode:t.self?'self':'text',example:v.answer};});});}
+ function normalize(v){return s(v).normalize('NFC').toLocaleLowerCase('de').replace(/[.!?;,:]/g,'').replace(/\s+/g,' ');}
+ function answer(task,value){const ok=normalize(value)===normalize(task.answer)&&!!normalize(value);return{correct:ok,example:task.answer,feedback:ok?(s(value)===s(task.answer)?'Richtig!':'Richtig! Tipp: '+task.answer):'Noch nicht. Schau dir die Lösung an.'};}
+ function cellObservation(state,task,correct,ts=Date.now()){const evidence=root.marcelaEvidence;if(!evidence||!task||task.table!=='grammar_tables')return false;const key=JSON.stringify([task.chapterId,'grammar_cells',task.code,'grammar_cell','cz-de']);const fp=evidence.fingerprint({de:task.answer,cz:task.prompt});const old=state.studyMemory?.[key];const failures=correct?0:Math.min(5,(old?.[1]===fp?Number(old[3])||0:0)+1);state.studyMemory=evidence.mergeStudyMemory(state.studyMemory,{[key]:[ts,fp,Number(correct),failures]});return true;}
+ const api={labels,code,catalog,rank,select,resolve,answer,variant,cellObservation};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
+})(typeof window==='object'?window:globalThis);

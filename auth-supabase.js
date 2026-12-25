@@ -15,35 +15,95 @@
     await store.write({uid:current.uid, email:current.email, refreshToken:current.refreshToken,
       rememberUntil:current.rememberUntil, projectId:config().supabaseProjectId});
   }
-  async function signOut(broadcast = true) {
+  // Forced/expired-session logout must never erase a local learning journal.
+  // Only the explicit, confirmed button path below may request fresh navigation.
+  function freshLoginUrl(){
+    const next=new URL(window.location.href);
+    next.search='';next.hash='';
+    next.searchParams.set('foxly_reload',String(Date.now())+'-'+(window.crypto?.randomUUID?.()||Math.random().toString(36).slice(2)));
+    return next.href;
+  }
+  async function signOut(broadcast = true, fresh = false) {
     const previous=session;
-    session = null;
+    session=null;
     document.body.style.visibility='hidden';
     if(previous?.idToken){try{await authRequest('logout?scope=local',{},previous.idToken);}catch(_){/* Lokale Abmeldung bleibt möglich. */}}
-    // Sperrt die sichtbare App sofort, auch wenn das Löschen des Speichers fehlschlägt.
-    document.body.style.visibility = 'hidden';
     try {
       await store.clear();
-      if (broadcast) channel?.postMessage('logout');
-      window.location.reload();
+      if(broadcast)channel?.postMessage('logout');
+      if(fresh){
+        try{window.location.replace(freshLoginUrl());}catch(_){window.location.reload();}
+      }else window.location.reload();
+      return true;
     } catch (_) {
-      document.body.style.visibility = 'visible';
+      window.marcelaData?.cancelSignOut?.();
+      document.body.style.visibility='visible';
       document.body.replaceChildren();
-      const notice = document.createElement('p');
-      notice.textContent = 'Abmeldung konnte nicht vollständig gespeichert werden. Bitte die Website-Daten für diese App im Browser löschen und das Fenster schließen.';
-      document.body.append(notice);
+      const notice=document.createElement('p');
+      notice.textContent='Abmeldung konnte nicht vollständig gespeichert werden. Bitte erneut versuchen. Lösche keine ungesicherten Lerndaten. / Odhlášení se nepodařilo dokončit. Zkus to znovu; nemaž neuložené údaje.';
+      const retry=document.createElement('button');retry.type='button';retry.textContent='Abmeldung erneut versuchen / Zkusit odhlášení znovu';retry.onclick=()=>void signOut(broadcast,fresh);
+      document.body.append(notice,retry);
+      return false;
     }
   }
-  if(channel) channel.onmessage = event => {if(event.data === 'logout') void signOut(false);};
+  let signOutDialog=null;
+  function requestSignOut(){
+    if(signOutDialog)return;
+    const owner=session;
+    if(!owner?.verified){void signOut();return;}
+    const source=document.getElementById('marcela-signout');
+    if(source){source.disabled=true;source.setAttribute('aria-busy','true');}
+    const dialog=document.createElement('dialog');dialog.className='foxly-exam-history';dialog.setAttribute('aria-labelledby','foxly-signout-title');signOutDialog=dialog;
+    const title=document.createElement('h2');title.id='foxly-signout-title';title.textContent='Lernstand sichern / Uložit pokrok';
+    const status=document.createElement('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+    const actions=document.createElement('div');actions.style.cssText='display:grid;gap:8px;margin-top:12px';
+    const retry=document.createElement('button');retry.type='button';retry.className='teacher-button';retry.textContent='Erneut versuchen / Zkusit znovu';retry.hidden=true;
+    const cancel=document.createElement('button');cancel.type='button';cancel.className='teacher-button secondary';cancel.textContent='Abbrechen / Zrušit';cancel.hidden=true;
+    actions.append(retry,cancel);dialog.append(title,status,actions);document.body.append(dialog);
+    let running=false,locked=[];
+    function dismiss(){
+      if(running)return;
+      window.marcelaData?.cancelSignOut?.();
+      try{dialog.close?.();}catch(_){}
+      dialog.remove();signOutDialog=null;
+      for(const node of locked)node.inert=false;
+      if(source){source.disabled=false;source.setAttribute('aria-busy','false');}
+    }
+    cancel.onclick=dismiss;dialog.addEventListener('cancel',e=>{e.preventDefault();if(!running)dismiss();});
+    try{if(typeof dialog.showModal!=='function')throw Error('Modal unavailable');dialog.showModal();}
+    catch(_){dialog.setAttribute('open','');dialog.style.cssText+=';position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:25000;';for(const node of Array.from(document.body.children||[])){if(node!==dialog&&!node.inert){node.inert=true;locked.push(node);}}}
+    async function run(){
+      if(running||signOutDialog!==dialog)return;
+      running=true;retry.hidden=true;cancel.hidden=true;
+      status.textContent='Lernstand wird mit dem Server abgeglichen … / Pokrok se synchronizuje se serverem …';
+      try{
+        if(session!==owner)throw Error('Konto gewechselt.');
+        window.stopTimer?.();
+        const result=await window.marcelaData?.prepareSignOut?.();
+        if(session!==owner||!result?.ok)throw Error('Abgleich nicht bestätigt.');
+        // Synchronous cleanup: the data layer checks the same account, exact
+        // revision, no newer pending journal, and only its confirmed snapshot.
+        const cleared=window.marcelaData.clearSignOutCache();
+        if(session!==owner||!cleared?.ok)throw Error('Zwischenspeicher nicht bestätigt.');
+        status.textContent='Lernstand gesichert. Foxly wird aktuell neu geladen. / Pokrok uložen. Foxly se načte znovu.';
+        await signOut(true,true);
+      }catch(_){
+        window.marcelaData?.cancelSignOut?.();
+        status.textContent='Der Server hat den vollständigen Lernstand noch nicht bestätigt. Du bleibst angemeldet; ungesicherte Lerndaten werden nicht gelöscht. Bitte prüfe die Verbindung. / Server ještě nepotvrdil úplný pokrok. Zůstáváš přihlášený; neuložená data se nesmažou. Zkontroluj připojení.';
+        retry.hidden=false;cancel.hidden=false;
+      }finally{running=false;}
+    }
+    retry.onclick=()=>void run();void run();
+  }
+  if(channel)channel.onmessage=event=>{if(event.data==='logout')void signOut(false);};
   function showAccountControls() {
     // The verified account's actual logout action belongs on the home screen.
-    // No fixed-position duplicate, and no active control before sign-in.
     const button=document.getElementById('marcela-signout');
     if(!button||!session?.verified)return;
     button.hidden=false;
     if(button.dataset.bound==='true')return;
     button.dataset.bound='true';
-    button.addEventListener('click',()=>void signOut());
+    button.addEventListener('click',requestSignOut);
   }
   async function restore() {
     if(session) return;

@@ -75,23 +75,36 @@
   // source IDs is still one question; different blanks remain distinct.
   return JSON.stringify(['prompt',questionText(prompt)]);
  }
- function select(tasks,{count,lessons=[],kinds=[],weak=true,rand=Math.random}){
+ function select(tasks,{count,lessons=[],kinds=[],weak=true,rand=Math.random,previous=[]}){
   if(!Number.isInteger(count)||count<10||count>50)throw Error('Wähle 10–50 Aufgaben.');
-  const pool=shuffled(tasks.filter(t=>(weak&&t.priority>0)||(t.kind!=='clock'&&lessons.includes(t.lesson))||kinds.includes(t.kind)||(!weak&&!lessons.length&&!kinds.length)),rand);
-  // Preserve all source IDs in the catalogue for existing paper codes. In
-  // this one worksheet, choose the strongest eligible duplicate as its
-  // representative, while retaining every eligible lesson/focus membership.
-  const keyOf=new Map(pool.map(t=>[t,questionIdentity(t)])),representatives=new Map();
-  for(const t of pool){const key=keyOf.get(t),prior=representatives.get(key);if(!prior||(weak&&(t.priority||0)>(prior.priority||0)))representatives.set(key,t);}
-  const urgent=pool.filter(x=>weak&&x.priority>0).sort((a,b)=>b.priority-a.priority),picked=[],seen=new Set(),seenCodes=new Set();
-  const available=t=>!!t&&!seen.has(keyOf.get(t))&&!seenCodes.has(representatives.get(keyOf.get(t)).code);
-  const take=t=>{if(available(t)&&picked.length<count){const key=keyOf.get(t),chosen=representatives.get(key);seen.add(key);seenCodes.add(chosen.code);picked.push(chosen);}};
-  const focusGroups=[...kinds.map(k=>pool.filter(t=>t.kind===k)),...lessons.map(l=>pool.filter(t=>t.lesson===l&&t.kind!=='clock'))];
-  for(const g of focusGroups)take(g.find(available));
-  for(const t of urgent)take(t);
-  while(picked.length<count&&focusGroups.some(g=>g.some(available))){for(const g of focusGroups)take(g.find(available));}
-  for(const t of pool)take(t);
-  if(picked.length<count)throw Error('Für diese Auswahl gibt es nur '+picked.length+' verschiedene Aufgaben. Wähle weitere Schwerpunkte oder eine kleinere Anzahl.');
+  const primary=tasks.filter(t=>(weak&&t.priority>0)||(t.kind!=='clock'&&lessons.includes(t.lesson))||kinds.includes(t.kind)||(!weak&&!lessons.length&&!kinds.length&&t.kind!=='clock'));
+  const picked=[],seen=new Set(),seenCodes=new Set();
+  // Fill each tier before moving to a broader one. Keep the highest-priority
+  // duplicate and every eligible focus membership, but never repeat content
+  // or stable codes, including across chapter boundaries.
+  function fill(candidates,balance=false){
+   const pool=shuffled(candidates,rand),keyOf=new Map(pool.map(t=>[t,questionIdentity(t)])),reps=new Map();
+   for(const t of pool){const key=keyOf.get(t),prior=reps.get(key);if(!prior||(weak&&(t.priority||0)>(prior.priority||0)))reps.set(key,t);}
+   const available=t=>!!t&&!seen.has(keyOf.get(t))&&!seenCodes.has(reps.get(keyOf.get(t)).code);
+   const take=t=>{if(available(t)&&picked.length<count){const key=keyOf.get(t),chosen=reps.get(key);seen.add(key);seenCodes.add(chosen.code);picked.push(chosen);}};
+   const groups=balance?[...kinds.map(k=>pool.filter(t=>t.kind===k)),...lessons.map(l=>pool.filter(t=>t.lesson===l&&t.kind!=='clock'))]:[];
+   for(const g of groups)take(g.find(available));
+   for(const t of pool.filter(x=>weak&&x.priority>0).sort((a,b)=>b.priority-a.priority))take(t);
+   while(picked.length<count&&groups.some(g=>g.some(available)))for(const g of groups)take(g.find(available));
+   for(const t of pool)take(t);
+  }
+  fill(primary,true);
+  // First try the rest of the selected chapter; similar task types first.
+  const relevantKinds=new Set([...kinds,...primary.filter(t=>t.kind!=='clock').map(t=>t.kind)]);
+  const regular=t=>t.kind!=='clock',similar=t=>regular(t)&&relevantKinds.has(t.kind);
+  if(picked.length<count)fill(tasks.filter(similar));
+  if(picked.length<count)fill(tasks.filter(regular));
+  // Earlier chapters are supplied in reverse learning order, nearest first.
+  for(const chapter of previous){if(picked.length>=count)break;fill(chapter.filter(similar));if(picked.length<count)fill(chapter.filter(regular));}
+  // The built-in clock exercises are a final reserve, not a way to displace
+  // selected content. They also allow very small starter chapters to reach 50.
+  if(picked.length<count)fill(tasks.filter(t=>t.kind==='clock'));
+  if(picked.length<count)throw Error('Im verfügbaren Lernstoff gibt es nur '+picked.length+' verschiedene Aufgaben.');
   return shuffled(picked,rand).map(t=>variant(t,rand,false));
  }
  function resolve(codes,chapters){const tokens=String(codes).trim().toUpperCase().split(/[\s,+;]+/).filter(Boolean);if(!tokens.length||tokens.length>50||tokens.some(x=>!/^F2-[A-F0-9]{16}$/.test(x)))throw Error('Ungültiger Lerncode.');const map=new Map();for(const ch of arr(chapters)){for(const t of catalog(ch,{includeClock:true})){if(map.has(t.code))throw Error('Doppelte Lernkennung.');map.set(t.code,t);}}return [...new Set(tokens)].flatMap(c=>{const t=map.get(c);if(!t)throw Error('Lerncode nicht mehr verfügbar: '+c);return [0,1].map(round=>{const v=variant(t,Math.random,round===1);return {...v,round,mode:t.self?'self':'text',example:v.answer};});});}

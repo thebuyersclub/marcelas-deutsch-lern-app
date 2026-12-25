@@ -598,6 +598,18 @@ textarea.fc{resize:vertical;min-height:68px}
   margin-inline-start:auto;
 }
 
+/* Stable right-hand art. The text may increase height without moving the column. */
+#learn-home #learn-ch-list > .bento-card:is([data-fox-art="foxes"],[data-fox-art="family"]) .bento-info {
+  flex:1 1 0%; min-width:0; --fox-text-width:100%; --label-shift:0px;
+}
+#learn-home #learn-ch-list > .bento-card[data-fox-art="foxes"]::before {
+  align-self:center; aspect-ratio:1; height:auto;
+}
+#learn-home #learn-ch-list > .bento-card.foxly-pregnancy-card[data-fox-art="family"] {
+  /* The mirrored picture has a 64px transparent edge at 468px wide. */
+  padding-left:calc(9px + var(--foxly-family-width) * .137);
+  min-height:max(92px, calc(26px + var(--foxly-family-width) * 1.1));
+}
 #learn-home #learn-ch-list .foxly-grammar-count{display:block;overflow-wrap:anywhere}
 </style>
 <style>
@@ -6854,7 +6866,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
   const list=document.getElementById('learn-ch-list');
   if(!list || !window.ResizeObserver)return;
   // Source dimensions and transparent pixels at the outer and inner edges.
-  const art={exam:[275,300,15,31],book:[275,300,19,21],summit:[275,300,39,8],house:[300,274,6,8],foxes:[344,344,4,0],family:[468,512,64,64]};
+  const art={exam:[275,300,15,31],book:[275,300,19,21],summit:[275,300,39,8],house:[300,274,6,8]};
   function place(card){
     if(!card.isConnected || !card.offsetWidth)return;
     const info=card.querySelector('.bento-info'),title=card.querySelector('.bento-name');
@@ -6876,7 +6888,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
     if(!(iw>0 && ih>0))return;
     const left=card.dataset.foxEdge==='left';
     const edge=parseFloat(left?box.paddingLeft:box.paddingRight);
-    const outer=card.dataset.foxArt==='family'?parseFloat(img.right):edge;
+    const outer=edge;
     const desired=outer+iw/2-(w/2-transparent)*Math.min(iw/w,ih/h);
     const base=parseFloat(left?box.paddingRight:box.paddingLeft);
     const shift=desired-base;
@@ -6901,6 +6913,18 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
       if(!key){delete card.dataset.foxEdge;delete card.dataset.foxArt;continue;}
       card.dataset.foxArt=key;
       card.dataset.foxEdge=key==='book'||key==='house'?'left':'right';
+      // These two illustrations grow with the card. Let CSS reserve their
+      // columns so wrapping never feeds a new width back into the next frame.
+      if(key==='family'||key==='foxes'){
+        if(key==='foxes'){
+          const name=card.querySelector('.bento-name');
+          if(name && !name.querySelector('br')){
+            const parts=name.textContent.match(/^([A-C]\d(?:\.\d+)?\s*[-–—]\s*Kapitel\s+\d+)\s*[-–—:]\s*(.+)$/iu);
+            if(parts)name.replaceChildren(parts[1],document.createElement('br'),parts[2]);
+          }
+        }
+        continue;
+      }
       sizes.observe(card);
     }
   }
@@ -6971,6 +6995,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
       fit(heading,true);
     }
     for(const title of list.querySelectorAll('.bento-card .bento-name')){
+      if(title.closest('[data-fox-art="foxes"],[data-fox-art="family"]'))continue;
       const labels=title.querySelectorAll('.foxly-special-de,.foxly-special-cz');
       for(const label of labels.length?labels:[title]){
         observer.observe(label);

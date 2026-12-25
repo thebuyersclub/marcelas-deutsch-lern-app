@@ -5102,7 +5102,8 @@ window.startGlobalLessonCheck = function startGlobalLessonCheckStrictLessons() {
   function verbMatch(value,answer){
     const actual=nt(value.normalize('NFC')), correct=nt(answer.normalize('NFC'));
     if(correct.includes('ß') && value===value.toUpperCase() && actual===correct.replaceAll('ß','ss'))return true;
-    return actual===correct || (correct==='wickle' && actual==='wickele');
+    const variant={wickle:'wickele',wechsle:'wechsele','ändere mich':'ändre mich',gebierst:'gebärst',gebiert:'gebärt'};
+    return actual===correct || (!!actual && variant[correct]===actual);
   }
   function addVerbMenu(){
     const grids=(ch()?.grammarTables||[]).filter(isVerbGrid);
@@ -5120,13 +5121,17 @@ window.startGlobalLessonCheck = function startGlobalLessonCheckStrictLessons() {
     const past=t.title.includes('Präteritum');
     setPracticeModeTitle(past?'Verben · Präteritum':'Verben · Präsens',past?'Slovesa · minulý čas':'Slovesa · přítomný čas');
     const label=(de,cz)=>h(de)+'<small lang="cs">'+h(cz)+'</small>';
+    const multi=verbs.flatMap(v=>v.items).find(x=>x.given&&x.answer.includes(' '));
+    const tip=verbs.some(v=>v.de==='möchten')
+      ?label('„Möchten“ ist die höfliche Form von „mögen“ (Konjunktiv II).','„Möchten“ je zdvořilý tvar slovesa „mögen“ (konjunktiv II).')
+      :multi?label('Schreibe alle Teile der Form, z. B. „'+multi.answer+'“.','Napiš celý tvar, např. „'+multi.answer+'“.'):'';
     const html=verbs.map((v,j)=>'<section class="vc-col"><h3>'+label(v.de,v.cs)+'</h3>'+
       '<table class="gt-practice-table" aria-label="'+h(v.de+' · '+v.cs)+'"><tbody>'+
       v.items.map(x=>'<tr><th scope="row">'+label(x.person,x.cz)+'</th><td>'+
         (x.given?'<span class="vc-example">'+h(x.answer)+'</span>':
          '<input type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" aria-label="'+h(x.person+' · '+x.cz+' – '+v.de+' · '+v.cs)+'" data-answer="'+h(x.answer)+'">')+
         '</td></tr>').join('')+'</tbody></table></section>').join('');
-    pc.innerHTML='<div class="vc"><p class="vc-tip">'+label('Ergänze die Formen. Türkis ist vorgegeben.','Doplň tvary. Tyrkysová pole jsou vyplněná.')+'</p>'+
+    pc.innerHTML='<div class="vc"><p class="vc-tip">'+label('Ergänze die Formen. Türkis ist vorgegeben.','Doplň tvary. Tyrkysová pole jsou vyplněná.')+tip+'</p>'+
       '<div class="vc-tabs">'+verbs.map(v=>'<button type="button">'+label(v.de,v.cs)+'<span></span></button>').join('')+'</div>'+
       '<div class="vc-status" role="status"></div><div class="vc-cols">'+html+'</div>'+
       '<div class="vc-actions"><button type="button" class="vc-main"></button><button type="button" class="vc-back">'+label('Zurück zur Auswahl','Zpět na výběr')+'</button></div></div>';
@@ -5180,9 +5185,10 @@ window.startGlobalLessonCheck = function startGlobalLessonCheckStrictLessons() {
       inputs.forEach(el=>{
         const good=el.classList.contains('ok'),out=document.createElement('strong');
         out.className=good?'vc-good':'vc-fix';
-        out.textContent=(good?'✓ ':'✗ ')+el.dataset.answer;
-        out.setAttribute('aria-label',(good?'Richtig: ':'Korrektur: ')+el.dataset.answer);
-        el.value=el.dataset.answer;el.hidden=true;el.after(out);
+        const solution=good&&nt(el.value)!==nt(el.dataset.answer)?el.value.trim():el.dataset.answer;
+        out.textContent=(good?'✓ ':'✗ ')+solution;
+        out.setAttribute('aria-label',(good?'Richtig: ':'Korrektur: ')+solution);
+        el.value=solution;el.hidden=true;el.after(out);
       });
       const misses=fields.map((fs,j)=>{
         const n=fs.filter(el=>!el.classList.contains('ok')).length;

@@ -5,11 +5,47 @@
  const legacyIds={'ab268c88-64e1-4bd9-ad76-764445c059e1':'pNj7pvNO9GdiOKBujyKhbL4VxWK2','c67fe2c2-dfbf-461f-921f-496a52c8d465':'1MPycSV12USFHcf8amSctuCfKKY2'};
  async function ensure(password){
    const u=window.marcelaAuth.user(),h={apikey:c.supabasePublishableKey,...await window.marcelaAuth.headers(),'Content-Type':'application/json'};
+   if(!u?.verified||!Object.hasOwn(legacyIds,u.uid))throw new Error('Dieses Konto ist nicht freigegeben.');
    const url=c.supabaseUrl+'/rest/v1/learning_progress?user_id=eq.'+encodeURIComponent(u.uid);
-   const current=await fetch(url+'&select=data,revision',{headers:h,signal:AbortSignal.timeout(15000)});
+   const current=await fetch(url+'&select=user_id,data,revision',{headers:h,signal:AbortSignal.timeout(15000)});
    if(!current.ok)throw new Error('Lernstand kann noch nicht geprüft werden.');
    const existing=await current.json();
-   if(existing.length){if(existing[0].data?._migration?.firebaseProject!==legacyProject)throw new Error('Vorhandener Lernstand benötigt einen geprüften Abgleich.');await importPending(u.uid,legacyIds[u.uid],h);return;}
+   if(existing.length){
+     const row=existing[0],data=row.data,oldUid=legacyIds[u.uid];
+     const mismatch=()=>{throw new Error('Vorhandener Lernstand benötigt einen geprüften Abgleich.');};
+     if(existing.length!==1||row.user_id!==u.uid||window.marcelaAuth.user()?.uid!==u.uid||
+        !data||typeof data!=='object'||Array.isArray(data))mismatch();
+     const matches=m=>m?.firebaseProject===legacyProject&&m.firebaseUid===oldUid;
+     if(data._migration!=null){
+       if(!matches(data._migration))mismatch();
+     }else{
+       // A stale tab could omit the import receipt. Only evidence from this
+       // account's server row counts, never browser data or another account.
+       const records=Object.values(data._sync||{});
+       const receipts=records.map(r=>r?.local?._migration).filter(m=>m!=null);
+       if(receipts.some(m=>!matches(m)))mismatch();
+       if(receipts.length){
+         const canonical=window.marcelaContent.canonical;
+         if(!Number.isSafeInteger(row.revision)||receipts.some(m=>canonical(m)!==canonical(receipts[0])))mismatch();
+         const repaired={...data,_migration:receipts[0]};
+         const response=await fetch(url+'&revision=eq.'+row.revision,{method:'PATCH',
+           headers:{...h,Prefer:'return=representation'},signal:AbortSignal.timeout(15000),
+           body:JSON.stringify({data:repaired,revision:row.revision+1})});
+         const saved=response.ok?await response.json():[];
+         if(saved.length!==1||saved[0].user_id!==u.uid||saved[0].revision!==row.revision+1||
+            canonical(saved[0].data)!==canonical(repaired))
+           throw new Error('Lernstand wurde nicht bestätigt. Bitte erneut anmelden.');
+       }else{
+         // The two accounts verified at cutover may have only current Supabase
+         // saves left. Do not invent a Firebase receipt or reimport old data.
+         const stats=s=>s&&typeof s==='object'&&!Array.isArray(s)&&Object.values(s).every(n=>Number.isFinite(n)&&n>=0);
+         if(!Number.isSafeInteger(row.revision)||row.revision<2||!stats(data.stats)||
+            !records.some(r=>Number.isSafeInteger(r?.sequence)&&r.sequence>0&&stats(r.local?.stats)))mismatch();
+         return;
+       }
+     }
+     await importPending(u.uid,oldUid,h);return;
+   }
    if(!password)throw new Error('Bitte einmal erneut anmelden, um deinen bisherigen Lernstand zu übernehmen.');
    const auth=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+legacyKey,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:u.email,password,returnSecureToken:true}),signal:AbortSignal.timeout(15000)});
    const session=await auth.json();

@@ -2,6 +2,17 @@
 (function(){'use strict';
  const api=window.foxlyWorksheet,pdf=window.foxlyWorksheetPDF;
  if(!api||!pdf)return;
+ // Keep the stored lesson keys unchanged. Only the visible captions are localized.
+ const bi=(de,cz)=>de+' · '+cz;
+ const focusCz={vocab:'Kartičky',grammar:'Gramatika',verbs:'Časování sloves',order:'Stavba věty',sentences:'Psaní / Věty',sentorder:'Řazení vět',fill:'Doplňovačka',qa:'Otázka a odpověď',clock:'Čas'};
+ const lessonCz={'Ich stelle mich vor':'Představuji se','Standard':'Standardní lekce','Wir lernen Zahlen':'Učíme se čísla'};
+ function lessonCaption(name){const value=String(name||'Standard');return Object.prototype.hasOwnProperty.call(lessonCz,value)?bi(value,lessonCz[value]):value;}
+ function chapterCaption(ch){const value=String(ch?.name||'Kapitel');if(value==='A1 - Kapitel 1 - Willkommen!')return bi(value,'A1 - Kapitola 1 - Vítej!');if(/[/(]/.test(value))return value;const cz=ch?.czech_title||ch?.czechTitle;return cz?bi(value,cz):value;}
+ const focusCaption=(key,label)=>bi(label,focusCz[key]||'Oblast procvičování');
+ const countCaption=n=>n?bi(n+' offene '+(n===1?'Frage':'Fragen'),n+' '+(n===1?'otázka k procvičení':n>=2&&n<=4?'otázky k procvičení':'otázek k procvičení')):bi('Keine offenen Fehler','Žádné chyby k procvičení');
+ window.foxlyWorksheetLabels=Object.freeze({lessonCaption,chapterCaption,focusCaption,countCaption});
+ function errorCaption(error,defaultDe,defaultCz){const msg=String(error?.message||'');const count=msg.match(/nur (\d+) verschiedene Aufgaben/);if(count)return bi(msg,'V této kombinaci je jen '+count[1]+' různých úloh. Vyber více oblastí nebo menší počet úloh.');const lookup=[
+  [/Bei einem alten Arbeitsblatt/,'U staršího pracovního listu připoj kódy F2 chybných úloh.'],[/fünfstelligen Arbeitsblattcode/,'Zadej pětimístný kód pracovního listu.'],[/Gib die Fehlercodes an/,'Zadej kódy chybných úloh nebo F00, pokud je list bez chyb.'],[/Verwende A01 bis A50/,'Pro chybné úlohy použij A01 až A50; pokud je vše správně, pouze F00.'],[/Arbeitsblattcode unbekannt|Ungültiger Arbeitsblattcode/,'Neplatný nebo neznámý kód pracovního listu.'],[/gehört nicht zu diesem Kapitel|Kapitel nicht verfügbar/,'Tento pracovní list nepatří k této kapitole nebo kapitola není dostupná.'],[/Aufgabennummer|Aufgabenzahl|Aufgabenposition/,'Neplatný kód úlohy pro tento pracovní list. Zkontroluj zadané kódy.'],[/Arbeitsblattcode ohne gültige Aufgabenliste/,'Pracovní list nemá platný seznam úloh.'],[/Zu viele neue Arbeitsblätter/,'Příliš mnoho nových pracovních listů. Zkus to později.'],[/10 bis 50|10–50|10-50/,'Vyber 10 až 50 různých úloh.'],[/Bitte zuerst anmelden|Bitte anmelden|Bitte erneut anmelden|Anmeldung erforderlich/,'Nejprve se prosím přihlas.'],[/Konto gewechselt/,'Účet byl změněn.'],[/Fehlertraining noch nicht verfügbar/,'Procvičování chyb není dostupné. Načti aplikaci znovu.'],[/Lerncode nicht in diesem Kapitel|Lerncode unbekannt|Lerncode nicht gefunden|Lerncode ungültig/,'Kód úlohy není v této kapitole dostupný.'],[/Zuordnung der Aufgabencodes/,'Přiřazení kódů úloh nebylo potvrzeno.'],[/Arbeitsblattkennung/,'Kód pracovního listu se nepodařilo potvrdit.'],[/Bitte öffne das richtige Kapitel/,'Otevři správnou kapitolu.'],[/Arbeitsblattdienst nicht erreichbar/,'Služba pracovních listů není dostupná. Zkus to znovu.'],[/E-Mail-Versand momentan nicht verfügbar/,'Odesílání e-mailem není momentálně dostupné. PDF si můžeš stáhnout.']];for(const [re,cz] of lookup)if(re.test(msg))return bi(msg,cz);return bi(defaultDe,defaultCz);}
  const byId=id=>document.getElementById(id),uid=()=>window.marcelaAuth?.user()?.uid||null,state=()=>typeof _cache==='object'&&_cache?_cache:{chapters:[]};
  let owner=null,chapterId=null,from='foxly-weak-chapters',draft=null,urls=[],session=0,menuObserver=null;
  function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;}
@@ -10,7 +21,7 @@
  function clear(){session++;draft=null;for(const url of urls)URL.revokeObjectURL(url);urls=[];}
  function reset(){clear();owner=uid();}
  function chapter(){return (state().chapters||[]).find(c=>c.id===chapterId);}
- function view(id,title,back){let v=byId(id);if(!v){v=el('div',undefined,'view');v.id=id;(byId('foxly-weak-chapters')?.parentElement||document.body).append(v);}v.replaceChildren();const nav=el('div',undefined,'navbar'),b=el('button','‹ Zurück','btn-back');b.type='button';b.onclick=back;nav.append(b,el('div',title,'navbar-title'));const scroll=el('div',undefined,'scroll'),body=el('div',undefined,'foxly-print-body');scroll.append(body);v.append(nav,scroll);window.showView(id);return body;}
+ function view(id,title,back){let v=byId(id);if(!v){v=el('div',undefined,'view');v.id=id;(byId('foxly-weak-chapters')?.parentElement||document.body).append(v);}v.replaceChildren();const nav=el('div',undefined,'navbar'),b=el('button','‹ Zurück','btn-back');b.type='button';b.onclick=back;const backCz=el('small','Zpět','foxly-nav-cz');backCz.lang='cs';b.append(backCz);const heading=el('div',title,'navbar-title'),headingCz=el('small',title==='Übungen drucken'?'Tisk cvičení':'Procvičit chyby','foxly-nav-cz');headingCz.lang='cs';heading.append(headingCz);nav.append(b,heading);const scroll=el('div',undefined,'scroll'),body=el('div',undefined,'foxly-print-body');scroll.append(body);v.append(nav,scroll);window.showView(id);return body;}
  function menuBack(){reset();if(from==='mode-select')window.startModeSelect();else window.foxlyOpenWeakChapters();}
  async function rpc(name,body,id){if(uid()!==id||!window.marcelaAuth.user()?.verified)throw Error('Bitte anmelden.');const cfg=window.MARCELA_CONFIG;const response=await fetch(cfg.supabaseUrl+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:cfg.supabasePublishableKey,'Content-Type':'application/json',...await window.marcelaAuth.headers()},body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(20000)});const result=await response.json();if(uid()!==id)throw Error('Konto gewechselt.');if(!response.ok){const message=String(result?.message||'');throw Error(/Arbeitsblattcode|Zu viele neue Arbeitsblätter|verschiedene gültige Lerncodes|Bitte bestätige zuerst|Aufgabennummer|Kapitel|Aufgabenzahl|Aufgabenposition/.test(message)?message:'Arbeitsblattdienst nicht erreichbar. Bitte erneut versuchen.');}return result;}
  async function mail(body,id){if(uid()!==id)throw Error('Bitte erneut anmelden.');const url=window.MARCELA_CONFIG.teacherEndpoint.replace(/\/teacher\/?$/,'/worksheet-mail');const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...await window.marcelaAuth.headers()},body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(45000)});if(uid()!==id)throw Error('Konto gewechselt.');const d=await r.json();if(!r.ok)throw Error('E-Mail-Versand momentan nicht verfügbar. PDFs können heruntergeladen werden.');return d;}
@@ -25,10 +36,10 @@
  function openMenu(id,parent='foxly-weak-chapters'){
   if(!uid())return;reset();chapterId=id;from=parent;const ch=chapter();if(!ch)return;
   _curChId=id;
-  const body=view('foxly-weak-menu','Meine Fehler üben',menuBack);body.append(el('h2',ch.name,'foxly-print-chapter'));
-  const print=tile('Übungen drucken','Tisk cvičení','Persönliches Aufgabenblatt','#study-card',openPrint);
-  const errors=tile('Fehler in der App üben','Procvičit chyby','', '#foxly-errors',()=>{if(uid()!==owner)return;_curChId=chapterId;window.startWeakPractice();},true);
-  const updateCount=()=>{const count=countWeak(ch);errors.detail.textContent=count?count+' offene '+(count===1?'Frage':'Fragen'):'Keine offenen Fehler';};updateCount();
+  const body=view('foxly-weak-menu','Meine Fehler üben',menuBack);body.append(el('h2',chapterCaption(ch),'foxly-print-chapter'));
+  const print=tile('Übungen drucken','Tisk cvičení',bi('Persönliches Aufgabenblatt','Pracovní list na míru'),'#study-card',openPrint);
+  const errors=tile('Fehler in der App üben','Procvičit chyby v aplikaci','', '#foxly-errors',()=>{if(uid()!==owner)return;_curChId=chapterId;window.startWeakPractice();},true);
+  const updateCount=()=>{const count=countWeak(ch);errors.detail.textContent=countCaption(count);};updateCount();
   body.append(print.button,errors.button,completionPanel(ch,updateCount));menuObserver?.disconnect?.();menuObserver=new MutationObserver(()=>{if(byId('foxly-weak-menu')?.classList.contains('active')&&uid()===owner)updateCount();});menuObserver.observe(byId('foxly-weak-menu'),{attributes:true,attributeFilter:['class']});
  }
  function completionParts(value){
@@ -52,19 +63,19 @@
  function completionPanel(ch,updateCount){
   const id=owner,token=session,card=el('section',undefined,'foxly-worksheet-complete');
   const title=el('h3','Arbeitsblatt abschließen'),cz=el('span','Dokončit pracovní list','foxly-complete-cz');cz.lang='cs';
-  const form=el('form',undefined,'foxly-complete-form'),input=el('input');input.type='text';input.id='foxly-worksheet-code';input.placeholder='7K4M9:A03,A08';input.maxLength=1100;input.autocapitalize='characters';input.autocomplete='off';input.spellcheck=false;input.setAttribute('autocorrect','off');input.setAttribute('aria-label','Arbeitsblattcode und dreistellige Fehlercodes');
-  const questionButton=el('button','?','foxly-complete-help-button');questionButton.type='button';questionButton.setAttribute('aria-label','Codeeingabe erklären / How to enter codes');questionButton.setAttribute('aria-expanded','false');questionButton.setAttribute('aria-controls','foxly-code-help');
-  const done=el('button','Fertig','foxly-complete-submit');done.type='submit';done.disabled=true;form.append(questionButton,input,done);
+  const form=el('form',undefined,'foxly-complete-form'),input=el('input');input.type='text';input.id='foxly-worksheet-code';input.placeholder='7K4M9:A03,A08';input.maxLength=1100;input.autocapitalize='characters';input.autocomplete='off';input.spellcheck=false;input.setAttribute('autocorrect','off');input.setAttribute('aria-label',bi('Arbeitsblattcode und dreistellige Fehlercodes','Kód pracovního listu a třímístné kódy chybných úloh'));
+  const questionButton=el('button','?','foxly-complete-help-button');questionButton.type='button';questionButton.setAttribute('aria-label','Codeeingabe erklären / Jak zadat kódy');questionButton.setAttribute('aria-expanded','false');questionButton.setAttribute('aria-controls','foxly-code-help');
+  const done=el('button','Fertig','foxly-complete-submit');done.type='submit';const doneCz=el('small','Hotovo','foxly-nav-cz');doneCz.lang='cs';done.append(doneCz);done.disabled=true;form.append(questionButton,input,done);
   const help=el('div',undefined,'foxly-complete-help foxly-code-help');help.id='foxly-code-help';help.hidden=true;
-  const english=el('div');english.lang='en';english.append(el('strong','English'),el('p','Find the five-character worksheet code at the top of the answer sheet. Next to each numbered solution you will find its three-character task code. Enter the worksheet code, a colon and only the codes of incorrect answers, separated by commas: 7K4M9:A03,A08,A15.'),el('p','No mistakes? F00 always means error-free. Enter 7K4M9:F00. Tap Fertig (Done) once to complete the worksheet.'));
-  help.append(el('strong','Deutsch'),el('p','Den fünfstelligen Arbeitsblattcode findest du ganz oben auf dem Lösungsblatt. Neben jeder nummerierten Lösung steht der dreistellige Aufgabencode. Gib den Arbeitsblattcode, einen Doppelpunkt und nur die Codes der falschen Aufgaben ein, getrennt durch Kommas: 7K4M9:A03,A08,A15.'),el('p','Alles richtig? F00 bedeutet immer fehlerfrei. Gib 7K4M9:F00 ein. Mit Fertig schließt du das Blatt einmalig ab.'),english);
+  const czech=el('div');czech.lang='cs';czech.append(el('strong','Česky'),el('p','Pětimístný kód pracovního listu najdeš úplně nahoře na listu s řešením. Vedle každé očíslované úlohy v řešení je třímístný kód. Zadej kód pracovního listu, dvojtečku a pouze kódy chybně vyřešených úloh oddělené čárkami: 7K4M9:A03,A08,A15.'),el('p','Všechno správně? F00 vždy znamená bez chyby. Zadej 7K4M9:F00. Tlačítkem Hotovo pracovní list jednou provždy uzavřeš.'));
+  help.append(el('strong','Deutsch'),el('p','Den fünfstelligen Arbeitsblattcode findest du ganz oben auf dem Lösungsblatt. Neben jeder nummerierten Lösung steht der dreistellige Aufgabencode. Gib den Arbeitsblattcode, einen Doppelpunkt und nur die Codes der falschen Aufgaben ein, getrennt durch Kommas: 7K4M9:A03,A08,A15.'),el('p','Alles richtig? F00 bedeutet immer fehlerfrei. Gib 7K4M9:F00 ein. Mit Fertig schließt du das Blatt einmalig ab.'),czech);
   questionButton.onclick=()=>{help.hidden=!help.hidden;questionButton.setAttribute('aria-expanded',String(!help.hidden));};
   const message=el('p',undefined,'foxly-complete-status');message.setAttribute('role','status');const follow=el('div',undefined,'foxly-complete-follow');
   let working=false;
   input.addEventListener('input',()=>{if(!working){done.disabled=!input.value.trim();message.textContent='';follow.replaceChildren();}});
   form.addEventListener('submit',async e=>{
    e.preventDefault();if(working||!guard(id,token)||!input.value.trim())return;
-   working=true;input.disabled=true;done.disabled=true;message.textContent='Arbeitsblatt wird geprüft …';follow.replaceChildren();let creditedReceipt=false;
+   working=true;input.disabled=true;done.disabled=true;message.textContent=bi('Arbeitsblatt wird geprüft …','Pracovní list se kontroluje …');follow.replaceChildren();let creditedReceipt=false;
    try{
     const parsed=completionParts(input.value);
     if(parsed.errors.length){if(!window.foxlyWorksheetWeak)throw Error('Fehlertraining noch nicht verfügbar. Bitte lade die App neu.');window.foxlyWorksheetWeak.prepare(parsed.errors.join('+'),ch,state());}
@@ -72,27 +83,27 @@
     if(!guard(id,token))return;
     if(!['credited','already_redeemed'].includes(receipt.status))throw Error('Arbeitsblatt konnte nicht angerechnet werden.');
     creditedReceipt=true;const credited=receipt.status==='credited';let recorded=0;
-    if(!credited){message.textContent='Dieses Arbeitsblatt ist bereits abgeschlossen. Es werden keine Minuten oder Fehler erneut übernommen.';input.value='';await window.marcelaData?.refreshProgress?.();if(guard(id,token))updateCount();return;}
-    message.textContent=receipt.task_count+' Minuten angerechnet.';
+    if(!credited){message.textContent=bi('Dieses Arbeitsblatt ist bereits abgeschlossen. Es werden keine Minuten oder Fehler erneut übernommen.','Tento pracovní list už je dokončen. Čas ani chyby se znovu nezapočítají.');input.value='';await window.marcelaData?.refreshProgress?.();if(guard(id,token))updateCount();return;}
+    message.textContent=bi(receipt.task_count+' Minuten angerechnet.','Započítáno '+receipt.task_count+' min.');
     if(parsed.version===2){
      if(receipt.chapter_id!==ch.id||!Array.isArray(receipt.task_codes)||receipt.task_codes.length!==parsed.positions.length||receipt.task_codes.some(x=>!/^F2-[A-F0-9]{16}$/.test(x)))throw Error('Die Zuordnung der Aufgabencodes wurde nicht bestätigt.');
      parsed.errors=receipt.task_codes;recorded=parsed.errors.length;
      // V2 atomically stores both the time and selected mistakes before consuming the sheet; only refresh local progress.
      await window.marcelaData?.refreshProgress?.();if(!guard(id,token))return;updateCount();
-     message.textContent+=recorded?' '+recorded+' '+(recorded===1?'Aufgabe':'Aufgaben')+' zum Fehlertraining übernommen.':' Fehlerfrei! Sehr gut!';
+     message.textContent+=recorded?' '+bi(recorded+' '+(recorded===1?'Aufgabe':'Aufgaben')+' zum Fehlertraining übernommen.','Do procvičování chyb přidáno: '+recorded+' úloh.'):' '+bi('Fehlerfrei! Sehr gut!','Bez chyby! Výborně!');
     }else if(parsed.errors.length){
-     if(parsed.errors.length>receipt.task_count){message.textContent+=' Zu viele falsche Aufgaben für dieses Blatt. Bitte prüfe die Codes.';return;}
+     if(parsed.errors.length>receipt.task_count){message.textContent+=' '+bi('Zu viele falsche Aufgaben für dieses Blatt. Bitte prüfe die Codes.','Příliš mnoho chybných úloh pro tento list. Zkontroluj kódy.');return;}
      const current=chapter(),currentState=state();if(!current||current.id!==ch.id)throw Error('Bitte öffne das richtige Kapitel erneut.');
      const tasks=window.foxlyWorksheetWeak.prepare(parsed.errors.join('+'),current,currentState),r=window.foxlyWorksheetWeak.record(tasks,current,currentState);
      if(r.added)await window.save?.(currentState);if(!guard(id,token))return;recorded=r.added+r.existing;updateCount();
-     message.textContent+=' '+recorded+' '+(recorded===1?'Aufgabe':'Aufgaben')+' zum Fehlertraining vorgemerkt.';
+     message.textContent+=' '+bi(recorded+' '+(recorded===1?'Aufgabe':'Aufgaben')+' zum Fehlertraining vorgemerkt.','K procvičování chyb připraveno: '+recorded+' úloh.');
     }
     input.value='';
-    const question=el('strong',parsed.errors.length?'Möchtest du diese Fehler jetzt mit Foxly üben?':'Möchtest du jetzt mit Foxly weiterlernen?');
+    const question=el('strong',parsed.errors.length?bi('Möchtest du diese Fehler jetzt mit Foxly üben?','Chceš si teď tyto chyby procvičit s Foxlym?'):bi('Möchtest du jetzt mit Foxly weiterlernen?','Chceš teď pokračovat v učení s Foxlym?'));
     const actions=el('div',undefined,'foxly-complete-actions');
-    const yes=el('button','Mit Foxly üben','foxly-complete-yes');yes.type='button';yes.onclick=()=>{if(!guard(id,token))return;if(parsed.errors.length)window.marcelaTeacher.reviewPaperCodes(parsed.errors.join('+'));else window.marcelaTeacher.open();};
-    const later=el('button','Später','foxly-complete-later');later.type='button';later.onclick=()=>follow.replaceChildren();actions.append(yes,later);follow.append(question,actions);
-   }catch(error){if(guard(id,token)){const detail=error.message||'Arbeitsblatt konnte nicht abgeschlossen werden.';message.textContent=creditedReceipt?'Lernzeit wurde verarbeitet. Bitte Fehlertraining nach der Synchronisierung prüfen: '+detail:detail;}}
+    const yes=el('button',bi('Mit Foxly üben','Procvičit s Foxlym'),'foxly-complete-yes');yes.type='button';yes.onclick=()=>{if(!guard(id,token))return;if(parsed.errors.length)window.marcelaTeacher.reviewPaperCodes(parsed.errors.join('+'));else window.marcelaTeacher.open();};
+    const later=el('button',bi('Später','Později'),'foxly-complete-later');later.type='button';later.onclick=()=>follow.replaceChildren();actions.append(yes,later);follow.append(question,actions);
+   }catch(error){if(guard(id,token)){const detail=errorCaption(error,'Arbeitsblatt konnte nicht abgeschlossen werden.','Pracovní list se nepodařilo dokončit.');message.textContent=creditedReceipt?bi('Lernzeit wurde verarbeitet. Bitte Fehlertraining nach der Synchronisierung prüfen.','Čas byl zpracován. Po synchronizaci zkontroluj procvičování chyb.')+' '+detail:detail;}}
    finally{working=false;if(guard(id,token)){input.disabled=false;done.disabled=!input.value.trim();}}
   });
   card.append(title,cz,form,help,message,follow);return card;
@@ -103,17 +114,17 @@
   clear();const ch=chapter(),id=owner;if(!ch||uid()!==id)return;const token=session;
   const body=view('foxly-worksheet','Übungen drucken',()=>openMenu(chapterId,from));
   const t=api.rank(api.catalog(ch,{includeClock:true}),state(),ch),weakCount=t.filter(x=>x.priority>0).length;
-  body.append(el('h2',ch.name,'foxly-print-chapter'),el('p','Offene Schwachstellen werden zuerst berücksichtigt. Bei zu vielen Fehlern werden die häufigsten bevorzugt. Ergänze ganze Lektionen oder Schwerpunkte.'));
-  const weakLabel=el('label',undefined,'foxly-print-check foxly-print-weak-option'),weak=el('input');weak.type='checkbox';weak.checked=true;weakLabel.append(weak,el('span','Meine Schwachstellen ('+weakCount+' passende Aufgaben)'));body.append(weakLabel);
-  const lessons=choices('Ganze Lektionen · Celé lekce',[...new Set(t.filter(x=>x.kind!=='clock').map(x=>x.lesson))].sort().map(x=>[x,x]),[]);
-  const kinds=choices('Zusätzliche Schwerpunkte · Další oblasti',Object.entries(api.labels).filter(([k])=>t.some(x=>x.kind===k)),[]);body.append(lessons,kinds);
-  const number=el('output','20'),range=el('input');range.type='range';range.min='10';range.max='50';range.step='1';range.value='20';const slider=el('label','Anzahl Aufgaben / Počet úloh: ','foxly-print-slider');slider.append(number,range);body.append(slider,el('p','Eine Minute je tatsächlich erledigter Aufgabe. Das PDF-Erstellen selbst zählt nicht.'));
+  body.append(el('h2',chapterCaption(ch),'foxly-print-chapter'),el('p',bi('Offene Schwachstellen werden zuerst berücksichtigt. Bei zu vielen Fehlern werden die häufigsten bevorzugt. Ergänze ganze Lektionen oder Schwerpunkte.','Nejdříve se zařadí slabá místa. Pokud je chyb příliš mnoho, mají přednost ty nejčastější. Přidej celé lekce nebo další oblasti.')));
+  const weakLabel=el('label',undefined,'foxly-print-check foxly-print-weak-option'),weak=el('input');weak.type='checkbox';weak.checked=true;weakLabel.append(weak,el('span',bi('Meine Schwachstellen ('+weakCount+' passende Aufgaben)','Moje slabá místa (vhodných úloh: '+weakCount+')')));body.append(weakLabel);
+  const lessons=choices('Ganze Lektionen · Celé lekce',[...new Set(t.filter(x=>x.kind!=='clock').map(x=>x.lesson))].sort().map(x=>[x,lessonCaption(x)]),[]);
+  const kinds=choices('Zusätzliche Schwerpunkte · Další oblasti',Object.entries(api.labels).filter(([k])=>t.some(x=>x.kind===k)).map(([k,label])=>[k,focusCaption(k,label)]),[]);body.append(lessons,kinds);
+  const number=el('output','20'),range=el('input');range.type='range';range.min='10';range.max='50';range.step='1';range.value='20';const slider=el('label','Anzahl Aufgaben / Počet úloh: ','foxly-print-slider');slider.append(number,range);body.append(slider,el('p',bi('Eine Minute je tatsächlich erledigter Aufgabe. Das PDF-Erstellen selbst zählt nicht.','Za každou skutečně vyřešenou úlohu se započítá jedna minuta. Samotné vytvoření PDF se nepočítá.')));
   const result=el('div',undefined,'foxly-print-result'),status=el('p');status.setAttribute('role','status');let busy=false;
-  const clearDraft=()=>{draft=null;for(const url of urls)URL.revokeObjectURL(url);urls=[];result.replaceChildren();create.textContent='PDF erstellen';};
+  const clearDraft=()=>{draft=null;for(const url of urls)URL.revokeObjectURL(url);urls=[];result.replaceChildren();create.textContent=bi('PDF erstellen','Vytvořit PDF');};
   const changed=()=>{if(busy)return;clearDraft();number.textContent=range.value;status.textContent='';};body.append(status);
   [lessons,kinds,weak,range].forEach(x=>x.addEventListener('change',changed));range.addEventListener('input',()=>{number.textContent=range.value;if(!busy)clearDraft();});
-  const create=btn('PDF erstellen',async()=>{
-   if(busy||!guard(id,token))return;busy=true;create.disabled=true;[...body.querySelectorAll('input')].forEach(x=>x.disabled=true);status.textContent='Arbeitsblatt wird erstellt …';
+  const create=btn(bi('PDF erstellen','Vytvořit PDF'),async()=>{
+   if(busy||!guard(id,token))return;busy=true;create.disabled=true;[...body.querySelectorAll('input')].forEach(x=>x.disabled=true);status.textContent=bi('Arbeitsblatt wird erstellt …','Pracovní list se vytváří …');
    try{
     if(draft?.completed)clearDraft();
     if(!draft){const selected=api.select(t,{count:Number(range.value),lessons:getChecked(lessons),kinds:getChecked(kinds),weak:weak.checked});draft={tasks:selected,requestId:crypto.randomUUID()};}
@@ -121,29 +132,29 @@
     if(!guard(id,token))return;
     if(!draft.questions){const args={chapter:ch.name,tasks:draft.tasks,code:draft.code};draft.questions=pdf.render(args).bytes;draft.solutions=pdf.render({...args,solutions:true}).bytes;if(draft.questions.length+draft.solutions.length>2700000||Math.max(draft.questions.length,draft.solutions.length)>1900000){draft.questions=pdf.render({...args,quality:.55}).bytes;draft.solutions=pdf.render({...args,solutions:true,quality:.55}).bytes;}}
     if(!guard(id,token))return;
-    showFiles(result,draft,id,token);status.textContent='Fertig: '+draft.tasks.length+' Aufgaben. Beide PDFs haben denselben fünfstelligen Arbeitsblattcode. Nach dem Bearbeiten: Code und dreistellige Fehlercodes oder F00 eingeben.';
-    draft.completed=true;create.textContent='Neues Arbeitsblatt erstellen';
-   }catch(e){if(guard(id,token))status.textContent=e.message||'PDF-Erstellung fehlgeschlagen.';}
+    showFiles(result,draft,id,token);status.textContent=bi('Fertig: '+draft.tasks.length+' Aufgaben. Beide PDFs haben denselben fünfstelligen Arbeitsblattcode. Nach dem Bearbeiten: Code und dreistellige Fehlercodes oder F00 eingeben.','Hotovo: '+draft.tasks.length+' úloh. Obě PDF mají stejný pětimístný kód pracovního listu. Po vypracování zadej kód a třímístné kódy chybných úloh nebo F00.');
+    draft.completed=true;create.textContent=bi('Neues Arbeitsblatt erstellen','Vytvořit nový pracovní list');
+   }catch(e){if(guard(id,token))status.textContent=errorCaption(e,'PDF-Erstellung fehlgeschlagen.','PDF se nepodařilo vytvořit.');}
    finally{busy=false;if(guard(id,token)){create.disabled=false;[...body.querySelectorAll('input')].forEach(x=>x.disabled=false);}}
   });
   body.append(create,result);
  }
  function b64(bytes){let text='';for(let i=0;i<bytes.length;i+=0x4000)text+=String.fromCharCode(...bytes.slice(i,i+0x4000));return btoa(text);}
  function showFiles(body,sheet,id,token){
-  body.replaceChildren();body.append(el('h3','Arbeitsblatt '+sheet.code));
+  body.replaceChildren();body.append(el('h3',bi('Arbeitsblatt '+sheet.code,'Pracovní list '+sheet.code)));
   const files=[['Foxly-Aufgaben.pdf',sheet.questions],['Foxly-Loesungen.pdf',sheet.solutions]];
-  for(const [name,bytes] of files){const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));urls.push(url);const a=el('a',name+' herunterladen','teacher-button secondary');a.href=url;a.download=name;body.append(a);}
-  const message=el('p');message.setAttribute('role','status');let confirming=false;const send=btn('Per E-Mail senden',async()=>{
-   if(!guard(id,token)||confirming)return;send.disabled=true;message.textContent='Empfänger prüfen …';try{const preview=await mail({operation:'preview'},id);if(!guard(id,token))return;if(preview.status!=='ready'||!preview.recipient){message.textContent='E-Mail-Versand nicht verfügbar. Beide PDFs bleiben zum Download bereit.';return;}
-    confirming=true;message.textContent='Beide ausgewählten PDFs an '+preview.recipient+' senden?';const yes=btn('E-Mail jetzt senden',async()=>{
-     if(!guard(id,token))return;yes.disabled=true;no.disabled=true;message.textContent='E-Mail wird versendet …';
-     try{const answer=await mail({operation:'send',confirmed:true,recipient:preview.recipient,worksheetId:sheet.requestId,questions:b64(sheet.questions),solutions:b64(sheet.solutions)},id);if(!guard(id,token))return;message.textContent=answer.status==='sent'?'E-Mail wurde versendet.':['already_requested','delivery_unknown'].includes(answer.status)?'Versand wurde bereits angefordert; die Zustellung ist noch nicht sicher bestätigt. Nicht erneut senden.':'E-Mail nicht versendet ('+answer.status+'). Die PDFs bleiben verfügbar.';}
-     catch(e){if(guard(id,token))message.textContent=e.message;}
+  for(const [name,bytes] of files){const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));urls.push(url);const a=el('a',bi(name+' herunterladen',name.includes('Aufgaben')?'Stáhnout úlohy (PDF)':'Stáhnout řešení (PDF)'),'teacher-button secondary');a.href=url;a.download=name;body.append(a);}
+  const message=el('p');message.setAttribute('role','status');let confirming=false;const send=btn(bi('Per E-Mail senden','Odeslat e-mailem'),async()=>{
+   if(!guard(id,token)||confirming)return;send.disabled=true;message.textContent=bi('Empfänger prüfen …','Ověřuje se příjemce …');try{const preview=await mail({operation:'preview'},id);if(!guard(id,token))return;if(preview.status!=='ready'||!preview.recipient){message.textContent=bi('E-Mail-Versand nicht verfügbar. Beide PDFs bleiben zum Download bereit.','Odesílání e-mailem není dostupné. Obě PDF si můžeš stáhnout.');return;}
+    confirming=true;message.textContent=bi('Beide ausgewählten PDFs an '+preview.recipient+' senden?','Odeslat obě vybraná PDF na '+preview.recipient+'?');const yes=btn(bi('E-Mail jetzt senden','Odeslat e-mail nyní'),async()=>{
+     if(!guard(id,token))return;yes.disabled=true;no.disabled=true;message.textContent=bi('E-Mail wird versendet …','E-mail se odesílá …');
+     try{const answer=await mail({operation:'send',confirmed:true,recipient:preview.recipient,worksheetId:sheet.requestId,questions:b64(sheet.questions),solutions:b64(sheet.solutions)},id);if(!guard(id,token))return;message.textContent=answer.status==='sent'?bi('E-Mail wurde versendet.','E-mail byl odeslán.'):['already_requested','delivery_unknown'].includes(answer.status)?bi('Versand wurde bereits angefordert; die Zustellung ist noch nicht sicher bestätigt. Nicht erneut senden.','Odeslání již bylo vyžádáno, doručení zatím není potvrzeno. Neodesílej znovu.'):bi('E-Mail nicht versendet. Die PDFs bleiben verfügbar.','E-mail nebyl odeslán. PDF jsou stále dostupná.');}
+     catch(e){if(guard(id,token))message.textContent=errorCaption(e,'E-Mail konnte nicht versendet werden.','E-mail se nepodařilo odeslat.');}
      finally{confirm.remove();confirming=false;send.disabled=false;}
-    }),no=btn('Abbrechen',()=>{confirm.remove();confirming=false;send.disabled=false;message.textContent='Nicht gesendet.';},true),confirm=el('div');confirm.append(yes,no);body.append(confirm);
-   }catch(e){if(guard(id,token))message.textContent=e.message;}finally{send.disabled=confirming;}
+    }),no=btn(bi('Abbrechen','Zrušit'),()=>{confirm.remove();confirming=false;send.disabled=false;message.textContent=bi('Nicht gesendet.','Neodesláno.');},true),confirm=el('div');confirm.append(yes,no);body.append(confirm);
+   }catch(e){if(guard(id,token))message.textContent=errorCaption(e,'E-Mail konnte nicht versendet werden.','E-mail se nepodařilo odeslat.');}finally{send.disabled=confirming;}
   },true);body.append(send,message);
-  if(typeof navigator.share==='function'&&typeof File==='function')body.append(btn('PDFs über Teilen öffnen',async()=>{if(!guard(id,token))return;const attachments=files.map(([name,bytes])=>new File([bytes],name,{type:'application/pdf'}));try{if(navigator.canShare?.({files:attachments}))await navigator.share({files:attachments});else message.textContent='Bitte nutze die Download-Links.';}catch{}},true));
+  if(typeof navigator.share==='function'&&typeof File==='function')body.append(btn(bi('PDFs über Teilen öffnen','Otevřít sdílení PDF'),async()=>{if(!guard(id,token))return;const attachments=files.map(([name,bytes])=>new File([bytes],name,{type:'application/pdf'}));try{if(navigator.canShare?.({files:attachments}))await navigator.share({files:attachments});else message.textContent=bi('Bitte nutze die Download-Links.','Použij prosím odkazy ke stažení.');}catch{}},true));
  }
  window.foxlyPrintMenu=openMenu;
  // A chapter with zero current errors still offers printable practice.

@@ -30,6 +30,27 @@
   }
   if(line)lines.push(line);return lines;
  }
+ const alias=i=>'A'+String(i+1).padStart(2,'0');
+ function printGrids(tasks){
+  const groups=new Map();
+  const validText=v=>typeof v==='string'&&v.trim().length>0;
+  const fail=()=>{throw Error('Eine Verbkonjugationstabelle ist unvollständig. Bitte erstelle ein neues Arbeitsblatt.');};
+  for(const [index,task] of tasks.entries()){
+   const grid=task.printGrid;if(grid==null)continue;
+   if(!validText(grid.id)||!validText(grid.title)||!Array.isArray(grid.columns)||grid.columns.length!==3||
+      !grid.columns.every(c=>c&&validText(c.de)&&validText(c.cz))||!Array.isArray(grid.rows)||!grid.rows.length||
+      !grid.rows.every(r=>r&&validText(r.de)&&validText(r.cz)&&Array.isArray(r.forms)&&r.forms.length===3&&r.forms.every(validText)))fail();
+   const row=task.gridRow,col=task.gridCol;
+   if(!Number.isInteger(row)||row<0||row>=grid.rows.length||!Number.isInteger(col)||col<0||col>=3||
+      String(task.answer).trim()!==grid.rows[row].forms[col].trim())fail();
+   const signature=JSON.stringify([grid.title,grid.columns.map(c=>[c.de,c.cz]),grid.rows.map(r=>[r.de,r.cz,r.forms])]);
+   if(!groups.has(grid.id))groups.set(grid.id,{grid,signature,cells:new Map(),first:index});
+   const group=groups.get(grid.id),key=row+':'+col;
+   if(group.signature!==signature||group.cells.has(key))fail();
+   group.cells.set(key,{task,index});
+  }
+  return groups;
+ }
  const makeCanvas=()=>{const c=document.createElement('canvas');c.width=Math.round(W*S);c.height=Math.round(H*S);return c;};
  function image(canvas,quality){const url=canvas.toDataURL('image/jpeg',quality),data=atob(url.split(',')[1]);return{width:canvas.width,height:canvas.height,bytes:Uint8Array.from(data,x=>x.charCodeAt(0))};}
  function render({chapter,tasks,code,solutions=false,canvasFactory=makeCanvas,quality=.74}){
@@ -42,9 +63,60 @@
   function start(){if(canvas)finish();page++;canvas=canvasFactory();ctx=canvas.getContext('2d');ctx.scale(canvas.width/W,canvas.height/H);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle='#000';ctx.strokeStyle='#000';ctx.textBaseline='alphabetic';
    write('FOXLY',M,49,22,true);write(solutions?'Lösungsblatt / Řešení':'Übungsblatt / Pracovní list',M,73,17,true);let yy=94;yy+=write(chapter,M,yy,11,true);yy+=write('Arbeitsblattcode: '+code+' · '+tasks.length+' Aufgaben',M,yy+3,12,true);yy+=write(solutions?(legacy?'Markiere falsche Nummern. Hänge ihre F2-Codes mit + an den Arbeitsblattcode.':'Markiere die falschen Aufgaben. Gib Arbeitsblattcode und Fehlercodes ein, z. B. '+code+':A03,A08 (Beispiel).'):'Bearbeite die Aufgaben. Prüfe danach mit dem separaten Lösungsblatt.',M,yy+4,10);y=yy+12;rule(M,y,W-M,y);y+=17;
   }
+  const groups=printGrids(tasks);
+  // One complete A4 grid for each group, with the original task positions as
+  // error codes. Measure the exact wrapped bilingual text before page breaks.
+  function gridLayout(group){
+   const {grid,cells}=group,bodyWidth=W-2*M,widths=[112,...Array(3).fill((bodyWidth-112)/3)],pad=7;
+   const cellBlocks=(items,col,blank=false)=>{
+    const lines=[];for(const item of items){font(item.size,item.bold);
+     for(const line of wrap(ctx,item.text,widths[col]-2*pad))lines.push({...item,text:line});
+    }
+    const content=lines.reduce((n,line)=>n+line.size+3,0);
+    return {lines,blank,height:Math.max(blank?43:32,content+2*pad)};
+   };
+   const lang=(de,cz,size=10)=>[{text:de,size,bold:true},{text:cz,size:size-1,bold:false}];
+   const header=[cellBlocks(lang('Person','Osoba'),0),...grid.columns.map((c,i)=>cellBlocks(lang(c.de,c.cz,12),i+1))];
+   const rows=grid.rows.map((r,ri)=>[cellBlocks(lang(r.de,r.cz),0),...r.forms.map((form,ci)=>{
+    const chosen=cells.get(ri+':'+ci);
+    if(!chosen)return cellBlocks([{text:form,size:11,bold:false}],ci+1);
+    const label=alias(chosen.index);
+    if(!solutions)return cellBlocks([{text:label,size:10,bold:true}],ci+1,true);
+    const items=[{text:'[  ] '+label,size:10,bold:true},{text:form,size:11,bold:false}];
+    if(legacy)items.push({text:chosen.task.code,size:8,bold:false});
+    return cellBlocks(items,ci+1);
+   })]);
+   const bands=[header,...rows].map(cells=>({cells,height:Math.max(...cells.map(c=>c.height))}));
+   const captions=[{text:'Grammatik / Gramatika',size:12,bold:true},
+    {text:grid.title,size:10,bold:false},
+    {text:solutions?'Markiere nur falsche Felder. / Označ pouze chybné tvary.':'Ergänze nur die markierten Felder. / Doplň pouze označená pole.',size:10,bold:false}];
+   const captionHeight=captions.reduce((n,c)=>{font(c.size,c.bold);return n+wrap(ctx,c.text,bodyWidth).length*(c.size+3);},0)+7;
+   return {widths,pad,captions,bands,height:captionHeight+bands.reduce((n,b)=>n+b.height,0)+18};
+  }
+  function drawGrid(group){
+   const layout=gridLayout(group),{widths,pad,captions,bands,height}=layout;
+   if(y+height>H-55)start();
+   if(y+height>H-55)throw Error('Eine Verbkonjugationstabelle ist zu groß für ein A4-Blatt. Bitte wähle andere Inhalte.');
+   for(const c of captions)y+=write(c.text,M,y,c.size,c.bold);
+   y+=7;
+   const x=[M];for(const w of widths)x.push(x.at(-1)+w);
+   rule(M,y,W-M,y);
+   for(const band of bands){
+    const top=y,bottom=top+band.height;
+    band.cells.forEach((cell,ci)=>{
+     let baseline=top+pad;
+     for(const line of cell.lines){font(line.size,line.bold);ctx.fillText(line.text,x[ci]+pad,baseline+line.size);baseline+=line.size+3;}
+     if(cell.blank)rule(x[ci]+pad,bottom-9,x[ci+1]-pad,bottom-9);
+    });
+    for(const xx of x)rule(xx,top,xx,bottom);
+    rule(M,bottom,W-M,bottom);y=bottom;
+   }
+   y+=18;
+  }
   start();
   tasks.forEach((task,i)=>{
-   const taskCode='A'+String(i+1).padStart(2,'0');const lead=(solutions?'[  ] ':'')+(i+1)+'. '+task.topic+(legacy?'':' · '+taskCode);
+   if(task.printGrid){const group=groups.get(task.printGrid.id);if(group.first===i)drawGrid(group);return;}
+   const taskCode=alias(i);const lead=(solutions?'[  ] ':'')+(i+1)+'. '+task.topic+(legacy?'':' · '+taskCode);
    const choices=Array.isArray(task.choices)&&task.choices.length>1?task.choices:[];
    const answerIndex=choices.indexOf(task.answer);
    const text=solutions?(answerIndex>=0?choiceLabel(answerIndex)+' '+task.answer:task.answer):task.kind==='fill'&&!choices.length?task.prompt+'\nFreie Antwort / Volná odpověď.':task.prompt;

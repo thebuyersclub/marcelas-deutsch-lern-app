@@ -143,12 +143,12 @@
  function openPrint(){
   clear();const ch=chapter(),id=owner;if(!ch||uid()!==id)return;const token=session;
   const body=view('foxly-worksheet','Übungen drucken',()=>openMenu(chapterId,from));
-  const t=api.rank(api.catalog(ch,{includeClock:true}),state(),ch),weakCount=new Set(t.filter(x=>x.priority>0).map(api.questionIdentity)).size;
+  const t=api.rank(api.printCatalog(ch,{includeClock:true}),state(),ch),weakCount=new Set(t.filter(x=>x.priority>0).map(api.questionIdentity)).size;
   body.append(el('h2',chapterCaption(ch),'foxly-print-chapter'),el('p',bi('Offene Schwachstellen werden zuerst berücksichtigt. Bei zu vielen Fehlern werden die häufigsten bevorzugt. Ergänze ganze Lektionen oder Schwerpunkte. Fehlende Aufgaben werden automatisch aus dem aktuellen und bei Bedarf früheren Kapiteln ergänzt.','Nejdříve se zařadí slabá místa. Pokud je chyb příliš mnoho, mají přednost ty nejčastější. Přidej celé lekce nebo další oblasti. Chybějící úlohy se automaticky doplní z aktuální a případně předchozích kapitol.')));
   const weakLabel=el('label',undefined,'foxly-print-check foxly-print-weak-option'),weak=el('input');weak.type='checkbox';weak.checked=true;weakLabel.append(weak,el('span',bi('Meine Schwachstellen ('+weakCount+' passende Aufgaben)','Moje slabá místa (vhodných úloh: '+weakCount+')')));body.append(weakLabel);
-  const lessons=choices('Ganze Lektionen · Celé lekce',[...new Set(t.filter(x=>x.kind!=='clock').map(x=>x.lesson))].sort().map(x=>[x,lessonCaption(x)]),[]);
-  const kinds=choices('Zusätzliche Schwerpunkte · Další oblasti',Object.entries(api.labels).filter(([k])=>t.some(x=>x.kind===k)).map(([k,label])=>[k,focusCaption(k,label)]),[]);body.append(lessons,kinds);
-  const number=el('output','20'),range=el('input');range.type='range';range.min='10';range.max='50';range.step='1';range.value='20';const slider=el('label','Anzahl Aufgaben / Počet úloh: ','foxly-print-slider');slider.append(number,range);body.append(slider,el('p',bi('Eine Minute je tatsächlich erledigter Aufgabe. Das PDF-Erstellen selbst zählt nicht.','Za každou skutečně vyřešenou úlohu se započítá jedna minuta. Samotné vytvoření PDF se nepočítá.')));
+  const lessons=choices('Ganze Lektionen · Celé lekce',api.printLessonNames(t).map(x=>[x,lessonCaption(x)]),[]);
+  const kinds=choices('Zusätzliche Schwerpunkte · Další oblasti',Object.entries(api.printLabels).filter(([k])=>t.some(x=>x.kind===k)).map(([k,label])=>[k,focusCaption(k,label)]),[]);body.append(lessons,kinds);
+  const number=el('output','20'),range=el('input');range.type='range';range.min='10';range.max='50';range.step='1';range.value='20';const slider=el('label','Anzahl Aufgaben / Počet úloh: ','foxly-print-slider');slider.append(number,range);body.append(slider,el('p',bi('Eine Minute je tatsächlich erledigter Aufgabe. In einer Grammatiktabelle zählt jedes freie Feld als eine Aufgabe. Das PDF-Erstellen selbst zählt nicht.','Za každou skutečně vyřešenou úlohu se započítá jedna minuta. V gramatické tabulce je každé prázdné pole jedna úloha. Samotné vytvoření PDF se nepočítá.')));
   const result=el('div',undefined,'foxly-print-result'),status=el('p');status.setAttribute('role','status');let busy=false;
   const clearDraft=()=>{draft=null;for(const url of urls)URL.revokeObjectURL(url);urls=[];result.replaceChildren();create.textContent=bi('PDF erstellen','Vytvořit PDF');};
   const changed=()=>{if(busy)return;clearDraft();number.textContent=range.value;status.textContent='';};body.append(status);
@@ -159,8 +159,8 @@
     if(draft?.completed)clearDraft();
     if(!draft){
      const chapters=state().chapters||[],at=chapters.findIndex(c=>c.id===ch.id);
-     const previous=chapters.slice(0,Math.max(at,0)).reverse().filter(c=>ch.specialGroup?c.specialGroup?.id===ch.specialGroup.id||!c.specialGroup:!c.specialGroup&&!window.foxlyIsPregnancyChapter?.(c)).map(c=>api.rank(api.catalog(c),state(),c));
-     const selected=api.select(t,{count:Number(range.value),lessons:getChecked(lessons),kinds:getChecked(kinds),weak:weak.checked,previous});draft={tasks:selected,requestId:crypto.randomUUID()};
+     const previous=chapters.slice(0,Math.max(at,0)).reverse().filter(c=>ch.specialGroup?c.specialGroup?.id===ch.specialGroup.id||!c.specialGroup:!c.specialGroup&&!window.foxlyIsPregnancyChapter?.(c)).map(c=>api.rank(api.printCatalog(c),state(),c));
+     const selected=api.printSelection(t,{count:Number(range.value),lessons:getChecked(lessons),kinds:getChecked(kinds),weak:weak.checked,previous});draft={tasks:selected,requestId:crypto.randomUUID()};
     }
     if(!draft.code){const cross=draft.tasks.some(x=>x.chapterId!==ch.id),args={p_task_codes:draft.tasks.map(x=>x.code),p_request_id:draft.requestId,p_chapter_id:ch.id};if(cross)args.p_task_chapter_ids=draft.tasks.map(x=>x.chapterId);const issued=await rpc(cross?'issue_worksheet_v3':'issue_worksheet_v2',args,id);if(!guard(id,token))return;if(issued.task_count!==draft.tasks.length||!/^([0123456789ABCDEFGHJKMNPQRSTVWXYZ]{5})$/.test(issued.code||'')||issued.chapter_id!==ch.id||issued.worksheet_id!==draft.requestId)throw Error('Die Arbeitsblattkennung konnte nicht bestätigt werden.');draft.code=issued.code;}
     if(!guard(id,token))return;

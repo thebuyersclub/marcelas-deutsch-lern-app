@@ -7236,5 +7236,15 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 })();
 </script>
 <script src="exercise-progress.js?v=20261222-floor1"></script>
+<script>
+/* Grammar routing: preserve the dedicated theory and table renderers. */
+(function(){
+  const open=window.openLessonSelect, start=window.startPractice;
+  function grammar(){ if(typeof window.showGrammar==='function')return window.showGrammar(); }
+  window.openLessonSelect=function(mode){if(mode==='grammar')return grammar();return open.apply(this,arguments);};
+  window.startPractice=function(mode){if(mode==='grammar')return grammar();return start.apply(this,arguments);};
+})();
+</script>
+
 </body>
 </html>

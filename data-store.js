@@ -9,13 +9,20 @@
   let syncing=false;
   let progressClient='',progressSequence=0,progressAckSequence=0,progressAck=null;
   let localRevision=0, memoryPending=null, draining=false, accountId=null, homeSync=null;
+  let signOut=null,ackWitness=null; // explicit logout gate; ordinary background flow unchanged
   const readPending=key=>{try{return JSON.parse(localStorage.getItem(key)||'null');}catch(_){return null;}};
   const writeLocal=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true;}catch(_){return false;}};
   const clearPending=key=>{try{localStorage.removeItem(key);}catch(_){}};
   const activePending=()=>memoryPending||readPending(pendingKey());
   const clone=value=>JSON.parse(JSON.stringify(value));
+  const canonical=v=>v&&typeof v==='object'?(Array.isArray(v)?'['+v.map(canonical).join(',')+']':'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}'):JSON.stringify(v);
   const user=()=>window.marcelaAuth.user();
   const pendingKey=()=>LS_KEY+'_pending'+(progressClient?'_'+progressClient:'');
+  const signOutActive=()=>!!signOut&&signOut.owner===accountId&&signOut.owner===user()?.uid&&signOut.storageKey===LS_KEY;
+  const snapshotLocal=snapshot=>{const {studyMemory:_memory,...rest}=snapshot.progress;return rest;};
+  const matchesAck=(personal,snapshot)=>{const a=personal?._sync?.[snapshot.progressClient];return a?.sequence===snapshot.progressSequence&&canonical(a.local)===canonical(snapshotLocal(snapshot));};
+  function rememberAck(snapshot){ackWitness={client:snapshot.progressClient,sequence:snapshot.progressSequence,local:canonical(snapshotLocal(snapshot))};}
+  function rememberRemoteAck(personal){const a=personal?._sync?.[progressClient];ackWitness=a?{client:progressClient,sequence:a.sequence,local:canonical(a.local)}:null;}
   function progressClientForTab(){
     const key=LS_KEY+'_progress_tab';
     try{let id=sessionStorage.getItem(key);if(!id){id=crypto.randomUUID();sessionStorage.setItem(key,id);}return id;}
@@ -114,8 +121,9 @@
       const remote=doc?JSON.parse(doc.fields?.data?.stringValue||'{}'):{};
       const previous=remote._sync?.[snapshot.progressClient];
       if(previous&&previous.sequence>=snapshot.progressSequence){
+        if(signOutActive()&&!matchesAck(remote,snapshot))throw new Error('Lernstand-Bestätigung stimmt nicht überein.');
         if(recovering)return;
-        progressAck=clone(snapshot.progress);progressAckSequence=snapshot.progressSequence;progressSignature=JSON.stringify(snapshot.progress);return;
+        rememberAck(snapshot);progressAck=clone(snapshot.progress);progressAckSequence=snapshot.progressSequence;progressSignature=JSON.stringify(snapshot.progress);return;
       }
       const baseline=previous&&previous.sequence>snapshot.progressBaseSequence?previous.local:snapshot.progressBase;
       if(recovering){
@@ -135,8 +143,14 @@
       const condition=doc?'currentDocument.updateTime='+encodeURIComponent(doc.updateTime):'currentDocument.exists=false';
       try{
         await request(path+'?'+condition,{method:'PATCH',body:JSON.stringify({fields:{data:{stringValue:JSON.stringify(merged)},syncVersion:{integerValue:'2'}}})});
+        if(user()?.uid!==snapshot.owner||accountId!==snapshot.owner)throw new Error('Das Lernkonto wurde gewechselt.');
+        if(signOutActive()){
+          const check=await request(path,{},true);
+          if(user()?.uid!==snapshot.owner||accountId!==snapshot.owner||!check||!matchesAck(JSON.parse(check.fields?.data?.stringValue||'{}'),snapshot))
+            throw new Error('Lernstand konnte nicht bestätigt werden.');
+        }
         if(recovering)return;
-        progressAck=clone(snapshot.progress);progressAckSequence=snapshot.progressSequence;progressSignature=JSON.stringify(snapshot.progress);return;
+        rememberAck(snapshot);progressAck=clone(snapshot.progress);progressAckSequence=snapshot.progressSequence;progressSignature=JSON.stringify(snapshot.progress);return;
       }catch(error){if(error.code!=='CONFLICT')throw error;}
     }
     throw new Error('Der Lernstand wird gerade auf einem anderen Gerät gespeichert. Deine Änderungen bleiben lokal erhalten; bitte erneut versuchen.');
@@ -191,6 +205,7 @@
           throw new Error('Unbekannte Sicherung');
         await persistProgress(p,true);
         // Keep any newer snapshot written while the request was in flight.
+        if(user()?.uid!==uid||accountId!==uid)return false;
         if(localStorage.getItem(key)===raw)clearPending(key);
       }catch(_){retryRecovery=true;}
     }
@@ -199,6 +214,7 @@
   async function load() {
     const uid=user().uid;
     await saving;
+    signOut=null;
     if(accountId&&accountId!==uid){memoryPending=null;dirty=false;conflicted=false;progressClient='';progressSequence=0;}
     accountId=uid;
     if(!progressClient)progressClient=progressClientForTab();
@@ -208,7 +224,7 @@
     const [remote,progress]=await Promise.all([getBase(),request('/progress/'+encodeURIComponent(uid),{},true)]);
     baseVersion=remote.doc?.updateTime||null;baseSignature=JSON.stringify(remote.chapters);
     let personal=progress?JSON.parse(progress.fields?.data?.stringValue||'{}'):{};
-    progressAck=clone(progressOf(personal));progressAckSequence=personal._sync?.[progressClient]?.sequence||0;
+    progressAck=clone(progressOf(personal));progressAckSequence=personal._sync?.[progressClient]?.sequence||0;rememberRemoteAck(personal);
     progressSequence=Math.max(progressSequence,progressAckSequence);
     progressSignature=JSON.stringify(progressOf(personal));
     let importLegacy=false;
@@ -260,6 +276,11 @@
       await persistProgress(snapshot);
     }
   }
+  function clearMatchingJournal(key,snapshot){
+    try{const raw=localStorage.getItem(key);if(!raw)return;const p=JSON.parse(raw);
+      if((!p?.owner||p.owner===snapshot.owner)&&p?.progressClient===snapshot.progressClient&&p?.progressSequence===snapshot.progressSequence&&canonical(p.progress)===canonical(snapshot.progress)&&localStorage.getItem(key)===raw)clearPending(key);
+    }catch(_){}
+  }
   // Der Server ist das Ziel; lokaler Speicher ist nur eine zusätzliche Sicherung.
   function drainPending(){
     if(draining||conflicted||!memoryPending)return saving;
@@ -269,9 +290,10 @@
         while(memoryPending&&!conflicted&&memoryPending.owner===user()?.uid){
           const snapshot=memoryPending,key=pendingKey();
           await persistSnapshot(snapshot);
-          if(snapshot.legacyKey)clearPending(snapshot.legacyKey);
+          if(user()?.uid!==snapshot.owner||accountId!==snapshot.owner)return false;
+          if(snapshot.legacyKey){if(signOutActive())clearMatchingJournal(snapshot.legacyKey,snapshot);else clearPending(snapshot.legacyKey);}
           if(memoryPending===snapshot){
-            clearPending(key);memoryPending=null;dirty=false;hideStatus(true);
+            if(signOutActive())clearMatchingJournal(key,snapshot);else clearPending(key);memoryPending=null;dirty=false;hideStatus(true);
           }
         }
         return !memoryPending;
@@ -291,7 +313,9 @@
     const snapshot={owner,chapters:config.provider==='supabase'?[]:clone(baseChapters(data)),progress:clone(progressOf(data)),baseVersion:conflicted&&previous?previous.baseVersion:baseVersion,
       progressClient,progressSequence:++progressSequence,progressBase:clone(progressAck||{}),progressBaseSequence:progressAckSequence,legacyKey:previous?.legacyKey};
     memoryPending=snapshot;dirty=true;
-    snapshot.backedUp=writeLocal(pendingKey(),{...snapshot,backedUp:true});
+    let protectedJournal=false;
+    if(signOutActive())try{const raw=localStorage.getItem(pendingKey());if(raw){const p=JSON.parse(raw);protectedJournal=!p||p.owner!==owner||p.progressClient!==progressClient;}}catch(_){protectedJournal=true;}
+    snapshot.backedUp=!protectedJournal&&writeLocal(pendingKey(),{...snapshot,backedUp:true});
     writeLocal(LS_KEY,data);
     if(conflicted){status('Lokale Änderungen müssen mit dem Cloud-Stand abgeglichen werden.',true);return Promise.resolve(false);}
     return drainPending();
@@ -339,6 +363,75 @@
     const entry={owner,promise:task};homeSync=entry;
     void task.then(()=>{if(homeSync===entry)homeSync=null;});
     return task;
+  }
+  // Explicit logout must not discard a journal merely because a request was
+  // started. The caller freezes learning/timers while this gate is active.
+  const logoutFailure=reason=>({ok:false,reason});
+  const signOutOwner=t=>!!t&&signOut===t&&user()?.verified&&user().uid===t.owner&&accountId===t.owner&&LS_KEY===t.storageKey&&progressClient===t.client;
+  function pendingForSignOut(t){
+    // Account-specific key prefix. Never delete or replay a foreign journal.
+    const prefix=t.storageKey+'_pending';
+    try{
+      const keys=[prefix,pendingKey()];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(prefix+'_'))keys.push(k);}
+      for(const key of new Set(keys)){const raw=localStorage.getItem(key);if(!raw)continue;let p;try{p=JSON.parse(raw);}catch(_){return true;}
+        if(!p||!p.owner||p.owner===t.owner)return true; // unknown/own unconfirmed journal
+      }
+      return false;
+    }catch(_){return true;}
+  }
+  function cancelSignOut(){
+    const t=signOut;
+    if(signOutOwner(t)&&t.phase==='cleared'){
+      // If the auth logout itself fails, resume with the same verified snapshot
+      // and tab identity (never replace a snapshot from another tab).
+      try{if(t.clearedSnapshot&&localStorage.getItem(t.storageKey)===null)writeLocal(t.storageKey,_cache);}catch(_){}
+      try{if(t.clearedTab&&sessionStorage.getItem(t.storageKey+'_progress_tab')===null)sessionStorage.setItem(t.storageKey+'_progress_tab',t.client);}catch(_){}
+    }
+    signOut=null;
+  }
+  async function prepareSignOut(){
+    const owner=user()?.uid;
+    if(!owner||!user()?.verified||accountId!==owner||!progressClient)return logoutFailure('Bitte erneut anmelden.');
+    if(signOutActive())return logoutFailure('Abmeldung wird bereits vorbereitet.');
+    const t={owner,storageKey:LS_KEY,client:progressClient,phase:'preparing'};signOut=t;
+    const fail=reason=>{if(signOut===t)signOut=null;return logoutFailure(reason);};
+    try{
+      // A malformed or foreign current-tab journal cannot be safely replaced
+      // by the final save; leave it intact and require a verified retry.
+      const raw=localStorage.getItem(pendingKey());
+      if(raw){const p=JSON.parse(raw);if(!p||p.owner!==owner||p.progressClient!==t.client)return fail('Lokale Sicherung gehört nicht eindeutig zum aktuellen Konto.');}
+      if(!await syncHome()||!signOutOwner(t)||dirty||conflicted||memoryPending||draining)return fail('Lernstand ist noch nicht sicher gespeichert.');
+      // Recover only known same-account journals. This also verifies their own
+      // remote acknowledgement before deletion while the logout gate is active.
+      if(config.provider==='supabase'&&await recoverOtherTabs(owner)===false)return fail('Andere lokale Lernstände sind noch nicht abgeglichen.');
+      if(!signOutOwner(t)||dirty||conflicted||memoryPending||draining||pendingForSignOut(t))return fail('Es gibt noch nicht bestätigte lokale Änderungen.');
+      const revision=localRevision,signature=JSON.stringify(progressOf(_cache));
+      if(signature!==progressSignature)return fail('Es gibt neue lokale Änderungen.');
+      const doc=await request('/progress/'+encodeURIComponent(owner),{},true);
+      if(!signOutOwner(t)||dirty||conflicted||memoryPending||draining||localRevision!==revision||signature!==JSON.stringify(progressOf(_cache))||pendingForSignOut(t))return fail('Lernstand hat sich während der Prüfung geändert.');
+      const remote=doc?JSON.parse(doc.fields?.data?.stringValue||'{}'):null;
+      if(progressAckSequence>0){const a=remote?._sync?.[t.client];
+        if(!ackWitness||ackWitness.client!==t.client||ackWitness.sequence!==progressAckSequence||a?.sequence!==ackWitness.sequence||canonical(a.local)!==ackWitness.local)return fail('Cloud-Bestätigung des Lernstands fehlt.');
+      }else if(!remote){
+        // A brand-new account may have no personal document, but only if its
+        // current state matches the empty progress baseline exactly.
+        if(canonical(progressOf(_cache))!==canonical(progressOf({})))return fail('Cloud-Lernstand fehlt.');
+      }
+      t.phase='ready';t.revision=revision;t.signature=signature;t.sequence=progressAckSequence;
+      try{const raw=localStorage.getItem(t.storageKey);if(raw&&canonical(JSON.parse(raw))===canonical(_cache))t.cacheRaw=raw;}catch(_){}
+      return {ok:true};
+    }catch(_){return fail('Lernstand konnte nicht abschließend online bestätigt werden.');}
+  }
+  function clearSignOutCache(){
+    const t=signOut;
+    if(!signOutOwner(t)||t.phase!=='ready'||dirty||conflicted||memoryPending||draining||localRevision!==t.revision||progressAckSequence!==t.sequence||JSON.stringify(progressOf(_cache))!==t.signature||pendingForSignOut(t))return logoutFailure('Lernstand hat sich geändert. Bitte nochmals abgleichen.');
+    let clearedSnapshot=false,clearedTab=false;
+    // Only the acknowledged account snapshot, if still byte-for-byte identical.
+    // A changed snapshot (e.g. another tab) or inaccessible storage stays intact.
+    try{if(t.cacheRaw&&localStorage.getItem(t.storageKey)===t.cacheRaw){localStorage.removeItem(t.storageKey);clearedSnapshot=localStorage.getItem(t.storageKey)===null;}}catch(_){}
+    try{const key=t.storageKey+'_progress_tab';if(!localStorage.getItem(pendingKey())&&sessionStorage.getItem(key)===t.client){sessionStorage.removeItem(key);clearedTab=sessionStorage.getItem(key)===null;}}catch(_){}
+    t.phase='cleared';t.clearedSnapshot=clearedSnapshot;t.clearedTab=clearedTab;
+    return {ok:true,clearedSnapshot,clearedTab};
   }
   function localBackup(){return {savedAt:new Date().toISOString(),projectId:config.supabaseProjectId||config.firebaseProjectId,data:clone(_cache),pending:activePending()};}
   async function addEntry(type,de,cz,example='',chapterId){
@@ -433,13 +526,13 @@
   let readingContent=false;
   async function refreshContent(){
     const uid=user()?.uid;
-    if(readingContent||document.hidden||!uid||accountId!==uid||!user()?.verified||dirty)return;
+    if(signOutActive()||readingContent||document.hidden||!uid||accountId!==uid||!user()?.verified||dirty)return;
     readingContent=true;
     const revision=localRevision;
     let rendering=false;
     try{
       const [remote,additions]=await Promise.all([getBase(),listAdditions()]);
-      if(user()?.uid!==uid||accountId!==uid||dirty||revision!==localRevision)return;
+      if(signOutActive()||user()?.uid!==uid||accountId!==uid||dirty||revision!==localRevision)return;
       baseVersion=remote.doc?.updateTime||null;baseSignature=JSON.stringify(remote.chapters);
       _cache.chapters=withAdditions(remote.chapters,additions);
       writeLocal(LS_KEY,_cache);
@@ -457,7 +550,7 @@
   }
   async function refreshFromCloud(){
     const uid=user()?.uid;
-    const active=()=>uid&&accountId===uid&&user()?.uid===uid&&user()?.verified;
+    const active=()=>!signOutActive()&&uid&&accountId===uid&&user()?.uid===uid&&user()?.verified;
     if(syncing||document.hidden||!active()||conflicted)return;
     syncing=true;
     try{
@@ -485,7 +578,7 @@
         }
       }
       const next=progressOf(personal),signature=JSON.stringify(next);
-      progressAckSequence=personal._sync?.[progressClient]?.sequence||0;
+      progressAckSequence=personal._sync?.[progressClient]?.sequence||0;rememberRemoteAck(personal);
       progressSequence=Math.max(progressSequence,progressAckSequence);
       if(signature!==progressSignature){
         Object.assign(_cache,next);progressAck=clone(next);progressSignature=signature;
@@ -506,7 +599,7 @@
     setInterval(refreshContent,30000);
     const resume=()=>{if(!document.hidden){void refreshFromCloud();void refreshContent();}};
     const flush=()=>{
-      if(!accountId||accountId!==user()?.uid||!user()?.verified||conflicted)return;
+      if(signOutActive()||!accountId||accountId!==user()?.uid||!user()?.verified||conflicted)return;
       if(JSON.stringify(progressOf(_cache))!==progressSignature&&!memoryPending)void save(_cache);
       else if(memoryPending)void drainPending();
     };
@@ -515,11 +608,12 @@
     window.addEventListener?.('pageshow',resume);
     window.addEventListener?.('online',resume);
   }
-  window.marcelaData=Object.freeze({load,save,retryPending,syncHome,refreshProgress:refreshFromCloud,localBackup,addEntry,importBackup,appendChapterPackage,verifyAndArchive,exportContent,chaptersFromBackup,status});
+  window.marcelaData=Object.freeze({load,save,retryPending,syncHome,refreshProgress:refreshFromCloud,prepareSignOut,clearSignOutCache,cancelSignOut,localBackup,addEntry,importBackup,appendChapterPackage,verifyAndArchive,exportContent,chaptersFromBackup,status});
   window.loadData=load;
   window.cloudLoad=load;
   window.cloudSave=save;
   window.save=function(data){_cache=data;return save(data);};
   window.startLiveSync=poll;
 })();
+
 

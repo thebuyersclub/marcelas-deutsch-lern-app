@@ -573,7 +573,7 @@ textarea.fc{resize:vertical;min-height:68px}
 [data-theme="dark"] .p-prog-bar { background: var(--sep); }
 </style>
 <link rel="stylesheet" href="teacher-ui.css?v=20261222-foxly-chat">
-<link rel="stylesheet" href="foxly-design.css?v=20261225-family">
+<link rel="stylesheet" href="foxly-design.css?v=20261225-back1">
 <style>
 /* Mirror the visible outer edge of each illustration across its card. */
 #learn-home #learn-ch-list{container-type:inline-size}
@@ -1306,7 +1306,7 @@ textarea.fc{resize:vertical;min-height:68px}
 <!-- ═══════════════ PRACTICE ═══════════════ -->
 <div class="view" id="practice">
   <div class="p-topbar">
-    <button class="btn-close" onclick="exitPractice()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    <button type="button" class="btn-back" id="practice-back" onclick="exitPractice()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg> Zurück</button>
     <div class="p-prog-wrap">
       <div class="p-prog-bar"><div class="p-prog-fill" id="p-fill" style="width:0%"></div></div>
     </div>
@@ -5173,7 +5173,7 @@ window.startGlobalLessonCheck = function startGlobalLessonCheckStrictLessons() {
         if(next)focusField(next);else main.focus();
       };
     });
-    root.querySelector('.vc-back').onclick=()=>{stopTimer();showGrammarPracticeMenu(true);showView('grammar-view')};
+    root.querySelector('.vc-back').onclick=()=>exitPractice();
     main.onclick=()=>{
       if(done)return;
       const next=nextEmpty();
@@ -5240,7 +5240,7 @@ window.startGlobalLessonCheck = function startGlobalLessonCheckStrictLessons() {
      document.getElementById('gv-back').onclick=()=>showGrammar(); document.getElementById('gv-title').textContent=c.name+' — Praxis'; document.getElementById('gv-list').innerHTML=!arr.length?'<div class="grammar-empty"><div class="grammar-empty-icon">✍️</div><div style="font-size:15px;font-weight:800;color:var(--text)">Keine Praxisübungen</div><div style="font-size:13px;margin-top:6px">Füge im Admin-Bereich unter Grammatik eine Tabellenübung hinzu.</div><div style="font-size:12px;margin-top:4px;color:var(--ink3)">Přidej v administraci gramatickou tabulku.</div></div>':arr.map(t=>'<div class="grammar-title-row" onclick="startGrammarTablePractice(\''+j(t.id)+'\')"><div><div class="gtr-title">'+h(t.title)+'</div><div class="ch-meta">'+t.cols+' Spalten × '+t.rows+' Reihen<span class="cz"> · gramatická tabulka</span></div></div><div class="gtr-arr">›</div></div>').join('');};
   window.startGrammarTablePractice=function(id){const c=ch(); if(!c)return; gtActive=(c.grammarTables||[]).find(x=>x.id===id); if(!gtActive)return; _pMode='gtable'; _pI=0; _pScore=0; _pQ=[gtActive]; _pAllItems=[gtActive]; if(typeof startTimer==='function')startTimer(); if(typeof setPracticeModeTitle==='function')setPracticeModeTitle('Grammatik-Praxis · '+gtActive.title,'Gramatika – cvičení'); showView('practice'); if(isVerbGrid(gtActive))return renderVerbs(gtActive); renderGrammarTablePractice(gtActive,false);};
   function grammarTableHtml(t){const rows=[]; for(let r=0;r<t.rows;r++){let cells=''; for(let c=0;c<t.cols;c++){const idx=r*t.cols+c, cell=(t.cells||[])[idx]||{kind:'white',answer:''}; cells+=cell.kind==='black'?'<td class="gt-black">'+h(cell.text)+'</td>':'<td class="gt-white"><input data-answer="'+h(cell.answer)+'" placeholder="…" autocomplete="off"/></td>';} rows.push('<tr>'+cells+'</tr>');} return '<div class="gt-practice-wrap"><table class="gt-practice-table">'+rows.join('')+'</table></div>';}
-  function renderGrammarTablePractice(t,asCard){const pc=document.getElementById('p-content'); if(!t||!pc)return; pc.innerHTML='<div class="p-card"><div class="p-badge">Grammatik-Tabelle</div><div class="p-word" style="font-size:22px">'+h(t.title)+'</div><div class="p-hint">Fülle die weißen Felder aus.<br><span class="cz">Doplň bílá pole.</span></div></div>'+grammarTableHtml(t)+'<button class="btn-check" onclick="checkGrammarTablePractice('+(asCard?'true':'false')+')">Prüfen</button><button class="btn-skip" onclick="'+(asCard?'nextCard()':'showGrammarPracticeMenu();showView(\'grammar-view\');if(typeof stopTimer===\'function\')stopTimer();')+'">'+(asCard?'Weiter':'Zurück')+'</button>'; const fill=document.getElementById('p-fill'); if(fill)fill.style.width='0%'; const count=document.getElementById('p-count'); if(count)count.textContent='0 / '+pc.querySelectorAll('input').length;}
+  function renderGrammarTablePractice(t,asCard){const pc=document.getElementById('p-content'); if(!t||!pc)return; pc.innerHTML='<div class="p-card"><div class="p-badge">Grammatik-Tabelle</div><div class="p-word" style="font-size:22px">'+h(t.title)+'</div><div class="p-hint">Fülle die weißen Felder aus.<br><span class="cz">Doplň bílá pole.</span></div></div>'+grammarTableHtml(t)+'<button class="btn-check" onclick="checkGrammarTablePractice('+(asCard?'true':'false')+')">Prüfen</button><button class="btn-skip" onclick="'+(asCard?'nextCard()':'exitPractice()')+'">'+(asCard?'Weiter':'Zurück')+'</button>'; const fill=document.getElementById('p-fill'); if(fill)fill.style.width='0%'; const count=document.getElementById('p-count'); if(count)count.textContent='0 / '+pc.querySelectorAll('input').length;}
   window.checkGrammarTablePractice=function(asCard){const inputs=Array.from(document.querySelectorAll('.gt-practice-table input')); let ok=0; inputs.forEach(inp=>{const good=inp.closest('.vc')?verbMatch(inp.value,inp.dataset.answer):nt(inp.value)===nt(inp.dataset.answer); inp.classList.toggle('ok',good); inp.classList.toggle('bad',!good); if(good)ok++;}); const allOk=ok===inputs.length; const fill=document.getElementById('p-fill'); if(fill)fill.style.width=(inputs.length?ok/inputs.length*100:100)+'%'; const count=document.getElementById('p-count'); if(count)count.textContent=ok+' / '+inputs.length; if(asCard&&typeof showFeedback==='function')return showFeedback(allOk,answers((_pQ||[])[_pI]||gtActive||{})); showToast(allOk?'Alles richtig!':(ok+' von '+inputs.length+' richtig'),allOk?'ok':'err');};
 
   function gtItems(c){return (c.grammarTables||[]).map(t=>({ptype:'gtable',_lcMode:'gtable',...t}));}
@@ -7243,6 +7243,34 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
   function grammar(){ if(typeof window.showGrammar==='function')return window.showGrammar(); }
   window.openLessonSelect=function(mode){if(mode==='grammar')return grammar();return open.apply(this,arguments);};
   window.startPractice=function(mode){if(mode==='grammar')return grammar();return start.apply(this,arguments);};
+})();
+</script>
+
+<script>
+/* Foxly practice back navigation – return to the view that opened the exercise. */
+(function(){
+  const show=window.showView, oldExit=window.exitPractice;
+  const parents=new Set(['lesson-select','grammar-view','mode-select','learn-home','foxly-weak-chapters','splash']);
+  let practiceParent=null;
+  window.showView=function(id){
+    if(id==='practice'){
+      const from=document.querySelector('.view.active')?.id;
+      if(from!=='practice')practiceParent=parents.has(from)?from:null;
+    }
+    return show.apply(this,arguments);
+  };
+  window.exitPractice=function(){
+    const parent=practiceParent;
+    if(!parent||!document.getElementById(parent))return oldExit.apply(this,arguments);
+    if(typeof _globalLessonCheckActive!=='undefined')_globalLessonCheckActive=false;
+    if(typeof _lessonCheckActive!=='undefined')_lessonCheckActive=false;
+    if(parent==='splash')return window.showView('splash'); // showView already stops the timer.
+    stopTimer(); // Flush elapsed time using the existing saving path.
+    if(parent==='mode-select')return startModeSelect();
+    if(parent==='foxly-weak-chapters'&&typeof window.foxlyOpenWeakChapters==='function')
+      return window.foxlyOpenWeakChapters();
+    return window.showView(parent);
+  };
 })();
 </script>
 

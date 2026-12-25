@@ -1,7 +1,7 @@
 /* Persönlicher Unterricht: Antworten werden ausschließlich am Server bewertet. */
 (function(){'use strict';
  let view=null,owner=null,busy=false,generation=0,controller=null,audio=null,audioURL=null,speechGeneration=0,speechEnd=null,tick=null,lastTick=0,checkingState=false;
- let profileDialog=null;
+ let profileDialog=null,paperDialog=null,paperActive=false;
  let pendingAudio=false,pronunciationClip=null,pronunciationMessage='';
  let examResults=[],resultsOwner=null,resultsRequest=null,examResult=null,examAnswer='',recording=null,recorded=null;
  const skillLabels={reading:'Lesen',listening:'Hören',writing:'Schreiben',speaking:'Sprechen'};
@@ -11,12 +11,98 @@
  const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
  function button(label,action,secondary=false){const el=node('button',label,secondary?'teacher-button secondary':'teacher-button');el.type='button';el.disabled=busy;el.onclick=action;return el;}
  function stopSpeech(){speechGeneration++;if(speechEnd){speechEnd();speechEnd=null;}if(audio){audio.pause();audio=null;}if(audioURL){URL.revokeObjectURL(audioURL);audioURL=null;}}
- function clock(){const at=Date.now();if(lastTick&&user()?.uid===owner&&active()&&!profileDialog&&!document.hidden&&view?.status==='active'&&!view.exam&&!examResult){const delta=Math.min(5,Math.floor((at-lastTick)/1000));if(delta>0)window.addSecs?.(delta);}lastTick=at;}
+ function clock(){const at=Date.now();if(lastTick&&user()?.uid===owner&&active()&&!profileDialog&&!document.hidden&&(paperDialog?paperActive:view?.status==='active'&&!view.exam&&!examResult)){const delta=Math.min(5,Math.floor((at-lastTick)/1000));if(delta>0)window.addSecs?.(delta);}lastTick=at;}
  function stopClock(){if(tick){clock();clearInterval(tick);tick=null;}lastTick=0;}
- function syncClock(){if(active()&&!profileDialog&&!document.hidden&&view?.status==='active'&&!view.exam&&!examResult){if(!tick){lastTick=Date.now();tick=setInterval(clock,4000);}}else stopClock();}
+ function syncClock(){if(active()&&!profileDialog&&!document.hidden&&(paperDialog?paperActive:view?.status==='active'&&!view.exam&&!examResult)){if(!tick){lastTick=Date.now();tick=setInterval(clock,4000);}}else stopClock();}
  function content(){return document.getElementById('teacher-content');}
  function message(text){const el=document.getElementById('teacher-status');if(el)el.textContent=text;}
  function setBusy(value){busy=value;document.querySelectorAll('#teacher-view button').forEach(el=>el.disabled=value||el.dataset.orderBlocked==='true');content()?.setAttribute('aria-busy',String(value));}
+  async function paperRequest(fields){
+  const uid=owner;
+  if(user()?.uid!==uid)throw Error('Bitte erneut anmelden.');
+  const response=await fetch(window.MARCELA_CONFIG.teacherEndpoint,{method:'POST',
+   headers:{...await window.marcelaAuth.headers(),'Content-Type':'application/json'},
+   body:JSON.stringify(fields),signal:AbortSignal.timeout(12000),cache:'no-store'});
+  const data=await response.json();
+  if(user()?.uid!==uid||!active())throw Error('Unterricht wurde geschlossen.');
+  if(!response.ok)throw Error(data.error?.message||'Papierübungen sind gerade nicht erreichbar.');
+  return data;
+ }
+ function openPaperReview(){
+  if(paperDialog||view?.exam||examResult)return;
+  stopSpeech();
+  const dialog=node('dialog',undefined,'foxly-exam-history');paperDialog=dialog;
+  const title=node('h2','Papierprüfung · Fehler üben');
+  const body=node('div'),status=node('p');status.setAttribute('role','status');
+  const close=button('Zurück zum Unterricht',()=>dialog.close(),true);close.disabled=false;
+  dialog.append(title,body,status,close);
+  let tasks=[],index=0,attempt=0,working=false;
+  const safe=fn=>async()=>{
+   if(working)return;
+   working=true;status.textContent='Einen Moment …';
+   try{await fn();if(status.textContent==='Einen Moment …')status.textContent='';}
+   catch(error){status.textContent=error.message+' / Zkontroluj prosím zadání nebo připojení.';}finally{working=false;}
+  };
+  const msg=(text)=>{status.textContent=text;};
+  const intro=()=>{
+   paperActive=false;body.replaceChildren();syncClock();
+   const label=node('label','Fehlercodes aus dem Lösungsteil / Kódy chyb z řešení');
+   const codes=node('textarea');codes.rows=4;codes.maxLength=2000;codes.placeholder='K1:P2-03+P3-05';
+   codes.style.width='100%';label.append(codes);
+   const start=button('Gezielt üben',safe(async()=>{
+    const result=await paperRequest({operation:'paper_plan',codes:codes.value});
+    if(paperDialog!==dialog)return;
+    tasks=result.tasks;index=0;attempt=0;renderTask();
+   }));start.disabled=false;
+   body.append(node('p','Gib einen Sammelcode (K1:P2-03+P3-05) oder einzelne Fehlercodes getrennt durch Leerzeichen oder Komma ein. Foxly zeigt dir zwei Übungen pro Thema. Die Papierprüfung wird nicht bewertet oder gespeichert; nur die tatsächliche Übungszeit zählt zum Tagesziel.'),node('p','Zadej kódy chyb z papírového testu. Foxly ti nabídne dvě cílené úlohy pro každý kód.'),label,start);
+  };
+  const advance=()=>{index++;attempt=0;renderTask();};
+  function renderTask(){
+   body.replaceChildren();msg('');
+   if(index>=tasks.length){
+    paperActive=false;syncClock();
+    body.append(node('p','Geschafft! Du hast deine ausgewählten Themen geübt. Dein regulärer Unterricht bleibt unverändert. Hotovo!'),button('Weitere Codes eingeben',intro,true));return;
+   }
+   paperActive=true;syncClock();
+   const task=tasks[index];
+   body.append(node('p',(index+1)+' / '+tasks.length+' · '+task.code),node('h3',task.topic),node('p',task.prompt));
+   if(task.mode==='audio'){
+    const play=button('Anhören',()=>{
+     if(!window.speechSynthesis){msg('Vorlesen ist auf diesem Gerät nicht verfügbar. Verwende den Lesetext.');return;}
+     speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(task.audio);utterance.lang='de-DE';utterance.rate=0.85;
+     utterance.onerror=()=>msg('Vorlesen nicht verfügbar. Verwende den Lesetext.');speechSynthesis.speak(utterance);
+    },true);
+    const transcript=node('details');transcript.append(node('summary','Lesetext anzeigen (wenn kein Ton möglich ist)'),node('p',task.audio));
+    body.append(play,transcript);
+   }
+   const answer=node('textarea');answer.rows=2;answer.maxLength=2000;answer.placeholder='Deine Antwort';answer.style.width='100%';
+   const label=node('label','Antwort');label.append(answer);
+   if(task.mode!=='self'||task.code.startsWith('K1-P6-'))body.append(label);
+   if(task.mode==='self'){
+    body.append(node('p','Selbstkontrolle: Deine Antwort wird nicht automatisch benotet oder übertragen. / Porovnej svou odpověď se vzorem.'));
+    const check=button('Beispiel ansehen',safe(async()=>{
+     const result=await paperRequest({operation:'paper_answer',code:task.code,round:task.round,answer:''});
+     if(paperDialog!==dialog)return;
+     msg(result.feedback+' / Porovnej se vzorem: '+result.example);
+     check.disabled=true;body.append(button('Weiter zur nächsten Übung',advance),button('Noch einmal üben',renderTask,true));
+    }));body.append(check);return;
+   }
+   const check=button('Antwort prüfen',safe(async()=>{
+    const result=await paperRequest({operation:'paper_answer',code:task.code,round:task.round,answer:answer.value});
+    if(paperDialog!==dialog)return;
+    attempt++;
+    msg(result.feedback+' '+(result.correct?'Správně! ': 'Zkus to znovu. Lösung / Řešení: ')+result.example);
+    if(result.correct){check.disabled=true;answer.disabled=true;body.append(button('Weiter zur nächsten Übung',advance));}
+    else if(attempt>=3){
+     check.disabled=true;answer.disabled=true;
+     body.append(button('Später wiederholen',()=>{tasks.push(task);advance();},true),button('Noch einmal versuchen',()=>{attempt=0;renderTask();},true));
+    }
+   }));body.append(check);
+  }
+  dialog.addEventListener('close',()=>{window.speechSynthesis?.cancel();paperDialog=null;paperActive=false;dialog.remove();syncClock();});
+  document.body.append(dialog);intro();dialog.showModal();
+ }
+
  async function request(operation,event,messages,examFields){
   if(user()?.uid!==owner)throw Error('Bitte erneut anmelden.');
   const seq=generation,body={operation,chat:true,requestId:crypto.randomUUID()};
@@ -280,7 +366,7 @@
   }catch(error){message(error.message);const retry=button('Erneut versuchen',load);retry.disabled=false;document.getElementById('teacher-retry').replaceChildren(retry);}finally{setBusy(false);syncClock();}
  }
  async function refreshCourse(){
-  if(!active()||profileDialog||document.hidden||!view||busy||checkingState||translating||recording||examAnswer||recorded||draft||selected.length)return;
+  if(!active()||profileDialog||paperDialog||document.hidden||!view||busy||checkingState||translating||recording||examAnswer||recorded||draft||selected.length)return;
   checkingState=true;
   const current=view;
   try{
@@ -706,6 +792,7 @@
   const panel=node('div',undefined,'foxly-help');panel.hidden=!menuOpen;
   const translateNow=()=>{menuOpen=false;translating=true;stopSpeech();render();};
   panel.append(button('Překlad',translateNow,true));
+  panel.append(button('Papierprüfung · Fehlercodes',openPaperReview,true));
   if(view.status==='active'){
    const explain=()=>{
     menuOpen=false;panel.hidden=true;plus.setAttribute('aria-expanded','false');
@@ -826,7 +913,7 @@
  }
  async function leave(target){
   if(translating){translating=false;render();return;}
-  if(busy)return;if(profileDialog)profileDialog.close();stopSpeech();stopClock();
+  if(busy)return;if(profileDialog)profileDialog.close();if(paperDialog)paperDialog.close();stopSpeech();stopClock();
   const inExam=!!view?.exam;pendingAudio=false;examResult=null;pronunciationClip=null;pronunciationMessage='';examAnswer='';
   if(!inExam&&view?.status==='active'&&user()?.uid===owner){setBusy(true);try{view=await request('event',{type:'pause'});}catch(_){/* Existing saved position remains resumable. */}finally{setBusy(false);}}
   history=[];translations=[];translationDraft='';translationBusy=false;

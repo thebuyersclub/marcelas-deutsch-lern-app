@@ -48,3 +48,7 @@ body:has(:is(#foxly-weak-menu,#foxly-worksheet).active){background:radial-gradie
 @media (max-width:360px){:is(#foxly-weak-menu,#foxly-worksheet).active{width:calc(100% - 14px);margin-top:7px;border-radius:21px}.foxly-print-body{padding:14px 11px 70px;gap:15px}.foxly-worksheet-complete{padding:13px 10px}.foxly-complete-submit{padding-inline:10px}}
 
 .foxly-complete-help-button{width:44px;padding:0 10px;font-size:21px;line-height:1;font-weight:1000}.foxly-code-help:not([hidden]){display:grid;gap:7px;padding:10px;border-radius:12px;background:#713a1d;color:#fffdf0}.foxly-code-help[hidden]{display:none}.foxly-code-help strong{font-size:13px;font-weight:1000}.foxly-code-help div{display:grid;gap:6px;padding-top:8px;border-top:1px solid #fff7}.foxly-complete-form input[type=text]{padding-inline:7px}@media(max-width:360px){.foxly-complete-help-button{width:40px;padding-inline:8px}.foxly-complete-form{gap:5px}}
+
+:is(#foxly-weak-menu,#foxly-worksheet) .foxly-nav-cz{display:block;font-size:11px;line-height:1.15;font-weight:800;opacity:.9}.foxly-complete-submit .foxly-nav-cz{font-size:10px}.foxly-complete-actions button{white-space:normal;overflow-wrap:anywhere}
+
+:is(#foxly-weak-menu,#foxly-worksheet) .btn-back{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px}

@@ -30,8 +30,8 @@
    const count=weak.filter(w=>w&&(w._chapterId||w.chId)===chapter.id).length;
    const button=document.createElement('button');button.type='button';button.className='ch-card foxly-weak-chapter';
    const body=document.createElement('span');body.className='ch-body';
-   const name=document.createElement('strong');name.className='ch-name';name.textContent=chapter.name||'Kapitel';
-   const sub=document.createElement('span');sub.className='ch-meta';sub.textContent=count?count+' offene '+(count===1?'Frage':'Fragen'):'Keine offenen Fehler';
+   const name=document.createElement('strong');name.className='ch-name';name.textContent=window.foxlyWorksheetLabels?.chapterCaption(chapter)||chapter.name||'Kapitel';
+   const sub=document.createElement('span');sub.className='ch-meta';sub.textContent=window.foxlyWorksheetLabels?.countCaption(count)||(count?count+' offene '+(count===1?'Frage':'Fragen'):'Keine offenen Fehler');
    body.append(name,sub);button.append(body);
    const arrow=document.createElement('span');arrow.textContent=count?'›':'✓';arrow.setAttribute('aria-hidden','true');button.append(arrow);
    // Re-check the chapter on click; never combine or infer a foreign chapter.

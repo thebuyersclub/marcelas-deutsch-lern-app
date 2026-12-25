@@ -573,7 +573,7 @@ textarea.fc{resize:vertical;min-height:68px}
 [data-theme="dark"] .p-prog-bar { background: var(--sep); }
 </style>
 <link rel="stylesheet" href="teacher-ui.css?v=20261222-foxly-chat">
-<link rel="stylesheet" href="foxly-design.css?v=20261222-exam-fox">
+<link rel="stylesheet" href="foxly-design.css?v=20261225-family">
 <style>
 /* Mirror the visible outer edge of each illustration across its card. */
 #learn-home #learn-ch-list{container-type:inline-size}
@@ -6854,7 +6854,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
   const list=document.getElementById('learn-ch-list');
   if(!list || !window.ResizeObserver)return;
   // Source dimensions and transparent pixels at the outer and inner edges.
-  const art={exam:[275,300,15,31],book:[275,300,19,21],summit:[275,300,39,8],house:[300,274,6,8],family:[468,512,64,64]};
+  const art={exam:[275,300,15,31],book:[275,300,19,21],summit:[275,300,39,8],house:[300,274,6,8],foxes:[344,344,4,0],family:[468,512,64,64]};
   function place(card){
     if(!card.isConnected || !card.offsetWidth)return;
     const info=card.querySelector('.bento-info'),title=card.querySelector('.bento-name');
@@ -6897,7 +6897,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
     for(const card of list.children){
       if(!card.matches('.bento-card'))continue;
       const key=card.id==='global-exam-card'?'exam':card.matches('.foxly-pregnancy-card')?'family':
-        card.hasAttribute('data-chapter-id')?['book','summit','house'][n++]:null;
+        card.hasAttribute('data-chapter-id')?['book','summit','house','foxes'][n++]:null;
       if(!key){delete card.dataset.foxEdge;delete card.dataset.foxArt;continue;}
       card.dataset.foxArt=key;
       card.dataset.foxEdge=key==='book'||key==='house'?'left':'right';

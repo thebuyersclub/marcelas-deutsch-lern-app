@@ -5,6 +5,21 @@
  const code=(ch,kind,id,part='')=>{let a=2166136261,b=5381;for(const c of JSON.stringify([ch,kind,id,part])){a=Math.imul(a^c.charCodeAt(0),16777619);b=Math.imul(b,33)^c.charCodeAt(0);}return 'F2-'+(a>>>0).toString(16).padStart(8,'0').toUpperCase()+(b>>>0).toString(16).padStart(8,'0').toUpperCase();};
  const words=x=>arr(x).map(s).filter(Boolean);
  const cellval=c=>s(c?.text||c?.answer);
+ // Use the curated cloze options from the app. Keep the actual answer's
+ // spelling, and remove equivalent duplicates (the app's checker ignores
+ // case/punctuation). A legacy item with no distractors remains free recall;
+ // never expose a lone correct answer as a supposed choice bank.
+ function fillChoices(item){
+  const correct=s(item.correct);if(!correct)return [];
+  const key=v=>normalize(v)||v.normalize('NFC');
+  const seen=new Set([key(correct)]),wrong=[];
+  for(const raw of arr(item.options)){
+   if(typeof raw!=='string')continue;
+   const value=s(raw),k=key(value);if(!value||seen.has(k))continue;
+   seen.add(k);wrong.push(value);
+  }
+  return wrong.length?[...wrong,correct]:[];
+ }
  function shuffled(xs,rand=Math.random){const a=xs.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]];}if(a.length>1&&a.every((e,i)=>e===xs[i]))a.push(a.shift());return a;}
  const clockWords=['null','eins','zwei','drei','vier','fünf','sechs','sieben','acht','neun','zehn','elf','zwölf','dreizehn','vierzehn','fünfzehn','sechzehn','siebzehn','achtzehn','neunzehn'];
  const number=n=>n<20?clockWords[n]:((n%10?(n%10===1?'ein':clockWords[n%10])+'und':'')+['','','zwanzig','dreißig','vierzig','fünfzig'][Math.floor(n/10)]);
@@ -17,7 +32,7 @@
   for(const item of arr(ch.vocab)){if(s(item.cz)&&s(item.de))add('vocab',item,'','Übersetze ins Deutsche: '+item.cz,item.de,{reverse:'Übersetze ins Tschechische: '+item.de,reverseAnswer:item.cz,table:'vocabulary'});}
   for(const item of arr(ch.sentences)){if(s(item.cz)&&s(item.de)){add('sentences',item,'','Schreibe auf Deutsch: '+item.cz,item.de,{table:'sentences',reverse:'Übersetze ins Tschechische: '+item.de,reverseAnswer:item.cz});const w=item.de.split(/\s+/).filter(Boolean);if(w.length>2)add('order',item,'sentence','Ordne die Wörter zu einem Satz: '+shuffled(w,()=>.42).join(' / '),item.de,{table:'sentences',tokens:w,orderLabel:'Ordne die Wörter zu einem Satz: '});}}
   for(const item of arr(ch.lessons)){
-   if(item.type==='fill')add('fill',item,'','Ergänze: '+s(item.sentence),s(item.correct),{table:'exercises'});
+   if(item.type==='fill')add('fill',item,'','Ergänze: '+s(item.sentence),s(item.correct),{table:'exercises',choices:fillChoices(item)});
    else if(item.type==='qa')add('qa',item,'','Schreibe eine passende Antwort / Frage: '+s(item.base||item.question),s(item.solution||item.correct),{table:'exercises',self:true});
    else if(item.type==='order'){const w=words(item.correct);if(w.length>1)add('order',item,'','Ordne die Wörter zu einem Satz: '+shuffled(w,()=>.42).join(' / '),w.join(' '),{table:'exercises',tokens:w,orderLabel:'Ordne die Wörter zu einem Satz: '});}
    else if(['sentence-order','sentorder','sentence_order'].includes(item.type)){const w=arr(item.sentences).map(x=>Array.isArray(x)?x.join(' '):s(x)).filter(Boolean);if(w.length>1)add('sentorder',item,'','Ordne die Sätze: '+shuffled(w,()=>.42).map((v,i)=>String.fromCharCode(65+i)+') '+v).join('\n'),w.join('\n'),{table:'exercises',tokens:w,orderLabel:'Ordne die Sätze: ',sentenceOrder:true});}
@@ -46,7 +61,7 @@
   }
   return tasks.map(t=>{const open=weak.filter(w=>w.ptype==='paper'?w.code===t.code:t.kind==='clock'?String(w.hours)+':'+String(w.minutes)===t.id:w.id===t.id||w.source_sentence_id===t.id).length;if(weak.some(w=>w.ptype==='paper'&&w.code===t.code))return {...t,priority:35+open};const e=exact.get(t.code);const fp=evidence?.fingerprint({de:t.answer,cz:t.prompt});if(e&&e.fingerprint===fp)return {...t,priority:e.correct?0:20+(e.recentErrors||1)};return {...t,priority:(open?10+open:0)+(recent.get(t.table+'|'+t.id)||0)};});
  }
- function variant(t,rand=Math.random,reverse=false){if(t.tokens){const ordered=shuffled(t.tokens,rand);return{...t,prompt:t.orderLabel+(t.sentenceOrder?'\n'+ordered.map((v,i)=>String.fromCharCode(65+i)+') '+v).join('\n'):ordered.join(' / '))};}if(reverse&&t.reverse)return {...t,prompt:t.reverse,answer:t.reverseAnswer};return {...t};}
+ function variant(t,rand=Math.random,reverse=false){if(t.tokens){const ordered=shuffled(t.tokens,rand);return{...t,prompt:t.orderLabel+(t.sentenceOrder?'\n'+ordered.map((v,i)=>String.fromCharCode(65+i)+') '+v).join('\n'):ordered.join(' / '))};}if(reverse&&t.reverse)return {...t,prompt:t.reverse,answer:t.reverseAnswer};if(t.choices?.length>1)return {...t,choices:shuffled(t.choices,rand)};return {...t};}
  function select(tasks,{count,lessons=[],kinds=[],weak=true,rand=Math.random}){
   if(!Number.isInteger(count)||count<10||count>50)throw Error('Wähle 10–50 Aufgaben.');
   const pool=shuffled(tasks.filter(t=>(weak&&t.priority>0)||(t.kind!=='clock'&&lessons.includes(t.lesson))||kinds.includes(t.kind)||(!weak&&!lessons.length&&!kinds.length)),rand);
@@ -67,3 +82,4 @@
  function cellObservation(state,task,correct,ts=Date.now()){const evidence=root.marcelaEvidence;if(!evidence||!task||task.table!=='grammar_tables')return false;const key=JSON.stringify([task.chapterId,'grammar_cells',task.code,'grammar_cell','cz-de']);const fp=evidence.fingerprint({de:task.answer,cz:task.prompt});const old=state.studyMemory?.[key];const failures=correct?0:Math.min(5,(old?.[1]===fp?Number(old[3])||0:0)+1);state.studyMemory=evidence.mergeStudyMemory(state.studyMemory,{[key]:[ts,fp,Number(correct),failures]});return true;}
  const api={labels,code,catalog,rank,select,resolve,answer,variant,cellObservation};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
 })(typeof window==='object'?window:globalThis);
+

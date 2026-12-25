@@ -276,7 +276,7 @@ body:has(:is(#learn-home,#foxly-weak-chapters,#mode-select,#lesson-select,#pract
  color:var(--ink);font-weight:1000;font-size:clamp(15px,4.7vw,19px);
  white-space:normal;overflow-wrap:anywhere;line-height:1.15;
 }
-:is(#learn-home,#foxly-weak-chapters,#mode-select,#lesson-select,#grammar-view,#translator-view) :is(.btn-inline,.btn-back){
+:is(#learn-home,#foxly-weak-chapters,#mode-select,#lesson-select,#practice,#grammar-view,#translator-view) :is(.btn-inline,.btn-back){
  min-height:44px;padding:6px 10px;background:var(--foxly-teal-surface);color:#fffdf0;
  border:1px solid #fff9;border-radius:18px;box-shadow:var(--foxly-plastic-teal);
  font-size:12px;font-weight:900;gap:4px;

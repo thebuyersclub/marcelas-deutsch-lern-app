@@ -44,7 +44,7 @@
   for(const e of [...(evidence?.memoryObservations(state?.studyMemory)||[]),...(evidence?.summarize(state?.learningEvidence)||[])]){
    if(e.chapterId!==ch.id||e.correct)continue;const k=e.table+'|'+e.contentId;recent.set(k,Math.max(recent.get(k)||0,Number(e.recentErrors)||1));
   }
-  return tasks.map(t=>{const open=weak.filter(w=>t.kind==='clock'?String(w.hours)+':'+String(w.minutes)===t.id:w.id===t.id||w.source_sentence_id===t.id).length;const e=exact.get(t.code);const fp=evidence?.fingerprint({de:t.answer,cz:t.prompt});if(e&&e.fingerprint===fp)return {...t,priority:e.correct?0:20+(e.recentErrors||1)};return {...t,priority:(open?10+open:0)+(recent.get(t.table+'|'+t.id)||0)};});
+  return tasks.map(t=>{const open=weak.filter(w=>w.ptype==='paper'?w.code===t.code:t.kind==='clock'?String(w.hours)+':'+String(w.minutes)===t.id:w.id===t.id||w.source_sentence_id===t.id).length;if(weak.some(w=>w.ptype==='paper'&&w.code===t.code))return {...t,priority:35+open};const e=exact.get(t.code);const fp=evidence?.fingerprint({de:t.answer,cz:t.prompt});if(e&&e.fingerprint===fp)return {...t,priority:e.correct?0:20+(e.recentErrors||1)};return {...t,priority:(open?10+open:0)+(recent.get(t.table+'|'+t.id)||0)};});
  }
  function variant(t,rand=Math.random,reverse=false){if(t.tokens){const ordered=shuffled(t.tokens,rand);return{...t,prompt:t.orderLabel+(t.sentenceOrder?'\n'+ordered.map((v,i)=>String.fromCharCode(65+i)+') '+v).join('\n'):ordered.join(' / '))};}if(reverse&&t.reverse)return {...t,prompt:t.reverse,answer:t.reverseAnswer};return {...t};}
  function select(tasks,{count,lessons=[],kinds=[],weak=true,rand=Math.random}){

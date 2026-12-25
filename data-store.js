@@ -45,9 +45,8 @@
     statusTimer=setTimeout(()=>hideStatus(),3500);
     return true;
   }
-  function clearRefreshWarning(){
-    if(refreshWarning && lastWarning===refreshWarning.message)hideStatus(true);
-    refreshWarning=null;
+  function clearRefreshWarning(kind='personal'){
+    if(refreshWarning?.kind===kind && lastWarning===refreshWarning.message)hideStatus(true);
   }
   async function request(path,options={},missingAllowed=false) {
     if(config.provider==='supabase')return window.marcelaSupabaseTransport.request(path,options,missingAllowed);
@@ -437,17 +436,23 @@
     if(readingContent||document.hidden||!uid||accountId!==uid||!user()?.verified||dirty)return;
     readingContent=true;
     const revision=localRevision;
+    let rendering=false;
     try{
       const [remote,additions]=await Promise.all([getBase(),listAdditions()]);
       if(user()?.uid!==uid||accountId!==uid||dirty||revision!==localRevision)return;
       baseVersion=remote.doc?.updateTime||null;baseSignature=JSON.stringify(remote.chapters);
       _cache.chapters=withAdditions(remote.chapters,additions);
       writeLocal(LS_KEY,_cache);
+      rendering=true;
       const view=document.querySelector('.view.active')?.id;
       if(view==='home')window.renderAdminList();
       if(view==='learn-home')window.renderLearnList();
+      clearRefreshWarning('content');
     }catch(_){
-      if(user()?.uid===uid)status('Lerninhalte konnten nicht aktualisiert werden. Foxly versucht es erneut.',true);
+      if(user()?.uid===uid&&accountId===uid&&!dirty&&!conflicted&&revision===localRevision){
+        const message=rendering?'Anzeige konnte nicht aktualisiert werden. Foxly versucht es erneut.':'Lerninhalte konnten nicht aktualisiert werden. Foxly versucht es erneut.';
+        if(status(message,true))refreshWarning={message,kind:'content'};
+      }
     }finally{readingContent=false;}
   }
   async function refreshFromCloud(){
@@ -466,7 +471,7 @@
       if(JSON.stringify(progressOf(_cache))!==progressSignature){await save(_cache);return;}
       if(!doc){
         if(Object.values(_cache.stats||{}).some(s=>s>0))throw new Error('Lernstand fehlt');
-        return;
+        clearRefreshWarning();return;
       }
       const personal=JSON.parse(doc.fields.data.stringValue);
       // A decrease is valid only after an explicit, newer timer reset.
@@ -491,7 +496,7 @@
     }catch(_){
       if(active()&&!dirty){
         const message='Lernstand noch nicht abgeglichen. Foxly versucht es erneut.';
-        if(status(message,true))refreshWarning={message};
+        if(status(message,true))refreshWarning={message,kind:'personal'};
       }
     }finally{syncing=false;}
   }

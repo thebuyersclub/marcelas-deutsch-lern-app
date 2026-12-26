@@ -52,3 +52,25 @@ body:has(:is(#foxly-weak-menu,#foxly-worksheet).active){background:radial-gradie
 :is(#foxly-weak-menu,#foxly-worksheet) .foxly-nav-cz{display:block;font-size:11px;line-height:1.15;font-weight:800;opacity:.9}.foxly-complete-submit .foxly-nav-cz{font-size:10px}.foxly-complete-actions button{white-space:normal;overflow-wrap:anywhere}
 
 :is(#foxly-weak-menu,#foxly-worksheet) .btn-back{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px}
+
+#splash .foxly-worksheet-complete{grid-column:1/-1;width:100%;box-sizing:border-box;text-align:left;color:#fff;flex-shrink:0}
+#splash .foxly-worksheet-complete h3{color:#fff}
+#splash .foxly-worksheet-complete small{font-weight:800;line-height:1.35}
+#splash .foxly-complete-submit small{display:block}
+#splash .foxly-complete-form input[type=text]{font-size:16px}
+#foxly-worksheet .ferilo-mix-chapter legend{font-size:17px;line-height:1.25;color:var(--ink);white-space:normal;overflow-wrap:anywhere}
+.ferilo-mix-chapter summary{padding:10px 4px;cursor:pointer;font-size:14px;font-weight:800}
+.ferilo-mix-actions,.ferilo-mix-tokens{display:flex;gap:10px;flex-wrap:wrap}
+#foxly-worksheet .ferilo-mix-actions .teacher-button{flex:1 1 138px}
+.ferilo-mix-summary{color:var(--ink);font-size:17px;overflow-wrap:anywhere}
+.ferilo-mix-question{background:var(--sur);border:1px solid var(--foxly-card-border);border-radius:18px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
+.ferilo-mix-question input{display:block;box-sizing:border-box;min-width:0;width:100%;font:700 16px Nunito,system-ui;background:var(--foxly-screen);color:var(--ink);border:1.5px solid #399c91;border-radius:10px;padding:10px}
+#foxly-worksheet .ferilo-mix-tokens .teacher-button{width:auto;max-width:100%;padding:8px 12px;overflow-wrap:anywhere}
+#foxly-worksheet .teacher-button:disabled{opacity:.52}
+.ferilo-mix-table{overflow:auto}
+.ferilo-mix-table table{min-width:410px;width:100%;border-collapse:collapse;font-size:13px;text-align:center;table-layout:fixed}
+.ferilo-mix-table :is(th,td){border:1px solid var(--foxly-card-border);padding:4px;white-space:pre-line}
+.ferilo-mix-table th{background:var(--foxly-screen);font-weight:900}
+.ferilo-mix-table input{padding:7px 3px;text-align:center}
+#foxly-worksheet progress{accent-color:#248678}
+#foxly-worksheet [role=status]{overflow-wrap:anywhere}

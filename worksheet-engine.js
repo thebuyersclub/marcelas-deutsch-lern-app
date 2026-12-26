@@ -154,7 +154,9 @@
  // Other cells simply give examples and receive no task number.
  function printSelection(tasks,options){
   const selected=select(tasks,{...options,conjugationTables:true});
-  const all=[...tasks,...(options.previous||[]).flat()],rand=options.rand||Math.random;
+  return layout(selected,[...tasks,...(options.previous||[]).flat()],options.rand||Math.random);
+ }
+ function layout(selected,all,rand,exam=false){
   const cohorts=new Map(),usedGlobal=new Set(),groupFor=new Map();
   for(const t of selected.filter(t=>t.conjugation)){
    const cohort=verbCohort(t),key=printVerbKey(t);
@@ -170,7 +172,7 @@
     const triple=active.slice(start,start+3);
     while(triple.length<3){
      const keySet=new Set(triple.map(c=>printVerbKey(c.sample)));
-     const extra=fillers.find(t=>!keySet.has(printVerbKey(t))&&!usedGlobal.has(globalVerbKey(t)))||fillers.find(t=>!keySet.has(printVerbKey(t))&&!selectedGlobal.has(globalVerbKey(t)));
+     const extra=fillers.find(t=>!keySet.has(printVerbKey(t))&&!usedGlobal.has(globalVerbKey(t)))||fillers.find(t=>!keySet.has(printVerbKey(t))&&!selectedGlobal.has(globalVerbKey(t)))||(exam&&fillers.find(t=>!keySet.has(printVerbKey(t))));
      if(!extra)throw Error('Für die Grammatik-Tabelle fehlen drei verschiedene Verben.');
      triple.push({sample:extra,tasks:[]});usedGlobal.add(globalVerbKey(extra));
     }
@@ -186,10 +188,42 @@
   for(const t of selected){const group=groupFor.get(t.code);if(!group){output.push(t);continue;}if(emitted.has(group[0].printGrid.id))continue;emitted.add(group[0].printGrid.id);output.push(...group);}
   return output;
  }
+ // Keep chapter and exercise type paired. Allocate distinct questions to
+ // narrow pools first and reassign overlaps before filling further rounds.
+ function mixedSelection(groups,count,rand=Math.random){
+  if(!groups.length||groups.length>50||!Number.isInteger(count)||count<groups.length||count>50)throw Error('Bitte wähle mindestens eine Aufgabe je Abschnitt.');
+  const pools=shuffled(groups,rand).map(group=>{
+   const unique=new Map();
+   for(const t of shuffled(group,rand))unique.set(questionIdentity(t),t);
+   return [...unique.entries()];
+  }).sort((a,b)=>a.length-b.length);
+  const taken=new Map(),slots=[];
+  function assign(i,seen){
+   for(const [key,t] of pools[i]){
+    if(seen.has(key))continue;
+    seen.add(key);
+    const old=taken.get(key);
+    if(old===undefined||assign(old,seen)){taken.set(key,i);slots[i]=t;return true;}
+   }
+   return false;
+  }
+  for(let i=0;i<pools.length;i++)if(!assign(i,new Set()))throw Error('Die Auswahl enthält zu viele gleiche Fragen. Bitte ändere die Abschnitte.');
+  const rest=pools.map(pool=>pool.slice());
+  while(slots.length<count){
+   const before=slots.length;
+   for(const pool of shuffled(rest,rand)){
+    while(pool.length&&taken.has(pool.at(-1)[0]))pool.pop();
+    if(pool.length){const [key,t]=pool.pop();taken.set(key,slots.length);slots.push(t);}
+    if(slots.length===count)break;
+   }
+   if(before===slots.length)break;
+  }
+  return layout(shuffled(slots,rand).map(t=>variant(t,rand)),groups.flat(),rand,true);
+ }
  function resolve(codes,chapters){const tokens=String(codes).trim().toUpperCase().split(/[\s,+;]+/).filter(Boolean);if(!tokens.length||tokens.length>50||tokens.some(x=>!/^F2-[A-F0-9]{16}$/.test(x)))throw Error('Ungültiger Lerncode.');const map=new Map();for(const ch of arr(chapters)){for(const t of catalog(ch,{includeClock:true})){if(map.has(t.code))throw Error('Doppelte Lernkennung.');map.set(t.code,t);}}return [...new Set(tokens)].flatMap(c=>{const t=map.get(c);if(!t)throw Error('Lerncode nicht mehr verfügbar: '+c);return [0,1].map(round=>{const v=variant(t,Math.random,round===1);return {...v,round,mode:t.self?'self':'text',example:v.answer};});});}
  function normalize(v){return s(v).normalize('NFC').toLocaleLowerCase('de').replace(/[.!?;,:]/g,'').replace(/\s+/g,' ');}
  function answer(task,value){const ok=normalize(value)===normalize(task.answer)&&!!normalize(value);return{correct:ok,example:task.answer,feedback:ok?(s(value)===s(task.answer)?'Richtig!':'Richtig! Tipp: '+task.answer):'Noch nicht. Schau dir die Lösung an.'};}
  function cellObservation(state,task,correct,ts=Date.now()){const evidence=root.marcelaEvidence;if(!evidence||!task||task.table!=='grammar_tables')return false;const key=JSON.stringify([task.chapterId,'grammar_cells',task.code,'grammar_cell','cz-de']);const fp=evidence.fingerprint({de:task.answer,cz:task.prompt});const old=state.studyMemory?.[key];const failures=correct?0:Math.min(5,(old?.[1]===fp?Number(old[3])||0:0)+1);state.studyMemory=evidence.mergeStudyMemory(state.studyMemory,{[key]:[ts,fp,Number(correct),failures]});return true;}
- const api={labels,code,catalog,rank,select,resolve,answer,variant,cellObservation,questionIdentity,printCatalog,printLabels,printLessonNames,printSelection};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
+ const api={labels,code,catalog,rank,select,resolve,answer,variant,cellObservation,questionIdentity,printCatalog,printLabels,printLessonNames,printSelection,mixedSelection};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
 })(typeof window==='object'?window:globalThis);
 

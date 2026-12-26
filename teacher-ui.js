@@ -46,27 +46,19 @@
    catch(error){status.textContent=error.message+' / Zkontroluj prosím zadání nebo připojení.';}finally{working=false;}
   };
   const msg=(text)=>{status.textContent=text;};
-  const intro=()=>{
-   paperActive=false;body.replaceChildren();syncClock();
-   const label=node('label','Fehlercodes aus dem Lösungsteil / Kódy chyb z řešení');
-   const codes=node('textarea');codes.rows=4;codes.maxLength=2000;codes.placeholder='F2-… + F2-… oder K1:P2-03+P3-05';
-   codes.style.width='100%';label.append(codes);
-   const initial=initialCodes;initialCodes='';if(initial)codes.value=initial;
-   const start=button('Gezielt üben',safe(async()=>{
-    const isUniversal=/F2-/i.test(codes.value); const result=isUniversal?{tasks:window.foxlyWorksheet.resolve(codes.value,typeof _cache==='object'&&_cache?_cache.chapters:[])}:await paperRequest({operation:'paper_plan',codes:codes.value});
-    localPaper=isUniversal;
-    if(paperDialog!==dialog)return;
-    tasks=result.tasks;index=0;attempt=0;renderTask();
-   }));start.disabled=false;
-   body.append(node('p','Gib die F2-Lerncodes vom Lösungsblatt ein, getrennt durch +, Leerzeichen oder Komma. Auch die bisherigen Kapitelcodes (K1:P2-03+P3-05) funktionieren weiterhin. Ferilo zeigt dir zwei Übungen pro Thema. Die Papierprüfung wird nicht bewertet oder gespeichert; nur die tatsächliche Übungszeit zählt zum Tagesziel.'),node('p','Zadej kódy chyb z papírového testu. Ferilo ti nabídne dvě cílené úlohy pro každý kód.'),label,start);
-   if(initial)queueMicrotask(()=>{if(paperDialog===dialog)void start.onclick();});
-  };
+  const intro=safe(async()=>{
+   if(!initialCodes)return;
+   const isUniversal=/F2-/i.test(initialCodes);
+   const result=isUniversal?{tasks:window.foxlyWorksheet.resolve(initialCodes,typeof _cache==='object'&&_cache?_cache.chapters:[])}:await paperRequest({operation:'paper_plan',codes:initialCodes});
+   if(paperDialog!==dialog)return;
+   localPaper=isUniversal;tasks=result.tasks;index=0;attempt=0;renderTask();
+  });
   const advance=()=>{index++;attempt=0;renderTask();};
   function renderTask(){
    body.replaceChildren();msg('');
    if(index>=tasks.length){
     paperActive=false;syncClock();
-    body.append(node('p','Geschafft! Du hast deine ausgewählten Themen geübt. Dein regulärer Unterricht bleibt unverändert. Hotovo!'),button('Weitere Codes eingeben',intro,true));return;
+    body.append(node('p','Geschafft! Du hast deine ausgewählten Themen geübt. Dein regulärer Unterricht bleibt unverändert. Hotovo!'));return;
    }
    paperActive=true;syncClock();
    const task=tasks[index];
@@ -797,7 +789,7 @@
   const panel=node('div',undefined,'foxly-help');panel.hidden=!menuOpen;
   const translateNow=()=>{menuOpen=false;translating=true;stopSpeech();render();};
   panel.append(button('Překlad',translateNow,true));
-  panel.append(button('Papierprüfung · Fehlercodes',openPaperReview,true));
+
   if(view.status==='active'){
    const explain=()=>{
     menuOpen=false;panel.hidden=true;plus.setAttribute('aria-expanded','false');

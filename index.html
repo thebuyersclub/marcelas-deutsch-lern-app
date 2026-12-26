@@ -3791,6 +3791,7 @@ async function init() {
   refreshTimers();
   startLiveSync();
   showView('splash');
+  window.installFeriloCredit?.();
   loadHoroscope(); // Load horoscope on startup
 
   // iOS banner
@@ -7054,6 +7055,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 
 <script src="supabase-transport.js?v=20261226-delta1"></script>
 <script src="data-store.js?v=20261226-logout2"></script>
+<script src="ferilo-credit.js?v=20261226-1"></script>
 <script src="account-ui.js?v=20261221-home-sync"></script>
 <script src="chapter-groups.js?v=20261221-special"></script>
 <script src="study-evidence.js?v=20261221-adaptive1"></script>

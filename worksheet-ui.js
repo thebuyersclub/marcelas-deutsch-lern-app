@@ -289,10 +289,10 @@
   const status=el('p'),availability=el('p'),files=el('div',undefined,'foxly-print-result');status.setAttribute('role','status');
   const print=btn('Drucken · Tisk',()=>create(true),true),mobile=btn('Am Handy · V mobilu',()=>create(false));
   const actions=el('div',undefined,'ferilo-mix-actions');actions.append(print,mobile);
-  body.append(summary,slider,el('p',bi('1 Minute je Aufgabe oder freiem Tabellenfeld. Am Handy wird beim Abschluss automatisch angerechnet. Beim Ausdruck zählt erst die Codeeingabe.','1 minuta za úlohu nebo prázdné pole. V mobilu se čas započítá po dokončení, na papíře až po zadání kódu.')));
+  body.append(summary,slider,el('p',bi('Grammatik: 3 Verben, je 1 Vorgabe und 6 freie Felder (18 Aufgaben). 1 Minute je Aufgabe oder freiem Tabellenfeld. Am Handy wird beim Abschluss automatisch angerechnet. Beim Ausdruck zählt erst die Codeeingabe.','Gramatika: 3 slovesa, u každého 1 vzor a 6 volných polí (18 úloh). 1 minuta za úlohu nebo prázdné pole. V mobilu se čas započítá po dokončení, na papíře až po zadání kódu.')));
   if(window.marcelaAuth.user()?.role==='admin')body.append(el('p','Ausdruck für Marcela · Handyprüfung für dein eigenes Konto.'));
   body.append(availability,status,actions,files);
-  let busy=false,groups=[],wanted=20,packet=null;
+  let busy=false,groups=[],wanted=20,packet=null,currentRound=null;
   const admin=window.marcelaAuth.user()?.role==='admin',histories={},historySequence={true:0,false:0};
   async function getHistory(printed){
    const seq=++historySequence[admin?printed:true];
@@ -302,17 +302,18 @@
    return h;
   }
   function updateAvailability(adjust=true){
-   const total=new Set(groups.flat().map(api.questionIdentity)).size;
+   const initial=api.examRound(groups,{}),total=initial.total;
    const a=histories[true]?api.examRound(groups,histories[true].questions):null;
    const b=histories[false]?api.examRound(groups,histories[false].questions):null;
-   const max=Math.max(a?.available??total,b?.available??total);
+   const ar=a||initial,br=b||initial;currentRound=ar.available>=br.available?ar:br;
+   const max=currentRound.available;
    const desc=r=>r? r.available+' / '+r.total+' · Runde '+r.round+(r.awaiting?' · '+r.awaiting+' offen / čeká':''):'…';
    availability.textContent=total?(admin?'Druck / Tisk: '+desc(a)+' · Handy / Mobil: '+desc(b):'Neue Fragen / Nové otázky: '+desc(a)):'';
    if(adjust){
-    range.max=quantity.max=String(max);range.min=quantity.min=String(Math.min(1,max));
-    quantity.value=range.value=String(Math.max(Math.min(1,max),Math.min(wanted,max)));
+    range.max=quantity.max=String(max);range.min=quantity.min=String(api.examCount(currentRound,1));
+    quantity.value=range.value=String(api.examCount(currentRound,wanted));
     count.textContent=' / '+max;maximum.textContent='Maximum · '+max;
-    range.disabled=quantity.disabled=maximum.disabled=max<=1;
+    range.disabled=quantity.disabled=maximum.disabled=+range.min>=max;
    }
   }
   async function loadAvailability(){
@@ -324,11 +325,11 @@
   }
   function setCount(n){
    if(busy)return;
-   wanted=Math.max(+range.min,Math.min(Math.trunc(n),+range.max));
+   wanted=currentRound?api.examCount(currentRound,Number.isFinite(n)?n:20):Math.max(+range.min,Math.min(Math.trunc(n),+range.max));
    quantity.value=range.value=String(wanted);invalidate();
   }
   range.oninput=()=>setCount(+range.value);
-  quantity.oninput=()=>{if(quantity.value!==''&&Number.isInteger(+quantity.value)&&+quantity.value>=+range.min)setCount(+quantity.value);};
+  quantity.oninput=()=>{};
   quantity.onchange=()=>setCount(quantity.value===''?wanted:+quantity.value);
   function changed(){
    if(busy)return;
@@ -360,13 +361,14 @@
     let r;
     for(let attempt=0;attempt<4;attempt++){
      if(!packet||packet.printed!==printed||packet.ready){
-      const requested=Number(range.value),history=await getHistory(printed),round=api.examRound(groups,history.questions);
+      let requested=Number(quantity.value||range.value);const history=await getHistory(printed),round=api.examRound(groups,history.questions);
       if(!round.available){updateAvailability(false);throw Error(bi('Alle Fragen dieser Runde sind bereits gestellt. Gib zuerst die offenen Prüfungscodes ein oder verwirf sie.','Všechny otázky tohoto kola již byly zadány. Nejdříve zadej kódy otevřených testů nebo je zruš.'));}
-      if(requested<1||requested>round.available){
-       wanted=round.available;updateAvailability();throw Error(bi('Nur noch '+round.available+' unterschiedliche Fragen in dieser Runde verfügbar. Die Anzahl wurde angepasst. Bitte erneut auswählen.','V tomto kole zbývá '+round.available+' různých otázek. Počet byl upraven. Zkus to znovu.'));
+      const valid=api.examCount(round,requested);
+      if(valid!==requested){
+       wanted=valid;updateAvailability();quantity.value=range.value=String(valid);throw Error(bi('Auf '+valid+' Aufgaben angepasst. Grammatik-Tabellen enthalten immer 18 auszufüllende Felder. Bitte erneut auswählen.','Počet upraven na '+valid+' úloh. Tabulka gramatiky má vždy 18 polí k doplnění. Zkus to znovu.'));
       }
       const tasks=api.mixedSelection(groups,requested,Math.random,history.questions);
-      if(tasks.length!==Number(range.value))throw Error('Die gewünschte Anzahl unterschiedlicher Aufgaben ist nicht verfügbar.');
+      if(tasks.length!==requested)throw Error('Die gewünschte Anzahl unterschiedlicher Aufgaben ist nicht verfügbar.');
       packet={tasks,requestId:crypto.randomUUID(),printed,exam:true,historyVersion:history.version};
      }
      const {tasks,requestId}=packet;
@@ -428,9 +430,10 @@
    if(grid){
     area.append(el('h3',grid.title));
     const wrap=el('div',undefined,'ferilo-mix-table'),table=el('table'),head=el('tr');
-    head.append(el('th','Person'));for(const col of grid.columns)head.append(el('th',col.de+'\n'+col.cz));table.append(head);
+    const bilingual=(tag,de,cz)=>{const cell=el(tag);cell.append(el('div',de),el('div',cz));return cell;};
+    head.append(bilingual('th','Person','Osoba'));for(const col of grid.columns)head.append(bilingual('th',col.de,col.cz));table.append(head);
     grid.rows.forEach((r,ri)=>{
-     const tr=el('tr');tr.append(el('th',r.de+'\n'+r.cz));
+     const tr=el('tr');tr.append(bilingual('th',r.de,r.cz));
      r.forms.forEach((form,ci)=>{
       const i=unit.findIndex(x=>x.gridRow===ri&&x.gridCol===ci),cell=el('td');
       if(i<0)cell.textContent=form;

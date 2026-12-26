@@ -49,6 +49,10 @@
    if(group.signature!==signature||group.cells.has(key))fail();
    group.cells.set(key,{task,index});
   }
+  for(const {grid,cells} of groups.values())if(grid.hints){
+   if(grid.columns.length!==3||grid.rows.length!==7||grid.hints.length!==3||new Set(grid.hints).size!==3||grid.hints.some(r=>!Number.isInteger(r)||r<0||r>=7)||cells.size!==18)fail();
+   for(let c=0;c<3;c++)for(let r=0;r<7;r++)if(cells.has(r+':'+c)===(grid.hints[c]===r))fail();
+  }
   return groups;
  }
  const makeCanvas=()=>{const c=document.createElement('canvas');c.width=Math.round(W*S);c.height=Math.round(H*S);return c;};

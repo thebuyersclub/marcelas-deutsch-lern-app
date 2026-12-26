@@ -72,6 +72,23 @@
     cancel.onclick=dismiss;dialog.addEventListener('cancel',e=>{e.preventDefault();if(!running)dismiss();});
     try{if(typeof dialog.showModal!=='function')throw Error('Modal unavailable');dialog.showModal();}
     catch(_){dialog.setAttribute('open','');dialog.style.cssText+=';position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:25000;';for(const node of Array.from(document.body.children||[])){if(node!==dialog&&!node.inert){node.inert=true;locked.push(node);}}}
+    const reasons=new Map([
+      ['Bitte erneut anmelden.','Přihlas se prosím znovu.'],
+      ['Abmeldung wird bereits vorbereitet.','Odhlášení už probíhá.'],
+      ['Die lokale Sicherung ist nicht lesbar.','Místní zálohu nelze přečíst.'],
+      ['Lokale Sicherung gehört nicht eindeutig zum aktuellen Konto.','Místní zálohu nelze jednoznačně přiřadit k účtu.'],
+      ['Konto oder Sitzung hat sich geändert.','Účet nebo relace se změnily.'],
+      ['Lernstand ist noch nicht sicher gespeichert.','Uložení pokroku zatím nebylo potvrzeno.'],
+      ['Andere lokale Lernstände sind noch nicht abgeglichen.','Zbývá sladit pokrok z jiné relace.'],
+      ['Es gibt noch nicht bestätigte lokale Änderungen.','Některé místní změny ještě nejsou potvrzené.'],
+      ['Es gibt neue lokale Änderungen.','Na zařízení jsou nové změny.'],
+      ['Lernstand hat sich während der Prüfung geändert.','Pokrok se během kontroly změnil.'],
+      ['Cloud-Bestätigung des Lernstands fehlt.','Chybí potvrzení uloženého pokroku.'],
+      ['Cloud-Lernstand fehlt.','Na serveru chybí uložený pokrok.'],
+      ['Der lokale Speicher ist nicht verfügbar.','Místní úložiště není dostupné.'],
+      ['Lernstand konnte nicht abschließend online bestätigt werden.','Pokrok se nepodařilo ověřit na serveru.'],
+      ['Lernstand hat sich geändert. Bitte nochmals abgleichen.','Pokrok se změnil. Zkus to znovu.']
+    ]);
     async function run(){
       if(running||signOutDialog!==dialog)return;
       running=true;retry.hidden=true;cancel.hidden=true;
@@ -79,17 +96,23 @@
       try{
         if(session!==owner)throw Error('Konto gewechselt.');
         window.stopTimer?.();
-        const result=await window.marcelaData?.prepareSignOut?.();
-        if(session!==owner||!result?.ok)throw Error('Abgleich nicht bestätigt.');
+        let result=await window.marcelaData?.prepareSignOut?.();
+        if(session===owner&&!result?.ok&&['Es gibt neue lokale Änderungen.','Lernstand hat sich während der Prüfung geändert.','Lernstand ist noch nicht sicher gespeichert.','Lernstand konnte nicht abschließend online bestätigt werden.'].includes(result?.reason)){
+          status.textContent='Ferilo prüft den Lernstand erneut … / Ferilo znovu kontroluje pokrok …';
+          await new Promise(resolve=>setTimeout(resolve,750));
+          if(session===owner)result=await window.marcelaData.prepareSignOut();
+        }
+        if(session!==owner||!result?.ok)throw Error(session===owner?result?.reason:'Konto oder Sitzung hat sich geändert.');
         // Synchronous cleanup: the data layer checks the same account, exact
         // revision, no newer pending journal, and only its confirmed snapshot.
         const cleared=window.marcelaData.clearSignOutCache();
-        if(session!==owner||!cleared?.ok)throw Error('Zwischenspeicher nicht bestätigt.');
+        if(session!==owner||!cleared?.ok)throw Error(cleared?.reason);
         status.textContent='Lernstand gesichert. Ferilo wird aktuell neu geladen. / Pokrok uložen. Ferilo se načte znovu.';
         await signOut(true,true);
-      }catch(_){
+      }catch(error){
         window.marcelaData?.cancelSignOut?.();
-        status.textContent='Der Server hat den vollständigen Lernstand noch nicht bestätigt. Du bleibst angemeldet; ungesicherte Lerndaten werden nicht gelöscht. Bitte prüfe die Verbindung. / Server ještě nepotvrdil úplný pokrok. Zůstáváš přihlášený; neuložená data se nesmažou. Zkontroluj připojení.';
+        const reason=reasons.has(error?.message)?error.message:null;
+        status.textContent=(reason||'Die Abmeldung konnte nicht abgeschlossen werden.')+' Du bleibst angemeldet. Bitte lösche keine App-Daten. / '+(reasons.get(reason)||'Odhlášení se nezdařilo.')+' Zůstáváš přihlášený. Nemaž data aplikace.';
         retry.hidden=false;cancel.hidden=false;
       }finally{running=false;}
     }

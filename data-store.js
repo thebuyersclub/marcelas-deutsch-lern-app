@@ -390,6 +390,34 @@
     }
     signOut=null;
   }
+  // A legacy or interrupted journal can outlive a successful save. Resolve
+  // only an exact, same-account duplicate against a fresh server response.
+  async function confirmDuplicateJournals(t){
+    if(config.provider!=='supabase'||!signOutOwner(t)||dirty||memoryPending||draining||conflicted)return;
+    const prefix=t.storageKey+'_pending', candidates=[];
+    for(let i=0;i<localStorage.length;i++){
+      const key=localStorage.key(i);
+      if(key!==prefix&&!key?.startsWith(prefix+'_'))continue;
+      const raw=localStorage.getItem(key);
+      let p;try{p=JSON.parse(raw);}catch(_){continue;}
+      if(p?.owner!==t.owner||!p.progress?.stats||typeof p.progress.stats!=='object'||
+         (p.chapters!=null&&(!Array.isArray(p.chapters)||p.chapters.length))||
+         (key!==prefix&&(!p.progressClient||key!==prefix+'_'+p.progressClient)))continue;
+      if(p.progressSequence==null&&p.progressBase&&canonical(p.progressBase)!==canonical(p.progress))continue;
+      if(canonical(p.progress)!==canonical(progressOf(_cache)))continue;
+      candidates.push({key,raw,p});
+    }
+    if(!candidates.length)return;
+    const doc=await request('/progress/'+encodeURIComponent(t.owner),{progressClient:t.client,verify:true},true);
+    if(!doc||!signOutOwner(t)||dirty||memoryPending||draining||conflicted)return;
+    const remote=JSON.parse(doc.fields.data.stringValue),confirmed=canonical(progressOf(remote));
+    if(confirmed!==canonical(progressOf(_cache)))return;
+    for(const {key,raw,p} of candidates){
+      if(p.progressSequence!=null&&(!p.progressClient||!Number.isSafeInteger(p.progressSequence)||
+         !(remote._sync?.[p.progressClient]?.sequence>=p.progressSequence)))continue;
+      if(confirmed===canonical(p.progress)&&localStorage.getItem(key)===raw)clearPending(key);
+    }
+  }
   async function prepareSignOut(){
     const owner=user()?.uid;
     if(!owner||!user()?.verified||accountId!==owner||!progressClient)return logoutFailure('Bitte erneut anmelden.');
@@ -397,10 +425,15 @@
     const t={owner,storageKey:LS_KEY,client:progressClient,phase:'preparing'};signOut=t;
     const fail=reason=>{if(signOut===t)signOut=null;return logoutFailure(reason);};
     try{
+      if(pendingForSignOut(t))await confirmDuplicateJournals(t);
       // A malformed or foreign current-tab journal cannot be safely replaced
       // by the final save; leave it intact and require a verified retry.
       const raw=localStorage.getItem(pendingKey());
-      if(raw){const p=JSON.parse(raw);if(!p||p.owner!==owner||p.progressClient!==t.client)return fail('Lokale Sicherung gehört nicht eindeutig zum aktuellen Konto.');}
+      if(raw){let p;try{p=JSON.parse(raw);}catch(_){return fail('Die lokale Sicherung ist nicht lesbar.');}if(!p||p.owner!==owner||p.progressClient!==t.client)return fail('Lokale Sicherung gehört nicht eindeutig zum aktuellen Konto.');}
+      // A home flush may have started before stopTimer queued the final seconds.
+      if(homeSync?.owner===owner)await homeSync.promise;
+      await saving;
+      if(!signOutOwner(t))return fail('Konto oder Sitzung hat sich geändert.');
       if(!await syncHome()||!signOutOwner(t)||dirty||conflicted||memoryPending||draining)return fail('Lernstand ist noch nicht sicher gespeichert.');
       // Recover only known same-account journals. This also verifies their own
       // remote acknowledgement before deletion while the logout gate is active.
@@ -421,7 +454,10 @@
       t.phase='ready';t.revision=revision;t.signature=signature;t.sequence=progressAckSequence;
       try{const raw=localStorage.getItem(t.storageKey);if(raw&&canonical(JSON.parse(raw))===canonical(_cache))t.cacheRaw=raw;}catch(_){}
       return {ok:true};
-    }catch(_){return fail('Lernstand konnte nicht abschließend online bestätigt werden.');}
+    }catch(e){
+      if(e?.name==='SecurityError'||e?.name==='QuotaExceededError')return fail('Der lokale Speicher ist nicht verfügbar.');
+      return fail('Lernstand konnte nicht abschließend online bestätigt werden.');
+    }
   }
   function clearSignOutCache(){
     const t=signOut;

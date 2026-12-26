@@ -357,7 +357,7 @@
       if(JSON.stringify(progressOf(_cache))!==progressSignature)return save(_cache);
       return true;
     })().catch(()=>{
-      if(user()?.uid===owner&&accountId===owner)status('Lernstand noch nicht online gespeichert. Foxly versucht es erneut.',true);
+      if(user()?.uid===owner&&accountId===owner)status('Lernstand noch nicht online gespeichert. Ferilo versucht es erneut.',true);
       return false;
     });
     const entry={owner,promise:task};homeSync=entry;
@@ -543,7 +543,7 @@
       clearRefreshWarning('content');
     }catch(_){
       if(user()?.uid===uid&&accountId===uid&&!dirty&&!conflicted&&revision===localRevision){
-        const message=rendering?'Anzeige konnte nicht aktualisiert werden. Foxly versucht es erneut.':'Lerninhalte konnten nicht aktualisiert werden. Foxly versucht es erneut.';
+        const message=rendering?'Anzeige konnte nicht aktualisiert werden. Ferilo versucht es erneut.':'Lerninhalte konnten nicht aktualisiert werden. Ferilo versucht es erneut.';
         if(status(message,true))refreshWarning={message,kind:'content'};
       }
     }finally{readingContent=false;}
@@ -572,7 +572,7 @@
         if(Number(seconds)>Number(personal.stats?.[day]||0)){
           const reset=personal.resets?.[day],prior=_cache.resets?.[day];
           if(!reset?.id||reset.id===prior?.id||!(reset.ts>(prior?.ts||0))){
-            status('Abweichende Lernzeit. Foxly behält den lokalen Stand und prüft erneut.',true);
+            status('Abweichende Lernzeit. Ferilo behält den lokalen Stand und prüft erneut.',true);
             return;
           }
         }
@@ -588,7 +588,7 @@
       clearRefreshWarning();
     }catch(_){
       if(active()&&!dirty){
-        const message='Lernstand noch nicht abgeglichen. Foxly versucht es erneut.';
+        const message='Lernstand noch nicht abgeglichen. Ferilo versucht es erneut.';
         if(status(message,true))refreshWarning={message,kind:'personal'};
       }
     }finally{syncing=false;}

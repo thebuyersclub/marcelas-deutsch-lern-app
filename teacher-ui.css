@@ -281,7 +281,7 @@ body:has(#teacher-view.active) > #marcela-signout { display: none; }
 .foxly-competence-close { width: 100%; margin-top: .5rem; }
 
 
-/* Foxly-Unterricht */
+/* Ferilo-Unterricht */
 #teacher-view.active {
  --paper:light-dark(#fffdf6,#302b25); --sand:light-dark(#fff6e5,#282420);
  --edge:light-dark(#ebc590,#665139); --sea:light-dark(#176e69,#8ae1cd);
@@ -350,7 +350,7 @@ body:has(#teacher-view.active) > #marcela-signout { display: none; }
  padding-left:clamp(52px,16vw,76px);min-height:60px;font-size:1.05em;line-height:1.28;font-weight:900;
  background:var(--foxly-mascot-image) left top/auto clamp(48px,14vw,62px) no-repeat;
 }
-.foxly-coach>p:first-child::before{content:"Foxly";display:block;color:var(--rust);font-size:14px;margin-bottom:4px}
+.foxly-coach>p:first-child::before{content:"Ferilo";display:block;color:var(--rust);font-size:14px;margin-bottom:4px}
 #teacher-view.active .foxly-prompt{border-top:1px solid var(--edge);padding-top:10px;margin-top:10px}
 #teacher-view.active .foxly-feedback{
  margin-top:12px;max-width:100%;width:100%;padding-top:25px;border-color:light-dark(#97bf73,#59764b);

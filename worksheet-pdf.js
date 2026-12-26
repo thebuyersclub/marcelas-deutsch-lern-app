@@ -6,7 +6,7 @@
   const chunks=[],offsets=[0];let cursor=0;
   const push=b=>{if(typeof b==='string')b=ascii(b);chunks.push(b);cursor+=b.length;};
   const object=(n,body,bytes)=>{offsets[n]=cursor;push(n+' 0 obj\n'+body);if(bytes){push('\nstream\n');push(bytes);push('\nendstream');}push('\nendobj\n');};
-  push('%PDF-1.4\n% Foxly\n');object(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  push('%PDF-1.4\n% Ferilo\n');object(1,'<< /Type /Catalog /Pages 2 0 R >>');
   object(2,'<< /Type /Pages /Count '+images.length+' /Kids ['+images.map((_,i)=>`${3+3*i} 0 R`).join(' ')+'] >>');
   images.forEach((im,i)=>{const page=3+i*3,img=page+1,stream=page+2;
    object(page,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im ${img} 0 R >> >> /Contents ${stream} 0 R >>`);
@@ -59,9 +59,9 @@
   const font=(size,bold=false)=>{ctx.font=(bold?'bold ':'')+size+'px Arial, sans-serif';};
   const rule=(x1,y1,x2,y2)=>{ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();};
   const write=(value,x,top,size=11,bold=false,max=W-2*M)=>{font(size,bold);const lines=wrap(ctx,value,max);lines.forEach((l,i)=>ctx.fillText(l,x,top+i*(size+3)));return lines.length*(size+3);};
-  function finish(){if(!canvas)return;rule(M,H-38,W-M,H-38);write('FOXLY · Deutsch lernen | Seite '+page,M,H-23,9);pages.push(image(canvas,quality));canvas=null;}
+  function finish(){if(!canvas)return;rule(M,H-38,W-M,H-38);write('FERILO · Deutsch lernen | Seite '+page,M,H-23,9);pages.push(image(canvas,quality));canvas=null;}
   function start(){if(canvas)finish();page++;canvas=canvasFactory();ctx=canvas.getContext('2d');ctx.scale(canvas.width/W,canvas.height/H);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle='#000';ctx.strokeStyle='#000';ctx.textBaseline='alphabetic';
-   write('FOXLY',M,49,22,true);write(solutions?'Lösungsblatt / Řešení':'Übungsblatt / Pracovní list',M,73,17,true);let yy=94;yy+=write(chapter,M,yy,11,true);yy+=write('Arbeitsblattcode: '+code+' · '+tasks.length+' Aufgaben',M,yy+3,12,true);yy+=write(solutions?(legacy?'Markiere falsche Nummern. Hänge ihre F2-Codes mit + an den Arbeitsblattcode.':'Markiere die falschen Aufgaben. Gib Arbeitsblattcode und Fehlercodes ein, z. B. '+code+':A03,A08 (Beispiel).'):'Bearbeite die Aufgaben. Prüfe danach mit dem separaten Lösungsblatt.',M,yy+4,10);y=yy+12;rule(M,y,W-M,y);y+=17;
+   write('FERILO',M,49,22,true);write(solutions?'Lösungsblatt / Řešení':'Übungsblatt / Pracovní list',M,73,17,true);let yy=94;yy+=write(chapter,M,yy,11,true);yy+=write('Arbeitsblattcode: '+code+' · '+tasks.length+' Aufgaben',M,yy+3,12,true);yy+=write(solutions?(legacy?'Markiere falsche Nummern. Hänge ihre F2-Codes mit + an den Arbeitsblattcode.':'Markiere die falschen Aufgaben. Gib Arbeitsblattcode und Fehlercodes ein, z. B. '+code+':A03,A08 (Beispiel).'):'Bearbeite die Aufgaben. Prüfe danach mit dem separaten Lösungsblatt.',M,yy+4,10);y=yy+12;rule(M,y,W-M,y);y+=17;
   }
   const groups=printGrids(tasks);
   // One complete A4 grid for each group, with the original task positions as
@@ -134,7 +134,7 @@
    else for(let j=0;j<lines;j++){rule(M+12,y+11,W-M,y+11);y+=21;}
    y+=10;
   });
-  if(solutions){const note=legacy?'Arbeitsblatt fertig? Öffne Meine Fehler üben → dieses Kapitel. Gib den FW1-Code ein, hänge bei Fehlern ihre F2-Codes mit + an und drücke Fertig. Es zählt eine Minute je Aufgabe; gleiche Codes werden nicht erneut angerechnet.':'Arbeitsblatt fertig? Öffne Meine Fehler üben → dieses Kapitel. Gib '+code+' und die dreistelligen Codes falscher Aufgaben ein (z. B. '+code+':A03,A08). Die Hilfe (?) in Foxly erklärt auch fehlerfreie Blätter. Mit Fertig wird das Arbeitsblatt einmalig abgeschlossen.';font(10);if(y+wrap(ctx,note,W-2*M).length*13+28>H-55)start();rule(M,y,W-M,y);write(note,M,y+16,10,true);}
+  if(solutions){const note=legacy?'Arbeitsblatt fertig? Öffne Meine Fehler üben → dieses Kapitel. Gib den FW1-Code ein, hänge bei Fehlern ihre F2-Codes mit + an und drücke Fertig. Es zählt eine Minute je Aufgabe; gleiche Codes werden nicht erneut angerechnet.':'Arbeitsblatt fertig? Öffne Meine Fehler üben → dieses Kapitel. Gib '+code+' und die dreistelligen Codes falscher Aufgaben ein (z. B. '+code+':A03,A08). Die Hilfe (?) in Ferilo erklärt auch fehlerfreie Blätter. Mit Fertig wird das Arbeitsblatt einmalig abgeschlossen.';font(10);if(y+wrap(ctx,note,W-2*M).length*13+28>H-55)start();rule(M,y,W-M,y);write(note,M,y+16,10,true);}
   finish();return {bytes:buildPDF(pages),pageCount:pages.length};
  }
  const api={buildPDF,render};if(typeof module==='object')module.exports=api;else root.foxlyWorksheetPDF=api;

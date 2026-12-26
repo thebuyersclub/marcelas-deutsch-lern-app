@@ -85,7 +85,7 @@
         // revision, no newer pending journal, and only its confirmed snapshot.
         const cleared=window.marcelaData.clearSignOutCache();
         if(session!==owner||!cleared?.ok)throw Error('Zwischenspeicher nicht bestätigt.');
-        status.textContent='Lernstand gesichert. Foxly wird aktuell neu geladen. / Pokrok uložen. Foxly se načte znovu.';
+        status.textContent='Lernstand gesichert. Ferilo wird aktuell neu geladen. / Pokrok uložen. Ferilo se načte znovu.';
         await signOut(true,true);
       }catch(_){
         window.marcelaData?.cancelSignOut?.();

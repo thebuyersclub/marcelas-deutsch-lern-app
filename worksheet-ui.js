@@ -129,9 +129,9 @@
      message.textContent+=' '+bi(recorded+' '+(recorded===1?'Aufgabe':'Aufgaben')+' zum Fehlertraining vorgemerkt.','K procvičování chyb připraveno: '+recorded+' úloh.');
     }
     input.value='';
-    const question=el('strong',parsed.errors.length?bi('Möchtest du diese Fehler jetzt mit Foxly üben?','Chceš si teď tyto chyby procvičit s Foxlym?'):bi('Möchtest du jetzt mit Foxly weiterlernen?','Chceš teď pokračovat v učení s Foxlym?'));
+    const question=el('strong',parsed.errors.length?bi('Möchtest du diese Fehler jetzt mit Ferilo üben?','Chceš si teď tyto chyby procvičit s Ferilem?'):bi('Möchtest du jetzt mit Ferilo weiterlernen?','Chceš teď pokračovat v učení s Ferilem?'));
     const actions=el('div',undefined,'foxly-complete-actions');
-    const yes=el('button',bi('Mit Foxly üben','Procvičit s Foxlym'),'foxly-complete-yes');yes.type='button';yes.onclick=()=>{if(!guard(id,token))return;if(parsed.errors.length)window.marcelaTeacher.reviewPaperCodes(parsed.errors.join('+'));else window.marcelaTeacher.open();};
+    const yes=el('button',bi('Mit Ferilo üben','Procvičit s Ferilem'),'foxly-complete-yes');yes.type='button';yes.onclick=()=>{if(!guard(id,token))return;if(parsed.errors.length)window.marcelaTeacher.reviewPaperCodes(parsed.errors.join('+'));else window.marcelaTeacher.open();};
     const later=el('button',bi('Später','Později'),'foxly-complete-later');later.type='button';later.onclick=()=>follow.replaceChildren();actions.append(yes,later);follow.append(question,actions);
    }catch(error){if(guard(id,token)){const detail=errorCaption(error,'Arbeitsblatt konnte nicht abgeschlossen werden.','Pracovní list se nepodařilo dokončit.');message.textContent=creditedReceipt?bi('Lernzeit wurde verarbeitet. Bitte Fehlertraining nach der Synchronisierung prüfen.','Čas byl zpracován. Po synchronizaci zkontroluj procvičování chyb.')+' '+detail:detail;}}
    finally{working=false;if(guard(id,token)){input.disabled=false;done.disabled=!input.value.trim();}}
@@ -177,7 +177,7 @@
  function b64(bytes){let text='';for(let i=0;i<bytes.length;i+=0x4000)text+=String.fromCharCode(...bytes.slice(i,i+0x4000));return btoa(text);}
  function showFiles(body,sheet,id,token){
   body.replaceChildren();body.append(el('h3',bi('Arbeitsblatt '+sheet.code,'Pracovní list '+sheet.code)));
-  const files=[['Foxly-Aufgaben.pdf',sheet.questions],['Foxly-Loesungen.pdf',sheet.solutions]];
+  const files=[['Ferilo-Aufgaben.pdf',sheet.questions],['Ferilo-Loesungen.pdf',sheet.solutions]];
   for(const [name,bytes] of files){const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));urls.push(url);const a=el('a',bi(name+' herunterladen',name.includes('Aufgaben')?'Stáhnout úlohy (PDF)':'Stáhnout řešení (PDF)'),'teacher-button secondary');a.href=url;a.download=name;body.append(a);}
   const message=el('p');message.setAttribute('role','status');let confirming=false;const send=btn(bi('Per E-Mail senden','Odeslat e-mailem'),async()=>{
    if(!guard(id,token)||confirming)return;send.disabled=true;message.textContent=bi('Empfänger prüfen …','Ověřuje se příjemce …');try{const preview=await mail({operation:'preview'},id);if(!guard(id,token))return;if(preview.status!=='ready'||!preview.recipient){message.textContent=bi('E-Mail-Versand nicht verfügbar. Beide PDFs bleiben zum Download bereit.','Odesílání e-mailem není dostupné. Obě PDF si můžeš stáhnout.');return;}

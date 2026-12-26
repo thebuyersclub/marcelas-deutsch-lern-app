@@ -1,5 +1,6 @@
 /* Persönlicher Unterricht: Antworten werden ausschließlich am Server bewertet. */
 (function(){'use strict';
+ const examLabel=type=>String(type||'Prüfung').replace(/^Foxly · /,'Ferilo · ');
  let view=null,owner=null,busy=false,generation=0,controller=null,audio=null,audioURL=null,speechGeneration=0,speechEnd=null,tick=null,lastTick=0,checkingState=false;
  let profileDialog=null,paperDialog=null,paperActive=false;
  let pendingAudio=false,pronunciationClip=null,pronunciationMessage='';
@@ -57,7 +58,7 @@
     if(paperDialog!==dialog)return;
     tasks=result.tasks;index=0;attempt=0;renderTask();
    }));start.disabled=false;
-   body.append(node('p','Gib die F2-Lerncodes vom Lösungsblatt ein, getrennt durch +, Leerzeichen oder Komma. Auch die bisherigen Kapitelcodes (K1:P2-03+P3-05) funktionieren weiterhin. Foxly zeigt dir zwei Übungen pro Thema. Die Papierprüfung wird nicht bewertet oder gespeichert; nur die tatsächliche Übungszeit zählt zum Tagesziel.'),node('p','Zadej kódy chyb z papírového testu. Foxly ti nabídne dvě cílené úlohy pro každý kód.'),label,start);
+   body.append(node('p','Gib die F2-Lerncodes vom Lösungsblatt ein, getrennt durch +, Leerzeichen oder Komma. Auch die bisherigen Kapitelcodes (K1:P2-03+P3-05) funktionieren weiterhin. Ferilo zeigt dir zwei Übungen pro Thema. Die Papierprüfung wird nicht bewertet oder gespeichert; nur die tatsächliche Übungszeit zählt zum Tagesziel.'),node('p','Zadej kódy chyb z papírového testu. Ferilo ti nabídne dvě cílené úlohy pro každý kód.'),label,start);
    if(initial)queueMicrotask(()=>{if(paperDialog===dialog)void start.onclick();});
   };
   const advance=()=>{index++;attempt=0;renderTask();};
@@ -169,7 +170,7 @@
   dialog.append(node('h2','Letzte Prüfungen'));
   for(const result of resultsForHome(studyRecords)){
    const item=node('section');
-   item.append(node('h3',(result.type||'Prüfung')+' · '+result.score+'/'+result.total),
+   item.append(node('h3',examLabel(result.type)+' · '+result.score+'/'+result.total),
     node('p',result.chapterName+(result.ts?' · '+new Date(result.ts).toLocaleString('de-AT'):'') ));
    if(result.modules)item.append(resultDetails(result));
    dialog.append(item);
@@ -297,7 +298,7 @@
  function renderExam(box,composer){
   const exam=view.exam;
   if(!exam){
-   box.append(node('h2',examResult.type),node('p',examResult.chapterName+' · '+examResult.score+' %'),resultDetails(examResult));
+   box.append(node('h2',examLabel(examResult.type)),node('p',examResult.chapterName+' · '+examResult.score+' %'),resultDetails(examResult));
    if(pronunciationMessage)box.append(node('p',pronunciationMessage));
    if(pronunciationClip){
     composer.append(node('p','Volitelné: krátkou část nahrávky vyhodnotí OpenAI. Výsledek zkoušky se tím nemění.'),
@@ -832,7 +833,7 @@
   back.textContent=translating?'Zurück':'Start';
   back.setAttribute('aria-label',translating?'Zurück zum Kurs':'Start');
   document.getElementById('foxly-score').textContent=translating||view?.exam||examResult?'':view?.score==null?'— %':view.score+' %';
-  document.getElementById('foxly-title').textContent=view?.exam||examResult?'Foxly · Prüfung':translating?'Übersetzer / Překlad':'Lernen mit Foxly!';
+  document.getElementById('foxly-title').textContent=view?.exam||examResult?'Ferilo · Prüfung':translating?'Übersetzer / Překlad':'Lernen mit Ferilo!';
  }
  function render(){
   const box=content(),composer=document.getElementById('foxly-composer');

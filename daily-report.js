@@ -4,7 +4,7 @@
   clock:'Uhrzeiten',vocabulary:'Vokabeln',grammar:'Grammatik',grammar_table:'Grammatiktabellen',
   writing:'Schreiben auf Deutsch',word_order:'Satzbau',sentence_order:'Satzreihenfolge',
   gap:'Lückentexte',question:'Frage und Antwort',recognition:'Antworten auswählen',
-  self_report:'Karteikarten und Wiederholung',foxly:'Foxly-Übungen'
+  self_report:'Karteikarten und Wiederholung',foxly:'Ferilo-Übungen'
  };
  const list=new Intl.ListFormat('de-AT',{style:'long',type:'conjunction'});
  const vienna=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'});
@@ -113,7 +113,7 @@
   if(pending||!root.MARCELA_CONFIG?.teacherEndpoint||root.navigator.onLine===false)return;
   requestedAt=clock();const account=key,controller=new AbortController();pending=controller;
   const timeout=root.setTimeout(()=>controller.abort(),9000);
-  statusText=remote?'':'Foxly-Ergebnisse werden geladen …';
+  statusText=remote?'':'Ferilo-Ergebnisse werden geladen …';
   (async()=>{
    try{
     const headers=await root.marcelaAuth.headers();
@@ -124,7 +124,7 @@
     const data=await response.json();
     if(!Object.hasOwn(data,'dailyProgress'))throw Error('dailyProgress');
     if(account===key&&pending===controller){remote=data.dailyProgress||{groups:[]};statusText='';}
-   }catch(_){if(account===key&&pending===controller)statusText=remote?'':'Foxly-Ergebnisse sind gerade nicht verfügbar.';}
+   }catch(_){if(account===key&&pending===controller)statusText=remote?'':'Ferilo-Ergebnisse sind gerade nicht verfügbar.';}
    finally{root.clearTimeout(timeout);if(pending===controller){pending=null;update();}}
   })();
  }
@@ -153,7 +153,7 @@
   const lines=build({day,seconds,goal,ledger:data.learningEvidence,chapters:data.chapters,foxly:remote});
   const signature=JSON.stringify(lines);
   if(signature!==previous){content.replaceChildren(...lines.map(text=>node('p',text)));previous=signature;}
-  const requiredWarning=root.navigator.onLine===false&&!remote?'Offline: Foxly-Ergebnisse sind noch nicht geladen.':statusText;
+  const requiredWarning=root.navigator.onLine===false&&!remote?'Offline: Ferilo-Ergebnisse sind noch nicht geladen.':statusText;
   if(status.textContent!==requiredWarning)status.textContent=requiredWarning;
  }
  close.onclick=()=>{panel.hidden=true;};

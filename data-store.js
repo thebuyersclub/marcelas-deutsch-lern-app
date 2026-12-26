@@ -19,8 +19,9 @@
   const user=()=>window.marcelaAuth.user();
   const pendingKey=()=>LS_KEY+'_pending'+(progressClient?'_'+progressClient:'');
   const signOutActive=()=>!!signOut&&signOut.owner===accountId&&signOut.owner===user()?.uid&&signOut.storageKey===LS_KEY;
-  const snapshotLocal=snapshot=>{const {studyMemory:_memory,...rest}=snapshot.progress;return rest;};
-  const matchesAck=(personal,snapshot)=>{const a=personal?._sync?.[snapshot.progressClient];return a?.sequence===snapshot.progressSequence&&canonical(a.local)===canonical(snapshotLocal(snapshot));};
+  const compactLocal=({studyMemory,learningEvidence,_migration,...rest})=>rest;
+  const snapshotLocal=snapshot=>compactLocal(snapshot.progress);
+  const matchesAck=(personal,snapshot)=>{const a=personal?._sync?.[snapshot.progressClient];return a?.sequence===snapshot.progressSequence&&canonical(compactLocal(a.local))===canonical(snapshotLocal(snapshot));};
   function rememberAck(snapshot){ackWitness={client:snapshot.progressClient,sequence:snapshot.progressSequence,local:canonical(snapshotLocal(snapshot))};}
   function rememberRemoteAck(personal){const a=personal?._sync?.[progressClient];ackWitness=a?{client:progressClient,sequence:a.sequence,local:canonical(a.local)}:null;}
   function progressClientForTab(){
@@ -116,7 +117,7 @@
   async function persistProgress(snapshot,recovering=false){
     for(let attempt=0;attempt<4;attempt++){
       if(user()?.uid!==snapshot.owner)throw new Error('Das Lernkonto wurde gewechselt.');
-      const path='/progress/'+encodeURIComponent(snapshot.owner),doc=await request(path,{},true);
+      const path='/progress/'+encodeURIComponent(snapshot.owner),doc=await request(path,{progressClient:snapshot.progressClient},true);
       if(user()?.uid!==snapshot.owner)throw new Error('Das Lernkonto wurde gewechselt.');
       const remote=doc?JSON.parse(doc.fields?.data?.stringValue||'{}'):{};
       const previous=remote._sync?.[snapshot.progressClient];
@@ -138,14 +139,14 @@
       const merged=mergeProgress(remote,baseline||{},snapshot.progress);
       // The monotonic study summary is merged independently, so it need not
       // be duplicated in every device's acknowledged progress snapshot.
-      const {studyMemory:_memory,...baselineProgress}=snapshot.progress;
+      const baselineProgress=snapshotLocal(snapshot);
       merged._sync={...(remote._sync||{}),[snapshot.progressClient]:{sequence:snapshot.progressSequence,local:baselineProgress}};
       const condition=doc?'currentDocument.updateTime='+encodeURIComponent(doc.updateTime):'currentDocument.exists=false';
       try{
-        await request(path+'?'+condition,{method:'PATCH',body:JSON.stringify({fields:{data:{stringValue:JSON.stringify(merged)},syncVersion:{integerValue:'2'}}})});
+        await request(path+'?'+condition,{method:'PATCH',progressClient:snapshot.progressClient,body:JSON.stringify({fields:{data:{stringValue:JSON.stringify(merged)},syncVersion:{integerValue:'2'}}})});
         if(user()?.uid!==snapshot.owner||accountId!==snapshot.owner)throw new Error('Das Lernkonto wurde gewechselt.');
         if(signOutActive()){
-          const check=await request(path,{},true);
+          const check=await request(path,{progressClient:snapshot.progressClient,verify:true},true);
           if(user()?.uid!==snapshot.owner||accountId!==snapshot.owner||!check||!matchesAck(JSON.parse(check.fields?.data?.stringValue||'{}'),snapshot))
             throw new Error('Lernstand konnte nicht bestätigt werden.');
         }
@@ -221,7 +222,7 @@
     const recovered=await recoverOtherTabs(uid);
     if(user()?.uid!==uid)throw new Error('Konto gewechselt');
     const additions=await listAdditions();
-    const [remote,progress]=await Promise.all([getBase(),request('/progress/'+encodeURIComponent(uid),{},true)]);
+    const [remote,progress]=await Promise.all([getBase(),request('/progress/'+encodeURIComponent(uid),{progressClient},true)]);
     baseVersion=remote.doc?.updateTime||null;baseSignature=JSON.stringify(remote.chapters);
     let personal=progress?JSON.parse(progress.fields?.data?.stringValue||'{}'):{};
     progressAck=clone(progressOf(personal));progressAckSequence=personal._sync?.[progressClient]?.sequence||0;rememberRemoteAck(personal);
@@ -407,7 +408,7 @@
       if(!signOutOwner(t)||dirty||conflicted||memoryPending||draining||pendingForSignOut(t))return fail('Es gibt noch nicht bestätigte lokale Änderungen.');
       const revision=localRevision,signature=JSON.stringify(progressOf(_cache));
       if(signature!==progressSignature)return fail('Es gibt neue lokale Änderungen.');
-      const doc=await request('/progress/'+encodeURIComponent(owner),{},true);
+      const doc=await request('/progress/'+encodeURIComponent(owner),{progressClient,verify:true},true);
       if(!signOutOwner(t)||dirty||conflicted||memoryPending||draining||localRevision!==revision||signature!==JSON.stringify(progressOf(_cache))||pendingForSignOut(t))return fail('Lernstand hat sich während der Prüfung geändert.');
       const remote=doc?JSON.parse(doc.fields?.data?.stringValue||'{}'):null;
       if(progressAckSequence>0){const a=remote?._sync?.[t.client];
@@ -559,7 +560,7 @@
       const revision=localRevision;
       if(retryRecovery)await recoverOtherTabs(uid);
       if(!active()||dirty||revision!==localRevision)return;
-      const doc=await request('/progress/'+encodeURIComponent(uid),{},true);
+      const doc=await request('/progress/'+encodeURIComponent(uid),{progressClient},true);
       if(!active()||dirty||revision!==localRevision||conflicted)return;
       if(JSON.stringify(progressOf(_cache))!==progressSignature){await save(_cache);return;}
       if(!doc){

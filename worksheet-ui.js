@@ -12,7 +12,7 @@
  const countCaption=n=>n?bi(n+' offene '+(n===1?'Frage':'Fragen'),n+' '+(n===1?'otázka k procvičení':n>=2&&n<=4?'otázky k procvičení':'otázek k procvičení')):bi('Keine offenen Fehler','Žádné chyby k procvičení');
  window.foxlyWorksheetLabels=Object.freeze({lessonCaption,chapterCaption,focusCaption,countCaption});
  function errorCaption(error,defaultDe,defaultCz){const msg=String(error?.message||'');const count=msg.match(/nur (\d+) verschiedene Aufgaben/);if(count)return bi(msg,'V dostupném učivu je jen '+count[1]+' různých úloh.');const lookup=[
-  [/Bei einem alten Arbeitsblatt/,'U staršího pracovního listu připoj kódy F2 chybných úloh.'],[/fünfstelligen Arbeitsblattcode/,'Zadej pětimístný kód pracovního listu.'],[/Gib die Fehlercodes an/,'Zadej kódy chybných úloh nebo F00, pokud je list bez chyb.'],[/Verwende A01 bis A50/,'Pro chybné úlohy použij A01 až A50; pokud je vše správně, pouze F00.'],[/Arbeitsblattcode unbekannt|Ungültiger Arbeitsblattcode/,'Neplatný nebo neznámý kód pracovního listu.'],[/gehört nicht zu diesem Kapitel|Kapitel nicht verfügbar/,'Tento pracovní list nepatří k této kapitole nebo kapitola není dostupná.'],[/Aufgabennummer|Aufgabenzahl|Aufgabenposition/,'Neplatný kód úlohy pro tento pracovní list. Zkontroluj zadané kódy.'],[/Arbeitsblattcode ohne gültige Aufgabenliste/,'Pracovní list nemá platný seznam úloh.'],[/Zu viele neue Arbeitsblätter/,'Příliš mnoho nových pracovních listů. Zkus to později.'],[/10 bis 50|10–50|10-50/,'Vyber 10 až 50 různých úloh.'],[/Bitte zuerst anmelden|Bitte anmelden|Bitte erneut anmelden|Anmeldung erforderlich/,'Nejprve se prosím přihlas.'],[/Konto gewechselt/,'Účet byl změněn.'],[/Fehlertraining noch nicht verfügbar/,'Procvičování chyb není dostupné. Načti aplikaci znovu.'],[/Lerncode nicht in diesem Kapitel|Lerncode unbekannt|Lerncode nicht gefunden|Lerncode ungültig/,'Kód úlohy není v této kapitole dostupný.'],[/Zuordnung der Aufgabencodes/,'Přiřazení kódů úloh nebylo potvrzeno.'],[/Arbeitsblattkennung/,'Kód pracovního listu se nepodařilo potvrdit.'],[/Bitte öffne das richtige Kapitel/,'Otevři správnou kapitolu.'],[/Anrechnung noch nicht bestätigt/,'Započtení zatím nebylo potvrzeno. Stejný kód se nikdy nezapočítá dvakrát. Zkus to znovu.'],[/Lernzeit konnte nicht angerechnet/,'Čas se nepodařilo započítat.'],[/Lernfehler konnten nicht gespeichert/,'Chyby se nepodařilo uložit.'],[/Arbeitsblattdienst nicht erreichbar/,'Služba pracovních listů není dostupná. Zkus to znovu.'],[/E-Mail-Versand momentan nicht verfügbar/,'Odesílání e-mailem není momentálně dostupné. PDF si můžeš stáhnout.']];for(const [re,cz] of lookup)if(re.test(msg))return bi(msg,cz);return bi(defaultDe,defaultCz);}
+  [/Bei einem alten Arbeitsblatt/,'U staršího pracovního listu připoj kódy F2 chybných úloh.'],[/fünfstelligen Arbeitsblattcode/,'Zadej pětimístný kód pracovního listu.'],[/Gib die Fehlercodes an/,'Zadej kódy chybných úloh nebo F00, pokud je list bez chyb.'],[/Verwende Aufgabencodes wie A01 oder A100/,'Pro chybné úlohy použij například A01 nebo A100, pokud je vše správně, pouze F00.'],[/Arbeitsblattcode unbekannt|Ungültiger Arbeitsblattcode/,'Neplatný nebo neznámý kód pracovního listu.'],[/gehört nicht zu diesem Kapitel|Kapitel nicht verfügbar/,'Tento pracovní list nepatří k této kapitole nebo kapitola není dostupná.'],[/Aufgabennummer|Aufgabenzahl|Aufgabenposition/,'Neplatný kód úlohy pro tento pracovní list. Zkontroluj zadané kódy.'],[/Arbeitsblattcode ohne gültige Aufgabenliste/,'Pracovní list nemá platný seznam úloh.'],[/Zu viele neue Arbeitsblätter/,'Příliš mnoho nových pracovních listů. Zkus to později.'],[/10 bis 50|10–50|10-50/,'Vyber 10 až 50 různých úloh.'],[/Bitte zuerst anmelden|Bitte anmelden|Bitte erneut anmelden|Anmeldung erforderlich/,'Nejprve se prosím přihlas.'],[/Konto gewechselt/,'Účet byl změněn.'],[/Fehlertraining noch nicht verfügbar/,'Procvičování chyb není dostupné. Načti aplikaci znovu.'],[/Lerncode nicht in diesem Kapitel|Lerncode unbekannt|Lerncode nicht gefunden|Lerncode ungültig/,'Kód úlohy není v této kapitole dostupný.'],[/Zuordnung der Aufgabencodes/,'Přiřazení kódů úloh nebylo potvrzeno.'],[/Arbeitsblattkennung/,'Kód pracovního listu se nepodařilo potvrdit.'],[/Bitte öffne das richtige Kapitel/,'Otevři správnou kapitolu.'],[/Anrechnung noch nicht bestätigt/,'Započtení zatím nebylo potvrzeno. Stejný kód se nikdy nezapočítá dvakrát. Zkus to znovu.'],[/Lernzeit konnte nicht angerechnet/,'Čas se nepodařilo započítat.'],[/Lernfehler konnten nicht gespeichert/,'Chyby se nepodařilo uložit.'],[/Arbeitsblattdienst nicht erreichbar/,'Služba pracovních listů není dostupná. Zkus to znovu.'],[/E-Mail-Versand momentan nicht verfügbar/,'Odesílání e-mailem není momentálně dostupné. PDF si můžeš stáhnout.']];for(const [re,cz] of lookup)if(re.test(msg))return bi(msg,cz);return bi(defaultDe,defaultCz);}
  const byId=id=>document.getElementById(id),uid=()=>window.marcelaAuth?.user()?.uid||null,state=()=>typeof _cache==='object'&&_cache?_cache:{chapters:[]};
  let owner=null,chapterId=null,from='foxly-weak-chapters',draft=null,urls=[],session=0,menuObserver=null;
  function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;}
@@ -77,22 +77,22 @@
   if(rest==='F00')return {version:2,code,positions:[],errors:[]};
   if(text===code)return {version:2,code,positions:[],errors:[],discard:true};
   if(!rest)throw Error('Gib die Fehlercodes an oder F00, wenn das Blatt fehlerfrei ist.');
-  const positions=[];for(const part of rest.split(/[\s+,;]+/).filter(Boolean)){
-    const task=part.match(/^A(0[1-9]|[1-4][0-9]|50)$/);if(!task)throw Error('Verwende A01 bis A50 für falsche Aufgaben oder ausschließlich F00 für fehlerfrei.');
-    const pos=Number(task[1]);if(!positions.includes(pos))positions.push(pos);
+  const positions=new Set();for(const part of rest.split(/[\s+,;]+/).filter(Boolean)){
+    const task=part.match(/^A(0[1-9]|[1-9][0-9]{1,9})$/);if(!task)throw Error('Verwende Aufgabencodes wie A01 oder A100 für falsche Aufgaben oder ausschließlich F00 für fehlerfrei.');
+    const pos=Number(task[1]);if(pos>2147483647)throw Error("Ungültige Aufgabennummer.");positions.add(pos);
   }
-  return {version:2,code,positions,errors:[]};
+  return {version:2,code,positions:[...positions],errors:[]};
  }
  const complete=(parsed,id)=>rpc('ferilo_complete_code',{p_code:parsed.code,p_positions:parsed.positions,p_discard:!!parsed.discard},id,null,true);
  function completionPanel(){
   const id=uid(),card=el('section',undefined,'foxly-worksheet-complete');
   const title=el('h3','Code eingeben'),cz=el('span','Pracovní list nebo test','foxly-complete-cz');cz.lang='cs';
-  const form=el('form',undefined,'foxly-complete-form'),input=el('input');input.type='text';input.id='foxly-worksheet-code';input.placeholder='7K4M9:A03,A08';input.maxLength=2000;input.autocapitalize='characters';input.autocomplete='off';input.spellcheck=false;input.setAttribute('autocorrect','off');input.setAttribute('aria-label',bi('Code und dreistellige Fehlercodes','Kód pracovního listu a třímístné kódy chybných úloh'));
+  const form=el('form',undefined,'foxly-complete-form'),input=el('input');input.type='text';input.id='foxly-worksheet-code';input.placeholder='7K4M9:A03,A08';input.autocapitalize='characters';input.autocomplete='off';input.spellcheck=false;input.setAttribute('autocorrect','off');input.setAttribute('aria-label',bi('Code und Fehlercodes','Kód pracovního listu a kódy chybných úloh'));
   const questionButton=el('button','?','foxly-complete-help-button');questionButton.type='button';questionButton.setAttribute('aria-label','Codeeingabe erklären / Jak zadat kódy');questionButton.setAttribute('aria-expanded','false');questionButton.setAttribute('aria-controls','foxly-code-help');
   const done=el('button','Fertig','foxly-complete-submit');done.type='submit';const doneCz=el('small','Hotovo','foxly-nav-cz');doneCz.lang='cs';done.append(doneCz);done.disabled=true;form.append(questionButton,input,done);
   const help=el('div',undefined,'foxly-complete-help foxly-code-help');help.id='foxly-code-help';help.hidden=true;
-  const czech=el('div');czech.lang='cs';czech.append(el('strong','Česky'),el('p','Pětimístný kód pracovního listu najdeš úplně nahoře na listu s řešením. Vedle každé očíslované úlohy v řešení je třímístný kód. Zadej kód pracovního listu, dvojtečku a pouze kódy chybně vyřešených úloh oddělené čárkami: 7K4M9:A03,A08,A15.'),el('p','Všechno správně? F00 vždy znamená bez chyby. Zadej 7K4M9:F00. Tlačítkem Hotovo pracovní list jednou provždy uzavřeš.'),el('p','Chceš list zahodit? Zadej pouze 7K4M9 a stiskni Hotovo. List se zruší bez započtení času či chyb. Kód už nelze znovu použít.'));
-  help.append(el('strong','Deutsch'),el('p','Den fünfstelligen Arbeitsblattcode findest du ganz oben auf dem Lösungsblatt. Neben jeder nummerierten Lösung steht der dreistellige Aufgabencode. Gib den Arbeitsblattcode, einen Doppelpunkt und nur die Codes der falschen Aufgaben ein, getrennt durch Kommas: 7K4M9:A03,A08,A15.'),el('p','Alles richtig? F00 bedeutet immer fehlerfrei. Gib 7K4M9:F00 ein. Mit Fertig schließt du das Blatt einmalig ab.'),el('p','Arbeitsblatt verwerfen? Gib nur 7K4M9 ein und tippe auf Fertig. Der Code wird ungültig, ohne Lernzeit oder Fehler anzurechnen.'),czech);
+  const czech=el('div');czech.lang='cs';czech.append(el('strong','Česky'),el('p','Pětimístný kód pracovního listu najdeš úplně nahoře na listu s řešením. Vedle každé očíslované úlohy v řešení je kód. Zadej kód pracovního listu, dvojtečku a pouze kódy chybně vyřešených úloh oddělené čárkami: 7K4M9:A03,A08,A15.'),el('p','Všechno správně? F00 vždy znamená bez chyby. Zadej 7K4M9:F00. Tlačítkem Hotovo pracovní list jednou provždy uzavřeš.'),el('p','Chceš list zahodit? Zadej pouze 7K4M9 a stiskni Hotovo. List se zruší bez započtení času či chyb. Kód už nelze znovu použít.'));
+  help.append(el('strong','Deutsch'),el('p','Den fünfstelligen Arbeitsblattcode findest du ganz oben auf dem Lösungsblatt. Neben jeder nummerierten Lösung steht der Aufgabencode. Gib den Arbeitsblattcode, einen Doppelpunkt und nur die Codes der falschen Aufgaben ein, getrennt durch Kommas: 7K4M9:A03,A08,A15.'),el('p','Alles richtig? F00 bedeutet immer fehlerfrei. Gib 7K4M9:F00 ein. Mit Fertig schließt du das Blatt einmalig ab.'),el('p','Arbeitsblatt verwerfen? Gib nur 7K4M9 ein und tippe auf Fertig. Der Code wird ungültig, ohne Lernzeit oder Fehler anzurechnen.'),czech);
   questionButton.onclick=()=>{help.hidden=!help.hidden;questionButton.setAttribute('aria-expanded',String(!help.hidden));};
   const message=el('p',undefined,'foxly-complete-status');message.setAttribute('role','status');const follow=el('div',undefined,'foxly-complete-follow');
   let working=false;
@@ -182,7 +182,7 @@
     if(!guard(id,token))return;
     if(!draft.questions){const args={chapter:ch.name,tasks:draft.tasks,code:draft.code};draft.questions=pdf.render(args).bytes;draft.solutions=pdf.render({...args,solutions:true}).bytes;if(draft.questions.length+draft.solutions.length>2700000||Math.max(draft.questions.length,draft.solutions.length)>1900000){draft.questions=pdf.render({...args,quality:.55}).bytes;draft.solutions=pdf.render({...args,solutions:true,quality:.55}).bytes;}}
     if(!guard(id,token))return;
-    showFiles(result,draft,id,token);status.textContent=bi('Fertig: '+draft.tasks.length+' Aufgaben. Beide PDFs haben denselben fünfstelligen Arbeitsblattcode. Auf der Startseite den Code mit Fehlernummern oder F00 eingeben.','Hotovo: '+draft.tasks.length+' úloh. Obě PDF mají stejný pětimístný kód pracovního listu. Po vypracování zadej kód a třímístné kódy chybných úloh nebo F00.');
+    showFiles(result,draft,id,token);status.textContent=bi('Fertig: '+draft.tasks.length+' Aufgaben. Beide PDFs haben denselben fünfstelligen Arbeitsblattcode. Auf der Startseite den Code mit Fehlernummern oder F00 eingeben.','Hotovo: '+draft.tasks.length+' úloh. Obě PDF mají stejný pětimístný kód pracovního listu. Po vypracování zadej kód a kódy chybných úloh nebo F00.');
     const repetitions=draft.tasks.filter(t=>t.chapterId!==ch.id).length;if(repetitions)status.textContent+=' '+bi(repetitions+' Wiederholungsaufgaben aus früheren Kapiteln.','Úlohy k opakování z předchozích kapitol: '+repetitions+'.');
     draft.completed=true;create.textContent=bi('Neues Arbeitsblatt erstellen','Vytvořit nový pracovní list');
    }catch(e){if(guard(id,token))status.textContent=errorCaption(e,'PDF-Erstellung fehlgeschlagen.','PDF se nepodařilo vytvořit.');}
@@ -238,9 +238,13 @@
    box.addEventListener('change',changed);body.append(box);
    blocks.push({ch,tasks,inputs,toggle,filters});
   }
-  const slider=el('label','Aufgaben / Počet úloh · ','foxly-print-slider'),count=el('output'),range=el('input');
-  range.type='range';range.min='1';range.max='50';range.value='20';range.step='1';
-  slider.append(count,range);
+  const slider=el('div',undefined,'foxly-print-slider'),count=el('output'),range=el('input'),quantity=el('input');
+  range.type='range';range.step='1';range.setAttribute('aria-label','Aufgaben / Počet úloh');
+  quantity.type='number';quantity.inputMode='numeric';quantity.step='1';
+  quantity.style.cssText='width:7em;max-width:100%;padding:8px;font-size:16px;border:1px solid currentColor;border-radius:10px;background:var(--sur);color:var(--ink)';
+  const label=el('label','Aufgaben / Počet úloh ');label.append(quantity);
+  const maximum=btn('Maximum',()=>setCount(Number(range.max)),true);
+  slider.append(label,count,range,maximum);
   const status=el('p'),files=el('div',undefined,'foxly-print-result');status.setAttribute('role','status');
   const print=btn('Drucken · Tisk',()=>create(true),true),mobile=btn('Am Handy · V mobilu',()=>create(false));
   const actions=el('div',undefined,'ferilo-mix-actions');actions.append(print,mobile);
@@ -248,10 +252,20 @@
   if(window.marcelaAuth.user()?.role==='admin')body.append(el('p','Ausdruck für Marcela · Handyprüfung für dein eigenes Konto.'));
   body.append(status,actions,files);
   let busy=false,groups=[],wanted=20,packet=null;
-  range.oninput=()=>{wanted=Number(range.value);changed();};
+  function invalidate(){
+   packet=null;print.textContent='Drucken · Tisk';files.replaceChildren();for(const url of urls)URL.revokeObjectURL(url);urls=[];
+  }
+  function setCount(n){
+   if(busy)return;
+   wanted=Math.max(+range.min,Math.min(Math.trunc(n),+range.max));
+   quantity.value=range.value=String(wanted);invalidate();
+  }
+  range.oninput=()=>setCount(+range.value);
+  quantity.oninput=()=>{if(quantity.value!==''&&Number.isInteger(+quantity.value)&&+quantity.value>=+range.min)setCount(+quantity.value);};
+  quantity.onchange=()=>setCount(quantity.value===''?wanted:+quantity.value);
   function changed(){
    if(busy)return;
-   packet=null;print.textContent='Drucken · Tisk';files.replaceChildren();for(const url of urls)URL.revokeObjectURL(url);urls=[];
+   invalidate();
    groups=[];let invalid='',chapterCount=0;
    for(const {ch,tasks,inputs,toggle,filters} of blocks){
     const kinds=inputs.filter(x=>x.checked).map(x=>x.value),lessons=filters.filter(x=>x.checked).map(x=>x.value);
@@ -263,12 +277,14 @@
      groups.push(pool);
     }
    }
-   const max=Math.min(50,new Set(groups.flat().map(api.questionIdentity)).size);
+   const max=new Set(groups.flat().map(api.questionIdentity)).size,min=Math.min(groups.length,max);
    all.textContent=blocks.every(b=>b.inputs.every(x=>x.checked))?'Alles abwählen · Zrušit vše':'Alle auswählen · Vybrat vše';
-   range.max=String(max||50);range.min=String(Math.min(groups.length||1,max||50));range.value=String(Math.max(groups.length,Math.min(wanted,max||50)));
-   count.textContent=groups.length?range.value:'–';range.disabled=!groups.length||max<=groups.length;
+   range.max=quantity.max=String(max);range.min=quantity.min=String(min);
+   quantity.value=range.value=String(Math.max(min,Math.min(wanted,max)));
+   count.textContent=' / '+max;maximum.textContent='Maximum · '+max;
+   range.disabled=quantity.disabled=maximum.disabled=max<=min;
    summary.textContent=chapterCount+' Kapitel · '+groups.length+' Bereiche';
-   status.textContent=invalid||(groups.length>max?'Bitte weniger Bereiche wählen. Es fehlen unterschiedliche Aufgaben.':!groups.length?'Wähle mindestens einen Bereich.':'');
+   status.textContent=invalid||(!max?'Wähle mindestens einen Bereich.':'');
    print.disabled=mobile.disabled=!!status.textContent;
   }
   changed();

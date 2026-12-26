@@ -173,6 +173,7 @@
     while(triple.length<3){
      const keySet=new Set(triple.map(c=>printVerbKey(c.sample)));
      const extra=fillers.find(t=>!keySet.has(printVerbKey(t))&&!usedGlobal.has(globalVerbKey(t)))||fillers.find(t=>!keySet.has(printVerbKey(t))&&!selectedGlobal.has(globalVerbKey(t)))||(exam&&fillers.find(t=>!keySet.has(printVerbKey(t))));
+     if(!extra&&exam)break; // Never reveal answers from another table to fill the last column.
      if(!extra)throw Error('Für die Grammatik-Tabelle fehlen drei verschiedene Verben.');
      triple.push({sample:extra,tasks:[]});usedGlobal.add(globalVerbKey(extra));
     }
@@ -191,13 +192,13 @@
  // Keep chapter and exercise type paired. Allocate distinct questions to
  // narrow pools first and reassign overlaps before filling further rounds.
  function mixedSelection(groups,count,rand=Math.random){
-  if(!groups.length||groups.length>50||!Number.isInteger(count)||count<groups.length||count>50)throw Error('Bitte wähle mindestens eine Aufgabe je Abschnitt.');
+  if(!groups.length||!Number.isInteger(count)||count<Math.min(groups.length,new Set(groups.flat().map(questionIdentity)).size)||count<1)throw Error('Bitte wähle mindestens eine Aufgabe je Abschnitt.');
   const pools=shuffled(groups,rand).map(group=>{
    const unique=new Map();
    for(const t of shuffled(group,rand))unique.set(questionIdentity(t),t);
    return [...unique.entries()];
   }).sort((a,b)=>a.length-b.length);
-  const taken=new Map(),slots=[];
+  const taken=new Map();let slots=[];
   function assign(i,seen){
    for(const [key,t] of pools[i]){
     if(seen.has(key))continue;
@@ -207,7 +208,8 @@
    }
    return false;
   }
-  for(let i=0;i<pools.length;i++)if(!assign(i,new Set()))throw Error('Die Auswahl enthält zu viele gleiche Fragen. Bitte ändere die Abschnitte.');
+  for(let i=0;i<pools.length;i++)if(!assign(i,new Set())&&pools[i].length===0)throw Error('Dieser Abschnitt enthält keine Fragen.');
+  slots=slots.filter(Boolean);
   const rest=pools.map(pool=>pool.slice());
   while(slots.length<count){
    const before=slots.length;

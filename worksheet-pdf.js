@@ -37,11 +37,11 @@
   const fail=()=>{throw Error('Eine Verbkonjugationstabelle ist unvollständig. Bitte erstelle ein neues Arbeitsblatt.');};
   for(const [index,task] of tasks.entries()){
    const grid=task.printGrid;if(grid==null)continue;
-   if(!validText(grid.id)||!validText(grid.title)||!Array.isArray(grid.columns)||grid.columns.length!==3||
+   if(!validText(grid.id)||!validText(grid.title)||!Array.isArray(grid.columns)||grid.columns.length<1||grid.columns.length>3||
       !grid.columns.every(c=>c&&validText(c.de)&&validText(c.cz))||!Array.isArray(grid.rows)||!grid.rows.length||
-      !grid.rows.every(r=>r&&validText(r.de)&&validText(r.cz)&&Array.isArray(r.forms)&&r.forms.length===3&&r.forms.every(validText)))fail();
+      !grid.rows.every(r=>r&&validText(r.de)&&validText(r.cz)&&Array.isArray(r.forms)&&r.forms.length===grid.columns.length&&r.forms.every(validText)))fail();
    const row=task.gridRow,col=task.gridCol;
-   if(!Number.isInteger(row)||row<0||row>=grid.rows.length||!Number.isInteger(col)||col<0||col>=3||
+   if(!Number.isInteger(row)||row<0||row>=grid.rows.length||!Number.isInteger(col)||col<0||col>=grid.columns.length||
       String(task.answer).trim()!==grid.rows[row].forms[col].trim())fail();
    const signature=JSON.stringify([grid.title,grid.columns.map(c=>[c.de,c.cz]),grid.rows.map(r=>[r.de,r.cz,r.forms])]);
    if(!groups.has(grid.id))groups.set(grid.id,{grid,signature,cells:new Map(),first:index});
@@ -54,12 +54,12 @@
  const makeCanvas=()=>{const c=document.createElement('canvas');c.width=Math.round(W*S);c.height=Math.round(H*S);return c;};
  function image(canvas,quality){const url=canvas.toDataURL('image/jpeg',quality),data=atob(url.split(',')[1]);return{width:canvas.width,height:canvas.height,bytes:Uint8Array.from(data,x=>x.charCodeAt(0))};}
  function render({chapter,tasks,code,solutions=false,exam=false,canvasFactory=makeCanvas,quality=.74}){
-  if(!tasks.length||tasks.length>50)throw Error('Ungültige Anzahl Aufgaben.');
+  if(!tasks.length||(!exam&&tasks.length>50))throw Error('Ungültige Anzahl Aufgaben.');
   const pages=[],legacy=String(code).startsWith('FW1-');let canvas,ctx,y,page=0;
   const font=(size,bold=false)=>{ctx.font=(bold?'bold ':'')+size+'px Arial, sans-serif';};
   const rule=(x1,y1,x2,y2)=>{ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();};
   const write=(value,x,top,size=11,bold=false,max=W-2*M)=>{font(size,bold);const lines=wrap(ctx,value,max);lines.forEach((l,i)=>ctx.fillText(l,x,top+i*(size+3)));return lines.length*(size+3);};
-  function finish(){if(!canvas)return;rule(M,H-38,W-M,H-38);write('FERILO · Deine Sprache! Dein Tempo! | Seite '+page,M,H-23,9);pages.push(image(canvas,quality));canvas=null;}
+  function finish(){if(!canvas)return;rule(M,H-38,W-M,H-38);write('FERILO · Deine Sprache! Dein Tempo! | Seite '+page,M,H-23,9);pages.push(image(canvas,quality));canvas.width=0;canvas=null;ctx=null;}
   function start(){if(canvas)finish();page++;canvas=canvasFactory();ctx=canvas.getContext('2d');ctx.scale(canvas.width/W,canvas.height/H);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle='#000';ctx.strokeStyle='#000';ctx.textBaseline='alphabetic';
    write('FERILO',M,49,22,true);write(solutions?'Lösungsblatt / Řešení':exam?'Prüfung / Zkouška':'Übungsblatt / Pracovní list',M,73,17,true);let yy=94;yy+=write(chapter,M,yy,11,true);yy+=write('Arbeitsblattcode: '+code+' · '+tasks.length+' Aufgaben',M,yy+3,12,true);yy+=write(solutions?(legacy?'Markiere falsche Nummern. Hänge ihre F2-Codes mit + an den Arbeitsblattcode.':'Markiere die falschen Aufgaben. Gib Arbeitsblattcode und Fehlercodes ein, z. B. '+code+':A03,A08 (Beispiel).'):'Bearbeite die Aufgaben. Prüfe danach mit dem separaten Lösungsblatt.',M,yy+4,10);y=yy+12;rule(M,y,W-M,y);y+=17;
   }
@@ -67,7 +67,7 @@
   // One complete A4 grid for each group, with the original task positions as
   // error codes. Measure the exact wrapped bilingual text before page breaks.
   function gridLayout(group){
-   const {grid,cells}=group,bodyWidth=W-2*M,widths=[112,...Array(3).fill((bodyWidth-112)/3)],pad=7;
+   const {grid,cells}=group,bodyWidth=W-2*M,widths=[112,...Array(grid.columns.length).fill((bodyWidth-112)/grid.columns.length)],pad=7;
    const cellBlocks=(items,col,blank=false)=>{
     const lines=[];for(const item of items){font(item.size,item.bold);
      for(const line of wrap(ctx,item.text,widths[col]-2*pad))lines.push({...item,text:line});

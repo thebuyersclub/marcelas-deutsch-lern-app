@@ -191,7 +191,64 @@
  }
  // Keep chapter and exercise type paired. Allocate distinct questions to
  // narrow pools first and reassign overlaps before filling further rounds.
- function mixedSelection(groups,count,rand=Math.random){
+ // Stable across chapter duplicates, answer-choice order and random
+ // sentence ordering. F2 content codes remain unchanged for error tracking.
+ const examQuestionKey=t=>'Q3-'+code('exam','identity',questionIdentity(t)).slice(3);
+ function examRound(groups,history){
+  const all=groups.flat(),keys=new Map(),legacy=new Map();
+  for(const t of all){
+   const key=questionIdentity(t);
+   if(!keys.has(key))keys.set(key,examQuestionKey(t));
+   if(!legacy.has(key))legacy.set(key,new Set());
+   legacy.get(key).add(t.code);
+  }
+  const scores=new Map();
+  let round=Infinity;
+  for(const [key,hash] of keys){
+   const totals=[0,0,0,0];
+   for(const h of [hash,...legacy.get(key)]){
+    const row=history[h]||[];
+    for(let i=0;i<4;i++)totals[i]+=Math.max(0,Number(row[i])||0);
+   }
+   const completed=totals[1]+totals[2];
+   round=Math.min(round,completed);
+   scores.set(key,{completed,pending:totals[3],correct:totals[1],wrong:totals[2]});
+  }
+  const eligible=new Map();
+  let awaiting=0;
+  for(const [key,row] of scores){
+   if(row.completed!==round)continue;
+   if(row.pending){awaiting++;continue;}
+   eligible.set(key,[row.correct>row.wrong?1:0]);
+  }
+  return {eligible,available:eligible.size,awaiting,total:keys.size,round:Number.isFinite(round)?round+1:0};
+ }
+ function historySelection(groups,count,history,rand){
+  const all=groups.flat(),{eligible:scores}=examRound(groups,history);
+  if(count>scores.size)throw Error('Für diese Runde sind nur '+scores.size+' neue Aufgaben verfügbar.');
+  const cmp=(a,b)=>a[0]-b[0];
+  const pools=groups.map(g=>shuffled([...new Map(shuffled(g,rand).map(t=>[questionIdentity(t),t])).entries()].filter(([key])=>scores.has(key)),rand)
+    .sort((a,b)=>cmp(scores.get(a[0]),scores.get(b[0]))));
+  const taken=new Set(),picked=[],positions=pools.map(()=>0);
+  while(picked.length<count){
+   let best=null;
+   for(let i=0;i<pools.length;i++){
+    while(positions[i]<pools[i].length&&taken.has(pools[i][positions[i]][0]))positions[i]++;
+    const pair=pools[i][positions[i]];
+    if(pair&&(!best||cmp(scores.get(pair[0]),best)<0))best=scores.get(pair[0]);
+   }
+   if(!best)break;
+   for(const i of shuffled(pools.map((_,i)=>i),rand)){
+    const pair=pools[i][positions[i]];
+    if(!pair||taken.has(pair[0])||cmp(scores.get(pair[0]),best)!==0)continue;
+    taken.add(pair[0]);positions[i]++;picked.push(pair[1]);
+    if(picked.length===count)break;
+   }
+  }
+  return layout(shuffled(picked,rand).map(t=>({...variant(t,rand),examQuestionKey:examQuestionKey(t)})),all,rand,true);
+ }
+ function mixedSelection(groups,count,rand=Math.random,history){
+  if(history){if(!groups.length||!Number.isInteger(count)||count<1)throw Error("Bitte wähle mindestens eine Aufgabe.");return historySelection(groups,count,history,rand);}
   if(!groups.length||!Number.isInteger(count)||count<Math.min(groups.length,new Set(groups.flat().map(questionIdentity)).size)||count<1)throw Error('Bitte wähle mindestens eine Aufgabe je Abschnitt.');
   const pools=shuffled(groups,rand).map(group=>{
    const unique=new Map();
@@ -226,6 +283,6 @@
  function normalize(v){return s(v).normalize('NFC').toLocaleLowerCase('de').replace(/[.!?;,:]/g,'').replace(/\s+/g,' ');}
  function answer(task,value){const ok=normalize(value)===normalize(task.answer)&&!!normalize(value);return{correct:ok,example:task.answer,feedback:ok?(s(value)===s(task.answer)?'Richtig!':'Richtig! Tipp: '+task.answer):'Noch nicht. Schau dir die Lösung an.'};}
  function cellObservation(state,task,correct,ts=Date.now()){const evidence=root.marcelaEvidence;if(!evidence||!task||task.table!=='grammar_tables')return false;const key=JSON.stringify([task.chapterId,'grammar_cells',task.code,'grammar_cell','cz-de']);const fp=evidence.fingerprint({de:task.answer,cz:task.prompt});const old=state.studyMemory?.[key];const failures=correct?0:Math.min(5,(old?.[1]===fp?Number(old[3])||0:0)+1);state.studyMemory=evidence.mergeStudyMemory(state.studyMemory,{[key]:[ts,fp,Number(correct),failures]});return true;}
- const api={labels,code,catalog,rank,select,resolve,answer,variant,cellObservation,questionIdentity,printCatalog,printLabels,printLessonNames,printSelection,mixedSelection};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
+ const api={labels,code,catalog,rank,select,resolve,answer,variant,cellObservation,questionIdentity,printCatalog,printLabels,printLessonNames,printSelection,mixedSelection,examQuestionKey,examRound};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
 })(typeof window==='object'?window:globalThis);
 

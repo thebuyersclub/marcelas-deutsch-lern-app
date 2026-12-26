@@ -24,7 +24,7 @@
  function view(id,title,back){let v=byId(id);if(!v){v=el('div',undefined,'view');v.id=id;(byId('foxly-weak-chapters')?.parentElement||document.body).append(v);}v.replaceChildren();const nav=el('div',undefined,'navbar'),b=el('button','‹ Zurück','btn-back');b.type='button';b.onclick=back;const backCz=el('small','Zpět','foxly-nav-cz');backCz.lang='cs';b.append(backCz);const heading=el('div',title,'navbar-title'),headingCz=el('small',title==='Prüfungs-Simulation'?'Zkušební test':title==='Übungen drucken'?'Tisk cvičení':'Procvičit chyby','foxly-nav-cz');headingCz.lang='cs';heading.append(headingCz);nav.append(b,heading);const scroll=el('div',undefined,'scroll'),body=el('div',undefined,'foxly-print-body');scroll.append(body);v.append(nav,scroll);window.showView(id);return body;}
  function menuBack(){reset();if(from==='mode-select')window.startModeSelect();else window.foxlyOpenWeakChapters();}
  async function rpc(name,body,id,onRetry,home=false){
-  const token=session,retry=['redeem_worksheet_v2','finish_ferilo_exam','issue_ferilo_exam','ferilo_complete_code'].includes(name),max=retry?3:1;
+  const token=session,retry=['redeem_worksheet_v2','finish_ferilo_exam','issue_ferilo_exam','issue_ferilo_exam_v3','ferilo_exam_history','ferilo_complete_code'].includes(name),max=retry?3:1;
   const uncertain=()=>Error('Anrechnung noch nicht bestätigt. Derselbe Code wird nicht doppelt angerechnet. Bitte erneut versuchen.');
   for(let attempt=0;attempt<max;attempt++){
    if(!(home?uid()===id:guard(id,token))||!window.marcelaAuth.user()?.verified)throw Error('Bitte anmelden.');
@@ -218,7 +218,7 @@
   const body=view('foxly-worksheet',examTitle,()=>{reset();window.goLearn();});
   body.parentElement.scrollTop=0;window.scrollTo(0,0);
 
-  body.append(el('h2','Was möchtest du üben?'),el('p',bi('Wähle die Bereiche für jedes Kapitel einzeln. Nur markierte Aufgabenbereiche kommen in die Prüfung.','Vyber části pro každou kapitolu zvlášť. V testu budou jen označené oblasti.')));
+  body.append(el('h2','Was möchtest du üben?'),el('p',bi('Wähle die Bereiche für jedes Kapitel einzeln. Nur markierte Aufgabenbereiche kommen in die Prüfung. Ferilo bevorzugt noch nicht gestellte Fragen.','Vyber části pro každou kapitolu zvlášť. V testu budou jen označené oblasti. Ferilo nejdříve vybírá dosud nepoužité otázky.')));
   const blocks=[],summary=el('strong','','ferilo-mix-summary');
   const all=btn('Alle auswählen · Vybrat vše',()=>{const on=blocks.some(b=>b.inputs.some(x=>!x.checked));for(const b of blocks){b.inputs.forEach(x=>x.checked=on);b.filters.forEach(x=>x.checked=false);}changed();},true);
   body.append(all);
@@ -245,13 +245,39 @@
   const label=el('label','Aufgaben / Počet úloh ');label.append(quantity);
   const maximum=btn('Maximum',()=>setCount(Number(range.max)),true);
   slider.append(label,count,range,maximum);
-  const status=el('p'),files=el('div',undefined,'foxly-print-result');status.setAttribute('role','status');
+  const status=el('p'),availability=el('p'),files=el('div',undefined,'foxly-print-result');status.setAttribute('role','status');
   const print=btn('Drucken · Tisk',()=>create(true),true),mobile=btn('Am Handy · V mobilu',()=>create(false));
   const actions=el('div',undefined,'ferilo-mix-actions');actions.append(print,mobile);
   body.append(summary,slider,el('p',bi('1 Minute je Aufgabe oder freiem Tabellenfeld. Am Handy wird beim Abschluss automatisch angerechnet. Beim Ausdruck zählt erst die Codeeingabe.','1 minuta za úlohu nebo prázdné pole. V mobilu se čas započítá po dokončení, na papíře až po zadání kódu.')));
   if(window.marcelaAuth.user()?.role==='admin')body.append(el('p','Ausdruck für Marcela · Handyprüfung für dein eigenes Konto.'));
-  body.append(status,actions,files);
+  body.append(availability,status,actions,files);
   let busy=false,groups=[],wanted=20,packet=null;
+  const admin=window.marcelaAuth.user()?.role==='admin',histories={},historySequence={true:0,false:0};
+  async function getHistory(printed){
+   const seq=++historySequence[admin?printed:true];
+   const h=await rpc('ferilo_exam_history',{p_print:printed},id);
+   if(!h||typeof h.version!=='string'||!h.questions||typeof h.questions!=='object')throw Error('Fragenverlauf konnte nicht geladen werden. Bitte erneut versuchen.');
+   if(seq===historySequence[admin?printed:true]){histories[printed]=h;if(!admin)histories[!printed]=h;}
+   return h;
+  }
+  function updateAvailability(adjust=true){
+   const total=new Set(groups.flat().map(api.questionIdentity)).size;
+   const a=histories[true]?api.examRound(groups,histories[true].questions):null;
+   const b=histories[false]?api.examRound(groups,histories[false].questions):null;
+   const max=Math.max(a?.available??total,b?.available??total);
+   const desc=r=>r? r.available+' / '+r.total+' · Runde '+r.round+(r.awaiting?' · '+r.awaiting+' offen / čeká':''):'…';
+   availability.textContent=total?(admin?'Druck / Tisk: '+desc(a)+' · Handy / Mobil: '+desc(b):'Neue Fragen / Nové otázky: '+desc(a)):'';
+   if(adjust){
+    range.max=quantity.max=String(max);range.min=quantity.min=String(Math.min(1,max));
+    quantity.value=range.value=String(Math.max(Math.min(1,max),Math.min(wanted,max)));
+    count.textContent=' / '+max;maximum.textContent='Maximum · '+max;
+    range.disabled=quantity.disabled=maximum.disabled=max<=1;
+   }
+  }
+  async function loadAvailability(){
+   try{await Promise.all(admin?[getHistory(true),getHistory(false)]:[getHistory(true)]);if(guard(id,token)&&!busy)updateAvailability();}
+   catch(e){if(guard(id,token)&&!busy)availability.textContent=bi('Fragenverlauf wird beim Erstellen erneut geladen.','Historie otázek se načte při vytvoření testu.');}
+  }
   function invalidate(){
    packet=null;print.textContent='Drucken · Tisk';files.replaceChildren();for(const url of urls)URL.revokeObjectURL(url);urls=[];
   }
@@ -277,28 +303,38 @@
      groups.push(pool);
     }
    }
-   const max=new Set(groups.flat().map(api.questionIdentity)).size,min=Math.min(groups.length,max);
+   const max=new Set(groups.flat().map(api.questionIdentity)).size;
    all.textContent=blocks.every(b=>b.inputs.every(x=>x.checked))?'Alles abwählen · Zrušit vše':'Alle auswählen · Vybrat vše';
-   range.max=quantity.max=String(max);range.min=quantity.min=String(min);
-   quantity.value=range.value=String(Math.max(min,Math.min(wanted,max)));
-   count.textContent=' / '+max;maximum.textContent='Maximum · '+max;
-   range.disabled=quantity.disabled=maximum.disabled=max<=min;
+   updateAvailability();
    summary.textContent=chapterCount+' Kapitel · '+groups.length+' Bereiche';
    status.textContent=invalid||(!max?'Wähle mindestens einen Bereich.':'');
    print.disabled=mobile.disabled=!!status.textContent;
   }
-  changed();
+  changed();void loadAvailability();
   async function create(printed){
    if(busy||!guard(id,token)||!groups.length)return;
    busy=true;const locks=[...body.querySelectorAll('button:not(:disabled),input:not(:disabled)')];locks.forEach(x=>x.disabled=true);
    status.textContent=bi('Prüfung wird erstellt …','Připravuji test …');
    try{
-    if(!packet||packet.printed!==printed||packet.ready){
-     const tasks=api.mixedSelection(groups,Number(range.value));
-     packet={tasks,requestId:crypto.randomUUID(),printed,exam:true};
+    let r;
+    for(let attempt=0;attempt<4;attempt++){
+     if(!packet||packet.printed!==printed||packet.ready){
+      const requested=Number(range.value),history=await getHistory(printed),round=api.examRound(groups,history.questions);
+      if(!round.available){updateAvailability(false);throw Error(bi('Alle Fragen dieser Runde sind bereits gestellt. Gib zuerst die offenen Prüfungscodes ein oder verwirf sie.','Všechny otázky tohoto kola již byly zadány. Nejdříve zadej kódy otevřených testů nebo je zruš.'));}
+      if(requested<1||requested>round.available){
+       wanted=round.available;updateAvailability();throw Error(bi('Nur noch '+round.available+' unterschiedliche Fragen in dieser Runde verfügbar. Die Anzahl wurde angepasst. Bitte erneut auswählen.','V tomto kole zbývá '+round.available+' různých otázek. Počet byl upraven. Zkus to znovu.'));
+      }
+      const tasks=api.mixedSelection(groups,requested,Math.random,history.questions);
+      if(tasks.length!==Number(range.value))throw Error('Die gewünschte Anzahl unterschiedlicher Aufgaben ist nicht verfügbar.');
+      packet={tasks,requestId:crypto.randomUUID(),printed,exam:true,historyVersion:history.version};
+     }
+     const {tasks,requestId}=packet;
+     r=await rpc('issue_ferilo_exam_v3',{p_task_codes:tasks.map(t=>t.code),p_task_chapter_ids:tasks.map(t=>t.chapterId),p_question_keys:tasks.map(t=>t.examQuestionKey),p_history_version:packet.historyVersion,p_request_id:requestId,p_print:printed},id);
+     if(r.status!=='history_changed')break;
+     packet=null;
     }
+    if(!packet||r?.status==='history_changed')throw Error('Fragenverlauf hat sich geändert. Bitte erneut versuchen.');
     const {tasks,requestId}=packet;
-    const r=await rpc('issue_ferilo_exam',{p_task_codes:tasks.map(t=>t.code),p_task_chapter_ids:tasks.map(t=>t.chapterId),p_request_id:requestId,p_print:printed},id);
     if(!guard(id,token))return;
     if(r.worksheet_id!==requestId||r.task_count!==tasks.length||!/^[0-9A-HJKMNP-TV-Z]{5}$/.test(r.code))throw Error('Prüfungscode konnte nicht bestätigt werden.');
     packet.code=r.code;
@@ -307,9 +343,9 @@
     packet.questions=pdf.render(args).bytes;packet.solutions=pdf.render({...args,solutions:true}).bytes;
     showFiles(files,packet,id,token);packet.ready=true;
     status.textContent=tasks.length+' Aufgaben · '+tasks.length+' Minuten · Aufgaben und Lösungen getrennt drucken.';
-    print.textContent='Neue Prüfung drucken';files.scrollIntoView({block:'nearest'});
+    print.textContent='Neue Prüfung drucken';files.scrollIntoView({block:'nearest'});void loadAvailability();
    }catch(e){if(guard(id,token))status.textContent=e.message||'Bitte erneut versuchen.';}
-   finally{busy=false;locks.forEach(x=>x.disabled=false);}
+   finally{busy=false;locks.forEach(x=>x.disabled=false);if(guard(id,token))updateAvailability(!packet||packet.ready);}
   }
  }
  function runExam(packet,id,token){

@@ -165,12 +165,33 @@
     const account = accounts[uid];
     return account && account.email === email ? account.role : null;
   }
+  // Keep the timeout active through JSON transfer. Older iOS versions
+  // support AbortController even when AbortSignal.timeout is unavailable.
+  const connectionError=()=>Object.assign(new Error('Verbindung zur Datenbank unterbrochen. Bitte erneut versuchen. / Připojení k databázi bylo přerušeno. Zkus to znovu.'),{temporaryConnection:true});
+  async function requestJSON(url,options={},retry=false){
+    for(let attempt=0;;attempt++){
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),attempt?60000:30000);
+      try{
+        const response=await fetch(url,{...options,cache:'no-store',signal:controller.signal});
+        if([408,502,503,504].includes(response.status))throw connectionError();
+        let result;
+        try{result=response.status===204?{}:await response.json();}
+        catch(e){if(response.ok||controller.signal.aborted)throw connectionError();result={};}
+        return {response,result};
+      }catch(e){
+        const transient=e?.temporaryConnection||controller.signal.aborted||['AbortError','TimeoutError','TypeError','NetworkError'].includes(e?.name);
+        if(!transient)throw e;
+        if(!retry||attempt>0)throw connectionError();
+      }finally{clearTimeout(timer);}
+      await new Promise(resolve=>setTimeout(resolve,750));
+    }
+  }
   async function authRequest(path,body,bearer) {
-    const response=await fetch(config().supabaseUrl+'/auth/v1/'+path,{
+    const {response,result}=await requestJSON(config().supabaseUrl+'/auth/v1/'+path,{
       method:body===undefined?'GET':'POST',headers:{apikey:config().supabasePublishableKey,
         'Content-Type':'application/json',...(bearer?{Authorization:'Bearer '+bearer}:{})},
-      ...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(15000)});
-    const result=response.status===204?{}:await response.json();
+      ...(body===undefined?{}:{body:JSON.stringify(body)})},path==='user'||path==='token?grant_type=password');
     if(!response.ok){
       const code=result.error_code||result.code;
       if((path==='user'&&[401,403].includes(response.status))||
@@ -188,9 +209,8 @@
     }
     if(action==='lookup'){
       const u=await authRequest('user',undefined,body.idToken);
-      const r=await fetch(config().supabaseUrl+'/rest/v1/account_roles?select=user_id,role&user_id=eq.'+encodeURIComponent(u.id),{
-        headers:{apikey:config().supabasePublishableKey,Authorization:'Bearer '+body.idToken},signal:AbortSignal.timeout(15000)});
-      const roles=await r.json();
+      const {response:r,result:roles}=await requestJSON(config().supabaseUrl+'/rest/v1/account_roles?select=user_id,role&user_id=eq.'+encodeURIComponent(u.id),{
+        headers:{apikey:config().supabasePublishableKey,Authorization:'Bearer '+body.idToken}},true);
       if(!r.ok||!Array.isArray(roles))throw new Error('Kontofreigabe konnte nicht geprüft werden.');
       if(roles.length!==1||roles[0].role!==roleFor(u.id,u.email))throw rejectedSession();
       return {users:[{localId:u.id,email:u.email,emailVerified:!!u.email_confirmed_at,disabled:!!u.banned_until&&Date.parse(u.banned_until)>Date.now()}]};
@@ -234,10 +254,11 @@
     const profile = await api('lookup', {idToken:data.idToken});
     const user = (profile.users || []).find(u => u.localId === data.localId);
     if (!user || user.disabled || roleFor(user.localId, user.email) !== role) throw new Error('Dieses Konto ist nicht freigegeben.');
-    await store.clear();
-    session = {rememberUntil:remember ? Date.now()+rememberDuration : 0, uid:data.localId, email:data.email, role, verified:user.emailVerified === true,
+    session = {rememberUntil:0, uid:data.localId, email:data.email, role, verified:user.emailVerified === true,
       idToken:data.idToken, refreshToken:data.refreshToken, expiresAt:Date.now() + Number(data.expiresIn) * 1000};
     await window.marcelaLegacyMigration.ensure(oldPassword||password);
+    await store.clear();
+    session.rememberUntil=remember ? Date.now()+rememberDuration : 0;
     try {await persist(session);} catch (_) {session.rememberUntil=0;}
     return publicUser();
   }
@@ -313,13 +334,13 @@
         }finally{retry.disabled=false;submit.disabled=false;}
       });
       form.addEventListener('submit', async event => {
-        event.preventDefault(); submit.disabled=true; status.textContent='Anmeldung wird geprüft …';
+        event.preventDefault(); if(submit.disabled)return; submit.disabled=true; status.textContent='Anmeldung wird geprüft …';
         try {
           await signIn(form.elements.username.value.trim(), form.elements.password.value, form.elements.remember.checked, oldPassword?.value||'');
           form.elements.password.value=''; if(oldPassword)oldPassword.value='';
           if (session.verified) finish();
           else {status.textContent='Bitte bestätige zuerst deine E-Mail-Adresse. Du kannst dir hier eine Bestätigung senden lassen.'; form.querySelector('[data-verification]').hidden=false;}
-        } catch (error) {session=null; await store.clear(); form.elements.password.value=''; if(oldPassword)oldPassword.value=''; status.textContent=error.message;}
+        } catch (error) {session=null; if(error?.discardRemembered){try{await store.clear();}catch(_){}} form.elements.password.value=''; if(oldPassword)oldPassword.value=''; status.textContent=error?.temporaryConnection||['AbortError','TimeoutError','TypeError','NetworkError'].includes(error?.name)?connectionError().message:error.message;}
         finally {submit.disabled=false;}
       });
       form.querySelector('[data-send]').addEventListener('click', async event => {
@@ -340,6 +361,6 @@
   }
   window.marcelaAuth = Object.freeze({ensureUser, token, user:publicUser, roleFor,
     async headers() {return {Authorization:'Bearer ' + await token()};},
-    signOut
+    signOut, requestJSON
   });
 })();

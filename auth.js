@@ -149,7 +149,7 @@
       panel.setAttribute('aria-label','Anmeldung zur Lern-App');
       panel.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:#F2F2F7;display:grid;place-items:center;padding:24px;overflow:auto;font-family:Nunito,system-ui,sans-serif';
       panel.innerHTML = `<form style="box-sizing:border-box;background:white;border-radius:24px;padding:28px;width:100%;max-width:420px;color:#1C1C1E;box-shadow:0 8px 32px #0001">
-        <h1 style="margin-top:0">Marcela · Deutsch lernen</h1><p>Willkommen! Melde dich mit deinem Lern- oder Administrationskonto an.</p>
+        <h1 style="margin-top:0">Ferilo · Deine Sprache! Dein Tempo!</h1><p>Willkommen! Melde dich mit deinem Lern- oder Administrationskonto an.</p>
         <label style="display:block">E-Mail<input name="email" type="email" autocomplete="username" required style="box-sizing:border-box;display:block;width:100%;padding:12px;margin:8px 0 16px;border:1px solid #aaa;border-radius:10px;font:inherit"></label>
         <label style="display:block">Passwort<input name="password" type="password" autocomplete="current-password" required style="box-sizing:border-box;display:block;width:100%;padding:12px;margin:8px 0 16px;border:1px solid #aaa;border-radius:10px;font:inherit"></label>
         <label style="display:flex;gap:10px;align-items:center;margin-bottom:18px"><input name="remember" type="checkbox">30 Tage angemeldet bleiben</label>

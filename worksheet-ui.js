@@ -21,7 +21,7 @@
  function clear(){session++;draft=null;for(const url of urls)URL.revokeObjectURL(url);urls=[];}
  function reset(){clear();owner=uid();}
  function chapter(){return (state().chapters||[]).find(c=>c.id===chapterId);}
- function view(id,title,back){let v=byId(id);if(!v){v=el('div',undefined,'view');v.id=id;(byId('foxly-weak-chapters')?.parentElement||document.body).append(v);}v.replaceChildren();const nav=el('div',undefined,'navbar'),b=el('button','‹ Zurück','btn-back');b.type='button';b.onclick=back;const backCz=el('small','Zpět','foxly-nav-cz');backCz.lang='cs';b.append(backCz);const heading=el('div',title,'navbar-title'),headingCz=el('small',title==='Prüfungs-Simulation'?'Zkušební test':title==='Übungen drucken'?'Tisk cvičení':title==='Prüfungsverlauf'?'Historie testů':title==='Üben'?'Procvičování':title==='Nachprüfung'?'Opravný test':title==='Erneut drucken'?'Znovu vytisknout':'Procvičit chyby','foxly-nav-cz');headingCz.lang='cs';heading.append(headingCz);nav.append(b,heading);const scroll=el('div',undefined,'scroll'),body=el('div',undefined,'foxly-print-body');scroll.append(body);v.append(nav,scroll);window.showView(id);return body;}
+ function view(id,title,back){let v=byId(id);if(!v){v=el('div',undefined,'view');v.id=id;(byId('foxly-weak-chapters')?.parentElement||document.body).append(v);}v.replaceChildren();const nav=el('div',undefined,'navbar'),b=el('button','‹ Zurück','btn-back');b.type='button';b.onclick=back;const backCz=el('small','Zpět','foxly-nav-cz');backCz.lang='cs';b.append(backCz);const heading=el('div',title,'navbar-title'),headingCz=el('small',title==='Prüfungs-Simulation'?'Zkušební test':title==='Übungen drucken'?'Tisk cvičení':title==='Fehlerverlauf'?'Historie chyb':title==='Prüfungsverlauf'?'Historie testů':title==='Üben'?'Procvičování':title==='Nachprüfung'?'Opravný test':title==='Erneut drucken'?'Znovu vytisknout':'Procvičit chyby','foxly-nav-cz');headingCz.lang='cs';heading.append(headingCz);nav.append(b,heading);const scroll=el('div',undefined,'scroll'),body=el('div',undefined,'foxly-print-body');scroll.append(body);v.append(nav,scroll);window.showView(id);return body;}
  function menuBack(){reset();if(from==='mode-select')window.startModeSelect();else window.foxlyOpenWeakChapters();}
  async function rpc(name,body,id,onRetry,home=false){
   const token=session,retry=['redeem_worksheet_v2','finish_ferilo_exam','issue_ferilo_exam','issue_ferilo_exam_v3','issue_ferilo_exam_v4','issue_worksheet_v4','ferilo_print_reopen','ferilo_exam_history','ferilo_complete_code'].includes(name),max=retry?3:1;
@@ -177,7 +177,55 @@
   const body=view('foxly-worksheet',title,back);
   body.parentElement.scrollTop=0;return body;
  }
- const home=()=>{reset();window.showView('splash');};
+ function weakMenu(){reset();window.foxlyOpenWeakChapters();}
+ function weakHistory(){
+  const body=subpage('Fehlerverlauf',weakMenu),data=state(),chapters=data.chapters||[];
+  const events=Object.values(data.learningEvidence||{}).filter(x=>x?.weakReview===true&&Number.isFinite(x.ts)).sort((a,b)=>b.ts-a.ts);
+  const scope=el('select'),filter=el('div',undefined,'fl-card'),results=el('div');
+  scope.setAttribute('aria-label','Kapitel · Kapitola');
+  const all=el('option','Alle Kapitel · Všechny kapitoly');all.value='';scope.append(all);
+  const names=new Map(chapters.map(c=>[c.id,c.name]));
+  for(const ch of chapters){const option=el('option',ch.name);option.value=ch.id;scope.append(option);}
+  filter.append(el('h3',bi('Fehlertraining','Procvičování chyb')),scope);
+  function draw(){
+   const selected=scope.value,match=c=>!selected||selected===c;
+   const open=Object.values(data.weak||{}).filter(w=>w&&match(w._chapterId||w.chId));
+   results.replaceChildren();
+   const summary=el('section',undefined,'fl-card');
+   summary.append(el('h3',countCaption(open.length)));
+   if(open.length)summary.append(el('p',open.filter(w=>w.rightStreak===1).length+' davon einmal richtig · 2× richtig in Folge = gemeistert'));
+   if(open.length){
+    const first=chapters.find(c=>open.some(w=>(w._chapterId||w.chId)===c.id));
+    if(first)summary.append(btn('Weiterüben · Pokračovat',()=>{reset();if(selected){_curChId=first.id;window.startWeakPractice();}else window.foxlyOpenWeakChapters();}));
+   }
+   results.append(summary);
+   const days=new Map();
+   for(const event of events){
+    if(!match(event.chapterId))continue;
+    const day=new Date(event.ts).toLocaleDateString('de-AT',{timeZone:'Europe/Vienna'});
+    if(!days.has(day))days.set(day,new Map());
+    const groups=days.get(day),key=event.chapterId;
+    if(!groups.has(key))groups.set(key,{right:0,wrong:0,mastered:0});
+    const row=groups.get(key);
+    event.correct?row.right++:row.wrong++;if(event.mastered)row.mastered++;
+   }
+   if(!days.size)results.append(el('p',bi('Noch keine Wiederholungen erfasst.','Zatím žádná opakování.')));
+   for(const [date,groups] of days){
+    const day=el('section',undefined,'fl-card');day.append(el('h3',date));
+    for(const [key,row] of groups){
+     const score=learning.score(row.right,row.right+row.wrong),bar=el('progress');
+     bar.max=100;bar.value=score.percent;bar.setAttribute('aria-label',score.percent+' % richtig');
+     day.append(el('b',names.get(key)||'Früheres Kapitel'),bar,el('p',score.percent+' % · '+row.right+' richtig · '+row.wrong+' falsch'),el('small',row.mastered+' gemeistert · zvládnuto'));
+    }
+    results.append(day);
+   }
+  }
+  results.className='weak-days';scope.onchange=draw;draw();
+  body.append(filter,results,el('p','Der Verlauf zeigt Wiederholungen aus den letzten 500 gespeicherten Lernantworten seit Einführung des Fehlerverlaufs.'));
+ }
+ window.feriloPractice=practice;
+ window.feriloWeakHistory=weakHistory;
+
  function fieldsForPolicy(body,policy,id,token){
   const panel=el('details',undefined,'fl-card');
   panel.append(el('summary','Zeitlimit für Prüfungen'),el('p','0 Minuten bedeutet kein Zeitlimit. Digital wird bei Ablauf automatisch abgegeben. Auf Papier prüfst du die Zeit selbst.'));
@@ -213,10 +261,10 @@
   }
   picker.onchange=draw;draw();section.append(el('h3','Entwicklung · Vývoj'),picker,graph);body.append(section);
  }
- async function report(profile=adminUser()?'learner':'self',focus=''){
-  const body=subpage('Prüfungsverlauf',home),id=owner,token=session;
+ async function report(profile=adminUser()?'learner':'self',focus='',back=openExam){
+  const body=subpage('Prüfungsverlauf',back),id=owner,token=session;
   body.append(el('h2',adminUser()?(profile==='learner'?'Marcela':'Michael'):'Meine Prüfungen · Moje testy'));
-  if(adminUser())body.append(btn(profile==='learner'?'Meine Prüfungen':'Prüfungen von Marcela',()=>report(profile==='learner'?'self':'learner'),true));
+  if(adminUser())body.append(btn(profile==='learner'?'Meine Prüfungen':'Prüfungen von Marcela',()=>report(profile==='learner'?'self':'learner','',back),true));
   const msg=el('p','Ergebnisse werden geladen …');body.append(msg);
   try{
    const data=await learnRpc('report',{profile},id);
@@ -242,7 +290,7 @@
     const errors=r.items.filter(x=>x[1]===2).map(x=>byCode.get(x[0])).filter(Boolean);
     if(errors.length<s.wrong)box.append(el('small','Einige ältere Inhalte sind nicht mehr verfügbar.'));
     if(errors.length){
-     const again=()=>report(profile,r.code);
+     const again=()=>report(profile,r.code,back);
      const makeMix=()=>learning.retest(errors,tasks,api.questionIdentity,seenCodes);
      const showMix=()=>{const mix=makeMix();prepare(mix.tasks,r,data.own,true,again,mix);};
 
@@ -261,7 +309,7 @@
    body.append(btn('Prüfung erstellen · Nový test',openExam));
   }catch(e){if(guard(id,token))msg.textContent=e.message;}
  }
- function drill(tasks,back){
+ function drill(tasks,back,weakReview=true){
   const body=subpage('Üben',()=>{window.stopTimer?.();back();}),id=owner,token=session;window.startTimer?.();
   const queue=tasks.map(t=>({t,streak:0}));let done=0;
   function next(){
@@ -271,10 +319,16 @@
    const q=queue.shift(),t=api.variant(q.t),input=el('input'),panel=el('div',undefined,'fl-card');
    input.placeholder='Antwort · Odpověď';input.autocomplete='off';
    const check=btn('Prüfen · Zkontrolovat',()=>{
-    if(!input.value.trim()||check.disabled)return;
+    if(!guard(id,token)||!input.value.trim()||check.disabled)return;
     const ok=api.answer(t,input.value).correct;check.disabled=input.disabled=true;
     void learnRpc('drill',{code:t.code,correct:ok},id).catch(()=>{if(guard(id,token))body.append(el('small','Wiederholung konnte nicht synchronisiert werden.'));});
     q.streak=ok?q.streak+1:0;
+    if(weakReview&&window.marcelaEvidence){
+     const data=state(),evidence=window.marcelaEvidence;
+     const event={version:1,id:crypto.randomUUID(),ts:Date.now(),chapterId:t.chapterId,table:'paper',contentId:t.code,dimension:'paper',direction:'cz-de',correct:ok,fingerprint:evidence.fingerprint({de:t.code}),origin:'study',assessment:'legacy_checker',weakReview:true,mastered:q.streak===2};
+     data.learningEvidence=evidence.merge({[event.id]:event},data.learningEvidence);
+     window.save?.(data);
+    }
     if(q.streak===2)done++;else queue.push(q);
     panel.append(el('strong',ok?'✓ Richtig':'✗ '+t.answer),btn('Weiter · Další',next));
    });
@@ -288,7 +342,7 @@
  async function issueExam(tasks,request,printed,historyVersion,id,parent=null){
   return learnRpc('exam',{codes:tasks.map(t=>t.code),chapters:tasks.map(t=>t.chapterId),keys:tasks.map(t=>t.examQuestionKey||api.examQuestionKey(t)),topics:tasks.map(t=>t.conjugation?'verbs':t.kind),request,printed,version:historyVersion,parent,snapshot:printed?printSnapshot((parent?'Nachprüfung '+parent:'Prüfungs-Simulation')+' · Zkušební test',tasks):null},id);
  }
- function prepare(selected,source,own,exam,back,mix=null){
+ function prepare(selected,source,own,exam,back,mix=null,weakReview=!!source){
   const title=exam?'Nachprüfung':'Üben',body=subpage(title,back),id=owner,token=session;
   const tasks=selected.map(t=>api.variant(t));
   const subtitle=title+(source?' · '+source.code:'');
@@ -317,7 +371,7 @@
     showFiles(files,packet,id,token);status.textContent='Code '+res.code;
    }catch(e){status.textContent=e.message;locked=false;}
   }
-  if(!exam&&own)body.append(btn('Digital üben · Procvičit',()=>drill(tasks,back)));
+  if(!exam&&own)body.append(btn('Digital üben · Procvičit',()=>drill(tasks,back,weakReview)));
   if(!exam&&tasks.length>200){
    for(let i=0;i<tasks.length;i+=200)body.append(btn('PDF · '+(i+1)+'–'+Math.min(i+200,tasks.length),()=>prepare(tasks.slice(i,i+200),source,own,false,back)));
   }else if(!exam||!adminUser()||!own)body.append(btn('PDF erstellen · Vytvořit PDF',()=>create(true)));
@@ -325,7 +379,7 @@
   body.append(status,files);
  }
  async function practice(){
-  const body=subpage('Üben',home),id=owner,token=session;
+  const body=subpage('Üben',weakMenu),id=owner,token=session;
   const chapters=state().chapters||[],mode=el('select'),count=el('input'),options=el('section',undefined,'fl-card');
   for(const [key,name] of [['smart','Intelligentes Arbeitsblatt'],['weak','Meine Schwachstellen'],['free','Freies Üben']]){
    const option=el('option',name);option.value=key;mode.append(option);
@@ -348,11 +402,11 @@
     const tasks=learning.choose(list,mode.value,n,memory,api.questionIdentity);
     if(!tasks.length)throw Error('Keine passenden offenen Schwachstellen.');
     if(tasks.length<n&&!confirm('Nur '+tasks.length+' passende Aufgaben verfügbar. Damit fortfahren?')){msg.textContent='';return;}
-    prepare(tasks,null,true,false,practice);
+    prepare(tasks,null,true,false,practice,null,mode.value==='weak');
    }catch(e){msg.textContent=e.message;}finally{make.disabled=false;}
   });
   const note=el('p');mode.onchange=()=>{note.textContent={smart:'Fehler zuerst, dann fällige Wiederholungen und neue Aufgaben. Der Aufgabentyp richtet sich nach deinen Ergebnissen.',weak:'Nur offene Fehler und noch nicht gefestigte Aufgaben.',free:'Zufällige Auswahl aus deinen Kapiteln und Bereichen.'}[mode.value];};mode.onchange();
-  body.append(el('h2',bi('Üben','Procvičování')),options,note,scope,kinds,msg,make,btn('Bisheriges Fehlertraining',()=>{reset();window.foxlyOpenWeakChapters();},true));
+  body.append(el('h2',bi('Üben','Procvičování')),options,note,scope,kinds,msg,make);
  }
  function completionPanel(){
   const id=uid(),card=el('section',undefined,'foxly-worksheet-complete');
@@ -465,7 +519,7 @@
     input.value='';
     if(receipt.chapter_id==='mixed-exam'){
      const profile=receipt.own===false?'learner':'self';
-     follow.append(btn('Auswertung und Fehlertraining · Výsledky',()=>report(profile,parsed.code)));
+     follow.append(btn('Auswertung und Fehlertraining · Výsledky',()=>report(profile,parsed.code,()=>{reset();window.showView('splash');})));
      try{
       const data=await rpc('ferilo_learning',{p_action:'report',p_data:{profile}},id,null,true);
       const record=data.records.find(r=>r.code===parsed.code);
@@ -822,9 +876,6 @@
   const target=byId('marcela-signout');
   if(!uid()||!target||byId('foxly-worksheet-code'))return;
   target.before(completionPanel());
-  const nav=el('nav',undefined,'fl-nav');
-  nav.append(btn('Üben',practice),btn('Prüfen',openExam),btn('Verlauf',()=>report()));
-  const quick=document.querySelector?.('#splash .foxly-quick');if(quick)quick.before(nav);else target.before(nav);
  };
 
  window.foxlyPrintMenu=openMenu;

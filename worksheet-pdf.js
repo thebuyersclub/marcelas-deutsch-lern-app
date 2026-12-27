@@ -30,7 +30,7 @@
   }
   if(line)lines.push(line);return lines;
  }
- const alias=i=>'A'+String(i+1).padStart(2,'0');
+ const alias=i=>'A'+String(i+1);
  function printGrids(tasks){
   const groups=new Map();
   const validText=v=>typeof v==='string'&&v.trim().length>0;
@@ -65,7 +65,7 @@
   const write=(value,x,top,size=11,bold=false,max=W-2*M)=>{font(size,bold);const lines=wrap(ctx,value,max);lines.forEach((l,i)=>ctx.fillText(l,x,top+i*(size+3)));return lines.length*(size+3);};
   function finish(){if(!canvas)return;rule(M,H-38,W-M,H-38);write('FERILO · Deine Sprache! Dein Tempo! | Seite '+page,M,H-23,9);pages.push(image(canvas,quality));canvas.width=0;canvas=null;ctx=null;}
   function start(){if(canvas)finish();page++;canvas=canvasFactory();ctx=canvas.getContext('2d');ctx.scale(canvas.width/W,canvas.height/H);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle='#000';ctx.strokeStyle='#000';ctx.textBaseline='alphabetic';
-   write('FERILO',M,49,22,true);write(solutions?'Lösungsblatt / Řešení':exam?'Prüfung / Zkouška':'Übungsblatt / Pracovní list',M,73,17,true);let yy=94;yy+=write(chapter,M,yy,11,true);yy+=write('Arbeitsblattcode: '+code+' · '+tasks.length+' Aufgaben',M,yy+3,12,true);yy+=write(solutions?(legacy?'Markiere falsche Nummern. Hänge ihre F2-Codes mit + an den Arbeitsblattcode.':'Markiere die falschen Aufgaben. Gib Arbeitsblattcode und Fehlercodes ein, z. B. '+code+':A03,A08 (Beispiel).'):'Bearbeite die Aufgaben. Prüfe danach mit dem separaten Lösungsblatt.',M,yy+4,10);y=yy+12;rule(M,y,W-M,y);y+=17;
+   write('FERILO',M,49,22,true);write(solutions?'Lösungsblatt / Řešení':exam?'Prüfung / Zkouška':'Übungsblatt / Pracovní list',M,73,17,true);let yy=94;yy+=write(chapter,M,yy,11,true);yy+=write('Arbeitsblattcode: '+code+' · '+tasks.length+' Aufgaben',M,yy+3,12,true);yy+=write(solutions?(legacy?'Markiere falsche Nummern. Hänge ihre F2-Codes mit + an den Arbeitsblattcode.':'Markiere die falschen Aufgaben. Gib Arbeitsblattcode und Fehlercodes ein, z. B. '+code+':A3,A8 (Beispiel).'):'Bearbeite die Aufgaben. Prüfe danach mit dem separaten Lösungsblatt.',M,yy+4,10);y=yy+12;rule(M,y,W-M,y);y+=17;
   }
   const groups=printGrids(tasks);
   // One complete A4 grid for each group, with the original task positions as
@@ -138,7 +138,7 @@
    else for(let j=0;j<lines;j++){rule(M+12,y+11,W-M,y+11);y+=21;}
    y+=10;
   });
-  if(solutions){const note=exam?'Startseite → Code eingeben. Fehler melden, z. B. '+code+':A01. Alles richtig / Bez chyby: '+code+':F00. Nur der Code verwirft die Prüfung ohne Gutschrift. Eine Minute pro Aufgabe.':legacy?'Arbeitsblatt fertig? Öffne „Code eingeben“ auf der Startseite. Gib den FW1-Code ein, hänge bei Fehlern ihre F2-Codes mit + an und drücke Fertig. Es zählt eine Minute je Aufgabe; gleiche Codes werden nicht erneut angerechnet.':'Arbeitsblatt fertig? Öffne „Code eingeben“ auf der Startseite. Gib '+code+' und die dreistelligen Codes falscher Aufgaben ein (z. B. '+code+':A03,A08). Fehlerfrei: '+code+':F00. Nur der Code verwirft das Blatt. Mit Fertig wird das Arbeitsblatt einmalig abgeschlossen.';font(10);if(y+wrap(ctx,note,W-2*M).length*13+28>H-55)start();rule(M,y,W-M,y);write(note,M,y+16,10,true);}
+  if(solutions){const note=exam?'Startseite → Code eingeben. Fehler melden, z. B. '+code+':A1. Alles richtig / Bez chyby: '+code+':F00. Code allein öffnet die Liste. Richtige Aufgaben abhaken und bestätigen. Eine Minute pro Aufgabe.':legacy?'Arbeitsblatt fertig? Öffne „Code eingeben“ auf der Startseite. Gib den FW1-Code ein, hänge bei Fehlern ihre F2-Codes mit + an und drücke Fertig. Es zählt eine Minute je Aufgabe; gleiche Codes werden nicht erneut angerechnet.':'Arbeitsblatt fertig? Öffne „Code eingeben“ auf der Startseite. Gib '+code+' und die Codes falscher Aufgaben ein (z. B. '+code+':A3,A8). Fehlerfrei: '+code+':F00. Code allein öffnet die Liste. Richtige Aufgaben abhaken und bestätigen.';font(10);if(y+wrap(ctx,note,W-2*M).length*13+28>H-55)start();rule(M,y,W-M,y);write(note,M,y+16,10,true);}
   finish();return {bytes:buildPDF(pages),pageCount:pages.length};
  }
  const api={buildPDF,render};if(typeof module==='object')module.exports=api;else root.foxlyWorksheetPDF=api;

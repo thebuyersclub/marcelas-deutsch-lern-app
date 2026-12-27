@@ -75,17 +75,23 @@ body:has(:is(#foxly-weak-menu,#foxly-worksheet).active){background:radial-gradie
 #foxly-worksheet progress{accent-color:#248678}
 #foxly-worksheet [role=status]{overflow-wrap:anywhere}
 
-dialog.ferilo-mark{margin:auto;padding:16px;border:0;border-radius:22px;background:var(--sur);color:var(--text);width:min(420px,94vw);max-width:94vw;max-height:92dvh;box-sizing:border-box;box-shadow:0 12px 50px #0003}
+dialog.ferilo-mark{margin:auto;padding:16px;border:0;border-radius:26px;background:var(--foxly-screen,var(--cream));color:var(--ink);width:min(420px,94vw);max-width:94vw;max-height:92dvh;box-sizing:border-box;box-shadow:0 12px 50px #0003}
 .ferilo-mark::backdrop{background:#121c29a6}
 .ferilo-mark[open]{display:flex;flex-direction:column;gap:10px}
 .ferilo-mark p{margin:8px 0 2px;font-size:14px}
 .ferilo-mark small{display:block;color:var(--text2)}
 .ferilo-mark strong{display:block;margin-top:10px;font-size:14px}
-.ferilo-mark div>button{float:right;border:none;background:var(--bg);color:inherit;border-radius:50%;width:40px;height:40px;padding:0;font-size:24px}
+.ferilo-mark div>button.teacher-button{float:right;border:none;background:var(--bg);color:inherit;border-radius:50%;width:40px;height:40px;padding:0;font-size:24px}
 .ferilo-mark .mark-list{overflow-y:auto;overscroll-behavior:contain;min-height:54px;border-radius:14px;background:var(--bg)}
-.ferilo-mark label{display:flex;align-items:center;justify-content:center;gap:20px;min-height:50px;border-bottom:1px solid #8883;cursor:pointer;font-size:18px;font-weight:700;touch-action:manipulation}
-.ferilo-mark label span{width:5ch}
-.ferilo-mark label:has(:checked){background:#23b77327}
-.ferilo-mark input[type=checkbox]{appearance:auto;width:26px;height:26px;margin:0;accent-color:#087753;cursor:pointer}
-.ferilo-mark>button{flex:none;padding:12px 6px;min-height:44px;background:#087753;color:white;border:0;border-radius:14px;font-size:16px;font-weight:700;cursor:pointer}
-.ferilo-mark>button.secondary{background:var(--bg);color:light-dark(#a02620,#ffb4af);font-size:14px}
+.ferilo-mark>div:first-child{padding:12px;border-radius:17px;background:linear-gradient(light-dark(#bdecf0,#294e49),light-dark(#e8f4e2,#3a5043));box-shadow:var(--sh);font-weight:800}
+.ferilo-mark b{font-size:clamp(14px,4vw,18px);font-weight:1000}
+.ferilo-mark strong{text-align:center;color:var(--terra-dk);font-variant-numeric:tabular-nums}
+.ferilo-mark .mark-list{display:grid;grid-template-columns:1fr;gap:7px;padding:5px 7px 8px;background:var(--cream2);box-shadow:inset 0 2px 6px #633f2426}
+.ferilo-mark .mark-row{display:flex;align-items:center;justify-content:space-between;padding:6px 12%;min-height:51px;border-radius:15px;background:var(--sur);border:1px solid var(--sep);box-shadow:inset 0 2px #fff3,0 2px var(--cream3);color:var(--ink);font:inherit;font-size:18px;font-weight:1000;touch-action:manipulation;cursor:pointer;user-select:none}
+.ferilo-mark .mark-row span:last-child{display:grid;place-items:center;box-sizing:border-box;width:34px;height:34px;border:2px solid var(--cream3);border-radius:10px;background:var(--cream);box-shadow:inset 0 2px 4px #43210924;font: bold 26px/1 system-ui,sans-serif}
+.ferilo-mark [data-mark="1"] span:last-child{background:#e5f7df;border-color:#5aaf53;color:#167332}
+.ferilo-mark [data-mark="2"] span:last-child{background:#ffe9e5;border-color:#ed8074;color:#c32020}
+.ferilo-mark>button{flex:none;padding:12px 6px;min-height:44px;background:var(--foxly-teal-surface);box-shadow:var(--foxly-plastic-teal);color:#fffdf0;border:1px solid #fff9;border-radius:18px;font:inherit;font-size:16px;font-weight:1000;cursor:pointer}
+.ferilo-mark>button:disabled{opacity:.52;cursor:default}
+.ferilo-mark>button.secondary{background:var(--foxly-orange-surface);box-shadow:var(--foxly-plastic-orange);font-size:14px}
+.ferilo-mark button:active:not(:disabled){transform:translateY(2px)}

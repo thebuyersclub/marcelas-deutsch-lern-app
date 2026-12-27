@@ -84,7 +84,7 @@
   return {version:2,code,positions:[...positions],errors:[]};
  }
  const complete=(parsed,id)=>rpc('ferilo_complete_code',{p_code:parsed.code,p_positions:parsed.positions,p_discard:!!parsed.discard},id,null,true);
- function markSheet(code,count,id,card){
+ function markSheet(code,count,id,card,other){
   return new Promise(resolve=>{
    const dialog=el('dialog',undefined,'ferilo-mark'),head=el('div'),list=el('div',undefined,'mark-list');
    dialog.setAttribute('aria-label','Arbeitsblatt '+code);
@@ -93,6 +93,7 @@
    head.append(close,el('b',bi('Arbeitsblatt','Pracovní list')+' · '+code),
     el('p','1× ✓ bestanden · 2× ✗ nicht bestanden · 3× zurücksetzen'),
     el('small','1× správně · 2× chybně · 3× zrušit výběr'),total);
+   if(other)head.append(el('small',bi('Admin · Wertung nur für das zugeordnete Lernprofil','Správce · Hodnocení jen pro přiřazený profil')));
    const marks=Array(count).fill(0);
    let result=null;
    const save=btn(bi('Bestätigen','Potvrdit'),()=>{
@@ -159,15 +160,16 @@
     if(parsed.review){
      const r=await rpc('ferilo_print_reopen',{p_code:parsed.code,p_kind:null,p_chapter_id:null},id,null,true);
      if(uid()!==id||!card.isConnected)return;
-     if(r?.status!=='ready'||r.code!==parsed.code||!['worksheet','exam'].includes(r.kind)){
+     if(!['ready','list_only'].includes(r?.status)||r.code!==parsed.code||!['worksheet','exam'].includes(r.kind)){
       message.textContent=bi('Keine Aufgabenliste gefunden. Prüfe den Code. Bei älteren Blättern kannst du Fehlercodes oder F00 anhängen.','Seznam úloh nenalezen. Zkontroluj kód. U starších listů připoj kódy chyb nebo F00.');return;
      }
      if(r.receipt_state==='completed'||r.receipt_state==='discarded'){
       message.textContent=r.receipt_state==='completed'?bi('Bereits abgeschlossen.','Již dokončeno.'):bi('Bereits verworfen.','Již zrušeno.');return;
      }
-     const count=restorePrint(r.snapshot).length;
+     const count=r.status==='list_only'?r.task_count:restorePrint(r.snapshot).length;
+     if(!Number.isSafeInteger(count)||count<1)throw Error('Ungültige Aufgabenzahl');
      message.textContent='';
-     const decision=await markSheet(parsed.code,count,id,card);
+     const decision=await markSheet(parsed.code,count,id,card,r.own===false);
      if(!decision||uid()!==id)return;
      Object.assign(parsed,decision);
      message.textContent=bi('Wird gespeichert …','Ukládání …');
@@ -197,12 +199,12 @@
     if(!['credited','already_redeemed'].includes(receipt.status))throw Error('Arbeitsblatt konnte nicht angerechnet werden.');
     creditedReceipt=true;const credited=receipt.status==='credited';let recorded=0;
     if(!credited){message.textContent=bi('Dieses Arbeitsblatt ist bereits abgeschlossen. Es werden keine Minuten oder Fehler erneut übernommen.','Tento pracovní list už je dokončen. Čas ani chyby se znovu nezapočítají.');input.value='';await window.marcelaData?.refreshProgress?.();if((id&&uid()===id))return;}
-    message.textContent=bi((receipt.own===false?'Lernprofil · ':'')+receipt.task_count+' Minuten angerechnet.','Započítáno '+receipt.task_count+' min.');
+    message.textContent=bi((receipt.own===false?'Dem zugeordneten Lernprofil wurden ':'')+receipt.task_count+' Minuten angerechnet.',(receipt.own===false?'Přiřazenému profilu započítáno ':'Započítáno ')+receipt.task_count+' min.');
     if(parsed.version===2){
      if(!receipt.chapter_id||!Array.isArray(receipt.task_codes)||receipt.task_codes.length!==parsed.positions.length||receipt.task_codes.some(x=>!/^F2-[A-F0-9]{16}$/.test(x)))throw Error('Die Zuordnung der Aufgabencodes wurde nicht bestätigt.');
      parsed.errors=receipt.task_codes;recorded=parsed.errors.length;
      // V2 atomically stores both the time and selected mistakes before consuming the sheet; only refresh local progress.
-     await window.marcelaData?.refreshProgress?.();if(!(id&&uid()===id))return;
+     if(receipt.own!==false)await window.marcelaData?.refreshProgress?.();if(!(id&&uid()===id))return;
      message.textContent+=recorded?' '+bi(recorded+' '+(recorded===1?'Aufgabe':'Aufgaben')+' zum Fehlertraining übernommen.','Do procvičování chyb přidáno: '+recorded+' úloh.'):' '+bi('Fehlerfrei! Sehr gut!','Bez chyby! Výborně!');
     }else if(parsed.errors.length){
      if(parsed.errors.length>receipt.task_count){message.textContent+=' '+bi('Zu viele falsche Aufgaben für dieses Blatt. Bitte prüfe die Codes.','Příliš mnoho chybných úloh pro tento list. Zkontroluj kódy.');return;}
@@ -303,6 +305,7 @@
    if(!guard(id,token))return;
    if(r.status!=='ready'){status.textContent=bi('Kein gespeicherter Ausdruck gefunden. Ältere Ausdrucke vor dieser Funktion wurden nicht vollständig archiviert.','Nebyl nalezen uložený tisk. Starší výtisky před touto funkcí nebyly plně archivovány.');return;}
    if((code&&r.code!==code)||!/^[0123456789ABCDEFGHJKMNPQRSTVWXYZ]{5}$/.test(r.code)||!['exam','worksheet'].includes(r.kind))throw Error('Ungültige Druckdaten');
+   if(r.own===false)body.insertBefore(el('strong',bi('Admin · Das Blatt bleibt dem Lernprofil zugeordnet.','Správce · List zůstává přiřazen žákovi.')),status);
    const tasks=restorePrint(r.snapshot),args={chapter:r.snapshot.chapter,tasks,code:r.code,exam:r.kind==='exam'};
    const sheet={...args,requestId:r.worksheet_id,reprint:true,questions:pdf.render(args).bytes,solutions:pdf.render({...args,solutions:true}).bytes};
    if(!sheet.exam&&(sheet.questions.length+sheet.solutions.length>2700000||Math.max(sheet.questions.length,sheet.solutions.length)>1900000)){sheet.questions=pdf.render({...args,quality:.55}).bytes;sheet.solutions=pdf.render({...args,solutions:true,quality:.55}).bytes;}

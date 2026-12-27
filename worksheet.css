@@ -121,3 +121,6 @@ dialog.ferilo-mark{margin:auto;padding:16px;border:0;border-radius:26px;backgrou
 .weak-tools small{display:block;font-size:12px;margin-top:3px}
 .weak-days{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .weak-days progress{width:100%;height:13px;accent-color:var(--terra)}
+.ferilo-pending footer .solve-pending{grid-column:1/-1;margin-top:3px}
+.ferilo-mark .solve-inline{display:block;width:100%;margin:10px 0 3px;padding:10px 4px;min-height:44px;background:var(--foxly-teal-surface);box-shadow:var(--foxly-plastic-teal);border:1px solid #fff9;border-radius:15px;color:#fffdf0;font:inherit;font-weight:900;font-size:14px;cursor:pointer}
+#foxly-worksheet .foxly-print-body .teacher-button[hidden]{display:none}

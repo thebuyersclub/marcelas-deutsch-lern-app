@@ -124,3 +124,10 @@ dialog.ferilo-mark{margin:auto;padding:16px;border:0;border-radius:26px;backgrou
 .ferilo-pending footer .solve-pending{grid-column:1/-1;margin-top:3px}
 .ferilo-mark .solve-inline{display:block;width:100%;margin:10px 0 3px;padding:10px 4px;min-height:44px;background:var(--foxly-teal-surface);box-shadow:var(--foxly-plastic-teal);border:1px solid #fff9;border-radius:15px;color:#fffdf0;font:inherit;font-weight:900;font-size:14px;cursor:pointer}
 #foxly-worksheet .foxly-print-body .teacher-button[hidden]{display:none}
+.ferilo-mark .sheet-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ferilo-mark .sheet-options button{font-size:clamp(12px,3.55vw,15px);padding:7px 2px}
+.ferilo-mark .sheet-options small{color:inherit;font-size:11px;margin-top:3px}
+.ferilo-mark .sheet-print{overflow-y:auto;display:grid;gap:12px}
+.ferilo-mark .sheet-print h3,.ferilo-mark .sheet-print p{margin:0}
+.ferilo-mark .sheet-print a.teacher-button{display:block;width:100%;box-sizing:border-box;white-space:normal;text-align:center;padding:11px 6px;font-size:15px;text-decoration:none;background:var(--foxly-teal-surface);box-shadow:var(--foxly-plastic-teal);color:#fffdf0;border-radius:16px}
+.ferilo-mark .sheet-print a.secondary{background:var(--sur);box-shadow:var(--sh);color:var(--ink)}

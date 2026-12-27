@@ -84,13 +84,15 @@
   return {version:2,code,positions:[...positions],errors:[]};
  }
  const complete=(parsed,id)=>rpc('ferilo_complete_code',{p_code:parsed.code,p_positions:parsed.positions,p_discard:!!parsed.discard},id,null,true);
- function markSheet(code,count,id,card,other,ownerName,canSolve=false){
+ function markSheet(code,count,id,card,other,ownerName,canSolve=false,archive=null){
   return new Promise(resolve=>{
    const dialog=el('dialog',undefined,'ferilo-mark'),head=el('div'),list=el('div',undefined,'mark-list');
-   dialog.setAttribute('aria-label','Arbeitsblatt '+code);
+   const exam=archive?.kind==='exam',title=exam?bi('Prüfung','Test'):bi('Arbeitsblatt','Pracovní list');
+   dialog.setAttribute('aria-label',title+' '+code);
+   const printUrls=[];
    const close=btn('×',()=>dialog.close(),true);close.setAttribute('aria-label',bi('Schließen','Zavřít'));
    const total=el('strong');total.setAttribute('role','status');
-   head.append(close,el('b',bi('Arbeitsblatt','Pracovní list')+' · '+code),
+   head.append(close,el('b',title+' · '+code),
     el('p','1× ✓ bestanden · 2× ✗ nicht bestanden · 3× zurücksetzen'),
     el('small','1× správně · 2× chybně · 3× zrušit výběr'),total);
    if(ownerName)head.append(el('b',' · '+ownerName));
@@ -120,7 +122,7 @@
     paint();list.append(row);
    });
    update();
-   const drop=btn(bi('Arbeitsblatt verwerfen','Zahodit pracovní list'),()=>{
+   const drop=btn(exam?bi('Prüfung verwerfen','Zahodit test'):bi('Arbeitsblatt verwerfen','Zahodit pracovní list'),()=>{
     if(!window.confirm(bi('Arbeitsblatt '+code+' endgültig ohne Wertung verwerfen?','Opravdu zahodit pracovní list '+code+' bez hodnocení?')))return;
     result={positions:[],discard:true};dialog.close();
    },true);
@@ -129,11 +131,39 @@
      if(marks.some(Boolean)&&!confirm('Markierungen löschen und am Handy starten?'))return;
      result={mobile:true};dialog.close();
     });
-    mobile.className='solve-inline';head.append(mobile);
+    mobile.className='solve-inline';
+    if(archive?.status==='ready'){
+     const actions=el('div',undefined,'sheet-options');
+     let printView=null;
+     const print=btn('Erneut drucken',()=>{
+      if(uid()!==id||!card.isConnected)return;
+      const scroll=list.scrollTop;
+      if(!printView){
+       const panel=el('div',undefined,'sheet-print');
+       try{
+        const sheet=reprintFiles(archive);
+        panel.append(el('h3',title+' · '+code));
+        pdfLinks(panel,sheet,printUrls);
+        printView=panel;
+       }catch{
+        window.alert(bi('PDF konnte nicht erstellt werden.','PDF se nepodařilo vytvořit.'));return;
+       }
+      }
+      const back=btn(bi('Zurück zur Bewertung','Zpět k hodnocení'),()=>{
+       dialog.replaceChildren(head,list,save,drop);
+       list.scrollTop=scroll;print.focus({preventScroll:true});dialog.oncancel=null;
+      });
+      dialog.oncancel=e=>{e.preventDefault();back.click();};
+      dialog.replaceChildren(printView,back);back.focus({preventScroll:true});
+     });
+     print.className='solve-inline';print.append(el('small','Znovu vytisknout'));
+     mobile.textContent='Am Handy lösen';mobile.append(el('small','Vyřešit v mobilu'));
+     actions.append(mobile,print);head.append(actions);
+    }else head.append(mobile);
    }
    dialog.append(head,list,save,drop);
    const observer=new MutationObserver(()=>{if(uid()!==id||!card.isConnected)dialog.close();});
-   dialog.onclose=()=>{observer.disconnect();dialog.remove();resolve(uid()===id&&card.isConnected?result:null);};
+   dialog.onclose=()=>{observer.disconnect();printUrls.forEach(url=>URL.revokeObjectURL(url));dialog.remove();resolve(uid()===id&&card.isConnected?result:null);};
    document.body.append(dialog);dialog.showModal();
    observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
   });
@@ -493,13 +523,17 @@
       message.textContent=bi('Keine Aufgabenliste gefunden. Prüfe den Code. Bei älteren Blättern kannst du Fehlercodes oder F00 anhängen.','Seznam úloh nenalezen. Zkontroluj kód. U starších listů připoj kódy chyb nebo F00.');return;
      }
      if(r.receipt_state==='completed'||r.receipt_state==='discarded'){
-      message.textContent=r.receipt_state==='completed'?bi('Bereits abgeschlossen.','Již dokončeno.'):bi('Bereits verworfen.','Již zrušeno.');return;
+      message.textContent=r.receipt_state==='completed'?bi('Bereits abgeschlossen.','Již dokončeno.'):bi('Bereits verworfen.','Již zrušeno.');
+      if(r.status==='ready')follow.append(btn(bi('Erneut drucken','Znovu vytisknout'),()=>{
+       if(uid()===id)openReprint(parsed.code,r.kind,()=>{reset();window.showView('splash');});
+      }));
+      return;
      }
      const count=r.status==='list_only'?r.task_count:restorePrint(r.snapshot).length;
      if(!Number.isSafeInteger(count)||count<1)throw Error('Ungültige Aufgabenzahl');
      message.textContent='';
      const canSolve=r.status==='ready'||r.codes?.length===count;
-     const decision=selection?.mobile?{mobile:true}:await markSheet(parsed.code,count,id,card,r.own===false,selection?.item.owner,canSolve);
+     const decision=selection?.mobile?{mobile:true}:await markSheet(parsed.code,count,id,card,r.own===false,selection?.item.owner,canSolve,r);
      if(!decision||uid()!==id)return;
      if(decision.mobile){
       if(!canSolve){message.textContent=bi('Für dieses alte Blatt fehlen die Aufgaben.','U tohoto staršího listu chybí zadání.');return;}
@@ -612,17 +646,12 @@
   body.append(mobile,create,result);
  }
  function b64(bytes){let text='';for(let i=0;i<bytes.length;i+=0x4000)text+=String.fromCharCode(...bytes.slice(i,i+0x4000));return btoa(text);}
- function showFiles(body,sheet,id,token){
-  body.replaceChildren();body.append(el('h3',sheet.exam?bi('Prüfung '+sheet.code,'Test '+sheet.code):bi('Arbeitsblatt '+sheet.code,'Pracovní list '+sheet.code)));
-  const solveButton=btn(bi('Dieses Blatt am Handy lösen','Vyřešit tento list v mobilu'),()=>{
-   if(guard(id,token))runExam({...sheet,shared:true},id,token);
-  });
-  if(!sheet.settled&&!sheet.reprint)body.append(solveButton);
+ function pdfLinks(body,sheet,storage){
   const downloads=[];
   const files=[['Ferilo-Aufgaben.pdf',sheet.questions],['Ferilo-Loesungen.pdf',sheet.solutions]];
   if(sheet.reprint)body.append(el('p',bi('PDF öffnen und „Drucken“ wählen. Am iPhone findest du „Drucken“ unter „Teilen“.','Otevři PDF a vyber Tisk. Na iPhonu najdeš Tisk v nabídce Sdílet.')));
   for(const [index,[name,bytes]] of files.entries()){
-   const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));urls.push(url);
+   const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));storage.push(url);
    const label=index?'Lösungsblatt':sheet.exam?'Prüfungsblatt':'Aufgabenblatt';
    const cz=index?'Řešení':sheet.exam?'Test':'Zadání';
    if(sheet.reprint){
@@ -633,6 +662,15 @@
    a.href=url;a.download=sheet.reprint?'Ferilo-'+sheet.code+'-'+(index?'Loesungen':sheet.exam?'Pruefung':'Aufgaben')+'.pdf':name;downloads.push(a);
   }
   body.append(...downloads);
+  return files;
+ }
+ function showFiles(body,sheet,id,token){
+  body.replaceChildren();body.append(el('h3',sheet.exam?bi('Prüfung '+sheet.code,'Test '+sheet.code):bi('Arbeitsblatt '+sheet.code,'Pracovní list '+sheet.code)));
+  const solveButton=btn(bi('Dieses Blatt am Handy lösen','Vyřešit tento list v mobilu'),()=>{
+   if(guard(id,token))runExam({...sheet,shared:true},id,token);
+  });
+  if(!sheet.settled&&!sheet.reprint)body.append(solveButton);
+  const files=pdfLinks(body,sheet,urls);
   if(sheet.reprint&&!sheet.settled)body.append(solveButton);
   const message=el('p');message.setAttribute('role','status');let confirming=false;const send=btn(bi('Per E-Mail senden','Odeslat e-mailem'),async()=>{
    if(!guard(id,token)||confirming)return;send.disabled=true;message.textContent=bi('Empfänger prüfen …','Ověřuje se příjemce …');try{const preview=await mail({operation:'preview'},id);if(!guard(id,token))return;if(preview.status!=='ready'||!preview.recipient){message.textContent=bi('E-Mail-Versand nicht verfügbar. Beide PDFs bleiben zum Download bereit.','Odesílání e-mailem není dostupné. Obě PDF si můžeš stáhnout.');return;}
@@ -675,6 +713,12 @@
   }
   return tasks;
  }
+ function reprintFiles(r){
+   const tasks=mobileTasks(r),args={minutes:r.minutes,chapter:r.snapshot.chapter,tasks,code:r.code,exam:r.kind==='exam'};
+   const sheet={...args,own:r.own,settled:r.receipt_state!=='open',requestId:r.worksheet_id,reprint:true,questions:pdf.render(args).bytes,solutions:pdf.render({...args,solutions:true}).bytes};
+   if(!sheet.exam&&(sheet.questions.length+sheet.solutions.length>2700000||Math.max(sheet.questions.length,sheet.solutions.length)>1900000)){sheet.questions=pdf.render({...args,quality:.55}).bytes;sheet.solutions=pdf.render({...args,solutions:true,quality:.55}).bytes;}
+   return sheet;
+ }
  async function openReprint(code,kind,back){
   if(!uid())return;
   reset();const id=owner,token=session;
@@ -687,9 +731,7 @@
    if(r.status!=='ready'){status.textContent=bi('Kein gespeicherter Ausdruck gefunden. Ältere Ausdrucke vor dieser Funktion wurden nicht vollständig archiviert.','Nebyl nalezen uložený tisk. Starší výtisky před touto funkcí nebyly plně archivovány.');return;}
    if((code&&r.code!==code)||!/^[0123456789ABCDEFGHJKMNPQRSTVWXYZ]{5}$/.test(r.code)||!['exam','worksheet'].includes(r.kind))throw Error('Ungültige Druckdaten');
    if(r.own===false)body.insertBefore(el('strong',bi('Admin · Das Blatt bleibt dem Lernprofil zugeordnet.','Správce · List zůstává přiřazen žákovi.')),status);
-   const tasks=mobileTasks(r),args={minutes:r.minutes,chapter:r.snapshot.chapter,tasks,code:r.code,exam:r.kind==='exam'};
-   const sheet={...args,own:r.own,settled:r.receipt_state!=='open',requestId:r.worksheet_id,reprint:true,questions:pdf.render(args).bytes,solutions:pdf.render({...args,solutions:true}).bytes};
-   if(!sheet.exam&&(sheet.questions.length+sheet.solutions.length>2700000||Math.max(sheet.questions.length,sheet.solutions.length)>1900000)){sheet.questions=pdf.render({...args,quality:.55}).bytes;sheet.solutions=pdf.render({...args,solutions:true,quality:.55}).bytes;}
+   const sheet=reprintFiles(r),tasks=sheet.tasks;
    if(!guard(id,token))return;showFiles(files,sheet,id,token);status.textContent=bi(tasks.length+' Aufgaben · Originalcode '+r.code,tasks.length+' úloh · původní kód '+r.code);if(r.receipt_state==='completed')status.textContent+=' · '+bi('Bereits abgeschlossen','Již dokončeno');if(r.receipt_state==='discarded')status.textContent+=' · '+bi('Verworfen – Code nicht mehr anrechenbar','Zrušeno – kód již nelze započítat');
   }catch(e){if(guard(id,token)){status.textContent=bi('Druckarchiv konnte nicht geöffnet werden. Bitte erneut versuchen.','Archiv tisku se nepodařilo otevřít. Zkus to znovu.');body.append(btn(bi('Erneut versuchen','Zkusit znovu'),()=>openReprint(code,kind,back),true));}}
  }

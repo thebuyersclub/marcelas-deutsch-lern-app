@@ -152,17 +152,18 @@
     const title=(item.kind==='exam'?'Prüfung':'Arbeitsblatt')+' · '+item.code;
     section.append(el('b',title),el('small',item.count+' Aufgaben · '+date.format(new Date(item.issued))));
     if(legacy)section.append(el('small',bi('Älteres Blatt ohne automatisches Fehlertraining','Starší list bez automatického procvičování chyb')));
-    function choose(discard,mobile=false){
+    function choose(discard,mobile=false,reprint=false){
      if(choice||uid()!==id)return;
      if(discard&&!window.confirm(item.owner+' · '+title+'\n'+bi('Endgültig ohne Wertung verwerfen?','Opravdu zahodit bez hodnocení?')))return;
-     choice={item,discard,mobile};dialog.close();
+     choice={item,discard,mobile,reprint};dialog.close();
     }
     const open=btn('Öffnen',()=>choose(false)),drop=btn('Verwerfen',()=>choose(true),true);
     open.append(el('small','Otevřít'));drop.append(el('small','Zahodit'));
     actions.append(open,drop);
     if(!legacy){
      const phone=btn(bi('Am Handy lösen','Vyřešit v mobilu'),()=>choose(false,true));
-     phone.className='solve-pending';actions.append(phone);
+     const print=btn(bi('Erneut drucken','Znovu vytisknout'),()=>choose(false,false,true));
+     print.className=phone.className='solve-pending';actions.append(phone,print);
     }
     section.append(actions);list.append(section);
    }
@@ -431,7 +432,7 @@
   const done=el('button','Fertig','foxly-complete-submit');done.type='submit';const doneCz=el('small','Hotovo','foxly-nav-cz');doneCz.lang='cs';done.append(doneCz);done.disabled=true;form.append(questionButton,input,done);
   const help=el('div',undefined,'foxly-complete-help foxly-code-help');help.id='foxly-code-help';help.hidden=true;
   const czech=el('div');czech.lang='cs';czech.append(el('strong','Česky'),el('p','Pětimístný kód pracovního listu najdeš úplně nahoře na listu s řešením. Vedle každé očíslované úlohy v řešení je kód. Zadej kód pracovního listu, dvojtečku a pouze kódy chybně vyřešených úloh oddělené čárkami: 7K4M9:A03,A08,A15.'),el('p','Všechno správně? F00 vždy znamená bez chyby. Zadej 7K4M9:F00. Tlačítkem Hotovo pracovní list jednou provždy uzavřeš.'),el('p','Zadej jen 7K4M9 a stiskni Hotovo. Klepni jednou pro ✓ správně, dvakrát pro ✗ chybně, potřetí pro zrušení výběru. Po vyhodnocení všech úloh potvrď. Dole můžeš list zahodit bez hodnocení.'));
-  help.append(el('strong','Deutsch'),el('p',bi('Gib „offen“ ein, um Arbeitsblätter und Prüfungen am Handy zu lösen, zu bewerten oder zu verwerfen.','Zadej „offen“ pro hodnocení nebo zahození pracovních listů a testů.')),el('p','Den fünfstelligen Arbeitsblattcode findest du ganz oben auf dem Lösungsblatt. Neben jeder nummerierten Lösung steht der Aufgabencode. Gib den Arbeitsblattcode, einen Doppelpunkt und nur die Codes der falschen Aufgaben ein, getrennt durch Kommas: 7K4M9:A03,A08,A15.'),el('p','Alles richtig? F00 bedeutet immer fehlerfrei. Gib 7K4M9:F00 ein. Mit Fertig schließt du das Blatt einmalig ab.'),el('p','Gib nur 7K4M9 ein und tippe auf Fertig. Tippe pro Aufgabe einmal für ✓ bestanden oder zweimal für ✗ nicht bestanden. Beim dritten Tippen wird das Feld wieder leer. Bestätige, sobald alle Aufgaben bewertet sind. Unten kannst du das Blatt ohne Wertung verwerfen.'),czech);
+  help.append(el('strong','Deutsch'),el('p',bi('Gib „offen“ ein, um Arbeitsblätter und Prüfungen am Handy zu lösen, erneut zu drucken, zu bewerten oder zu verwerfen.','Zadej „offen“ pro vyplnění, tisk, hodnocení nebo zahození pracovních listů a testů.')),el('p','Den fünfstelligen Arbeitsblattcode findest du ganz oben auf dem Lösungsblatt. Neben jeder nummerierten Lösung steht der Aufgabencode. Gib den Arbeitsblattcode, einen Doppelpunkt und nur die Codes der falschen Aufgaben ein, getrennt durch Kommas: 7K4M9:A03,A08,A15.'),el('p','Alles richtig? F00 bedeutet immer fehlerfrei. Gib 7K4M9:F00 ein. Mit Fertig schließt du das Blatt einmalig ab.'),el('p','Gib nur 7K4M9 ein und tippe auf Fertig. Tippe pro Aufgabe einmal für ✓ bestanden oder zweimal für ✗ nicht bestanden. Beim dritten Tippen wird das Feld wieder leer. Bestätige, sobald alle Aufgaben bewertet sind. Unten kannst du das Blatt ohne Wertung verwerfen.'),czech);
   questionButton.onclick=()=>{help.hidden=!help.hidden;questionButton.setAttribute('aria-expanded',String(!help.hidden));};
   const message=el('p',undefined,'foxly-complete-status');message.setAttribute('role','status');const follow=el('div',undefined,'foxly-complete-follow');
   let working=false;
@@ -450,6 +451,15 @@
      selection=await chooseOpenPrint(items,id,card);
      if(!selection||uid()!==id)return;
      const {item,discard}=selection;
+     if(selection.reprint){
+      input.value='';
+      void openReprint(item.code,item.kind,()=>{
+       if(uid()!==id||!card.isConnected)return;
+       reset();window.showView('splash');
+       input.value='offen';form.requestSubmit();
+      });
+      return;
+     }
      if(item.kind==='legacy'){
       const decision=discard?{discard:true,positions:[]}:await markSheet(item.code,item.count,id,card,false,item.owner);
       if(!decision||uid()!==id)return;
@@ -604,11 +614,26 @@
  function b64(bytes){let text='';for(let i=0;i<bytes.length;i+=0x4000)text+=String.fromCharCode(...bytes.slice(i,i+0x4000));return btoa(text);}
  function showFiles(body,sheet,id,token){
   body.replaceChildren();body.append(el('h3',sheet.exam?bi('Prüfung '+sheet.code,'Test '+sheet.code):bi('Arbeitsblatt '+sheet.code,'Pracovní list '+sheet.code)));
-  if(!sheet.settled)body.append(btn(bi('Dieses Blatt am Handy lösen','Vyřešit tento list v mobilu'),()=>{
+  const solveButton=btn(bi('Dieses Blatt am Handy lösen','Vyřešit tento list v mobilu'),()=>{
    if(guard(id,token))runExam({...sheet,shared:true},id,token);
-  }));
+  });
+  if(!sheet.settled&&!sheet.reprint)body.append(solveButton);
+  const downloads=[];
   const files=[['Ferilo-Aufgaben.pdf',sheet.questions],['Ferilo-Loesungen.pdf',sheet.solutions]];
-  for(const [name,bytes] of files){const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));urls.push(url);const a=el('a',bi(name+' herunterladen',name.includes('Aufgaben')?'Stáhnout úlohy (PDF)':'Stáhnout řešení (PDF)'),'teacher-button secondary');a.href=url;a.download=name;body.append(a);}
+  if(sheet.reprint)body.append(el('p',bi('PDF öffnen und „Drucken“ wählen. Am iPhone findest du „Drucken“ unter „Teilen“.','Otevři PDF a vyber Tisk. Na iPhonu najdeš Tisk v nabídce Sdílet.')));
+  for(const [index,[name,bytes]] of files.entries()){
+   const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));urls.push(url);
+   const label=index?'Lösungsblatt':sheet.exam?'Prüfungsblatt':'Aufgabenblatt';
+   const cz=index?'Řešení':sheet.exam?'Test':'Zadání';
+   if(sheet.reprint){
+    const link=el('a',bi(label+' zum Drucken öffnen',cz+' k tisku'),'teacher-button');
+    link.href=url;link.target='_blank';link.rel='noopener';body.append(link);
+   }
+   const a=el('a',bi(sheet.reprint?label+' herunterladen':name+' herunterladen',index?'Stáhnout řešení (PDF)':'Stáhnout úlohy (PDF)'),'teacher-button secondary');
+   a.href=url;a.download=sheet.reprint?'Ferilo-'+sheet.code+'-'+(index?'Loesungen':sheet.exam?'Pruefung':'Aufgaben')+'.pdf':name;downloads.push(a);
+  }
+  body.append(...downloads);
+  if(sheet.reprint&&!sheet.settled)body.append(solveButton);
   const message=el('p');message.setAttribute('role','status');let confirming=false;const send=btn(bi('Per E-Mail senden','Odeslat e-mailem'),async()=>{
    if(!guard(id,token)||confirming)return;send.disabled=true;message.textContent=bi('Empfänger prüfen …','Ověřuje se příjemce …');try{const preview=await mail({operation:'preview'},id);if(!guard(id,token))return;if(preview.status!=='ready'||!preview.recipient){message.textContent=bi('E-Mail-Versand nicht verfügbar. Beide PDFs bleiben zum Download bereit.','Odesílání e-mailem není dostupné. Obě PDF si můžeš stáhnout.');return;}
     confirming=true;message.textContent=bi('Beide ausgewählten PDFs an '+preview.recipient+' senden?','Odeslat obě vybraná PDF na '+preview.recipient+'?');const yes=btn(bi('E-Mail jetzt senden','Odeslat e-mail nyní'),async()=>{
@@ -654,7 +679,7 @@
   if(!uid())return;
   reset();const id=owner,token=session;
   const body=view('foxly-worksheet','Erneut drucken',back);
-  body.append(el('h2',bi('Erneut drucken','Znovu vytisknout')),el('p',bi('Gleiche Aufgaben und gleicher Code. Ein Nachdruck wird nicht erneut angerechnet.','Stejné úlohy a stejný kód. Opakovaný tisk se nezapočítá znovu.')));
+  body.append(el('p',bi('Der Nachdruck behält den Originalcode und zählt nicht doppelt.','Opakovaný tisk má původní kód a nezapočítá se dvakrát.')));
   const status=el('p',bi('Druckarchiv wird geladen …','Načítá se archiv tisku …')),files=el('div',undefined,'foxly-print-result');body.append(status,files);
   try{
    const r=await rpc('ferilo_print_reopen',{p_code:code,p_kind:kind,p_chapter_id:null},id);

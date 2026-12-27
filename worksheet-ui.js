@@ -84,7 +84,7 @@
   return {version:2,code,positions:[...positions],errors:[]};
  }
  const complete=(parsed,id)=>rpc('ferilo_complete_code',{p_code:parsed.code,p_positions:parsed.positions,p_discard:!!parsed.discard},id,null,true);
- function markSheet(code,count,id,card,other){
+ function markSheet(code,count,id,card,other,ownerName){
   return new Promise(resolve=>{
    const dialog=el('dialog',undefined,'ferilo-mark'),head=el('div'),list=el('div',undefined,'mark-list');
    dialog.setAttribute('aria-label','Arbeitsblatt '+code);
@@ -93,6 +93,7 @@
    head.append(close,el('b',bi('Arbeitsblatt','Pracovní list')+' · '+code),
     el('p','1× ✓ bestanden · 2× ✗ nicht bestanden · 3× zurücksetzen'),
     el('small','1× správně · 2× chybně · 3× zrušit výběr'),total);
+   if(ownerName)head.append(el('b',' · '+ownerName));
    if(other)head.append(el('small',bi('Admin · Wertung nur für das zugeordnete Lernprofil','Správce · Hodnocení jen pro přiřazený profil')));
    const marks=Array(count).fill(0);
    let result=null;
@@ -130,6 +131,37 @@
    observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
   });
  }
+ function chooseOpenPrint(items,id,card){
+  return new Promise(resolve=>{
+   const dialog=el('dialog',undefined,'ferilo-mark ferilo-pending'),head=el('div'),list=el('div',undefined,'mark-list');
+   dialog.setAttribute('aria-label','Offene Arbeitsblätter');
+   const close=btn('×',()=>dialog.close(),true);close.setAttribute('aria-label',bi('Schließen','Zavřít'));
+   head.append(close,el('b','Offene Arbeitsblätter'),el('small','Nevyhodnocené pracovní listy'));
+   let previous=null,choice=null;
+   const date=new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Vienna'});
+   for(const item of items){
+    if(previous!==item.owner){list.append(el('h3',item.owner));previous=item.owner;}
+    const section=el('section'),actions=el('footer'),legacy=item.kind==='legacy';
+    const title=(item.kind==='exam'?'Prüfung':'Arbeitsblatt')+' · '+item.code;
+    section.append(el('b',title),el('small',item.count+' Aufgaben · '+date.format(new Date(item.issued))));
+    if(legacy)section.append(el('small',bi('Älteres Blatt ohne automatisches Fehlertraining','Starší list bez automatického procvičování chyb')));
+    function choose(discard){
+     if(choice||uid()!==id)return;
+     if(discard&&!window.confirm(item.owner+' · '+title+'\n'+bi('Endgültig ohne Wertung verwerfen?','Opravdu zahodit bez hodnocení?')))return;
+     choice={item,discard};dialog.close();
+    }
+    const open=btn('Öffnen',()=>choose(false)),drop=btn('Verwerfen',()=>choose(true),true);
+    open.append(el('small','Otevřít'));drop.append(el('small','Zahodit'));
+    actions.append(open,drop);section.append(actions);list.append(section);
+   }
+   if(!items.length)list.append(el('p',bi('Keine offenen Arbeitsblätter oder Prüfungen.','Žádné nevyhodnocené pracovní listy ani testy.')));
+   dialog.append(head,list);
+   const observer=new MutationObserver(()=>{if(uid()!==id||!card.isConnected)dialog.close();});
+   dialog.onclose=()=>{observer.disconnect();dialog.remove();resolve(uid()===id&&card.isConnected?choice:null);};
+   document.body.append(dialog);dialog.showModal();
+   observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+  });
+ }
  function completionPanel(){
   const id=uid(),card=el('section',undefined,'foxly-worksheet-complete');
   const title=el('h3','Code eingeben'),cz=el('span','Pracovní list nebo test','foxly-complete-cz');cz.lang='cs';
@@ -138,7 +170,7 @@
   const done=el('button','Fertig','foxly-complete-submit');done.type='submit';const doneCz=el('small','Hotovo','foxly-nav-cz');doneCz.lang='cs';done.append(doneCz);done.disabled=true;form.append(questionButton,input,done);
   const help=el('div',undefined,'foxly-complete-help foxly-code-help');help.id='foxly-code-help';help.hidden=true;
   const czech=el('div');czech.lang='cs';czech.append(el('strong','Česky'),el('p','Pětimístný kód pracovního listu najdeš úplně nahoře na listu s řešením. Vedle každé očíslované úlohy v řešení je kód. Zadej kód pracovního listu, dvojtečku a pouze kódy chybně vyřešených úloh oddělené čárkami: 7K4M9:A03,A08,A15.'),el('p','Všechno správně? F00 vždy znamená bez chyby. Zadej 7K4M9:F00. Tlačítkem Hotovo pracovní list jednou provždy uzavřeš.'),el('p','Zadej jen 7K4M9 a stiskni Hotovo. Klepni jednou pro ✓ správně, dvakrát pro ✗ chybně, potřetí pro zrušení výběru. Po vyhodnocení všech úloh potvrď. Dole můžeš list zahodit bez hodnocení.'));
-  help.append(el('strong','Deutsch'),el('p','Den fünfstelligen Arbeitsblattcode findest du ganz oben auf dem Lösungsblatt. Neben jeder nummerierten Lösung steht der Aufgabencode. Gib den Arbeitsblattcode, einen Doppelpunkt und nur die Codes der falschen Aufgaben ein, getrennt durch Kommas: 7K4M9:A03,A08,A15.'),el('p','Alles richtig? F00 bedeutet immer fehlerfrei. Gib 7K4M9:F00 ein. Mit Fertig schließt du das Blatt einmalig ab.'),el('p','Gib nur 7K4M9 ein und tippe auf Fertig. Tippe pro Aufgabe einmal für ✓ bestanden oder zweimal für ✗ nicht bestanden. Beim dritten Tippen wird das Feld wieder leer. Bestätige, sobald alle Aufgaben bewertet sind. Unten kannst du das Blatt ohne Wertung verwerfen.'),czech);
+  help.append(el('strong','Deutsch'),el('p',bi('Gib „offen“ ein, um offene Arbeitsblätter und Prüfungen zu bewerten oder zu verwerfen.','Zadej „offen“ pro hodnocení nebo zahození pracovních listů a testů.')),el('p','Den fünfstelligen Arbeitsblattcode findest du ganz oben auf dem Lösungsblatt. Neben jeder nummerierten Lösung steht der Aufgabencode. Gib den Arbeitsblattcode, einen Doppelpunkt und nur die Codes der falschen Aufgaben ein, getrennt durch Kommas: 7K4M9:A03,A08,A15.'),el('p','Alles richtig? F00 bedeutet immer fehlerfrei. Gib 7K4M9:F00 ein. Mit Fertig schließt du das Blatt einmalig ab.'),el('p','Gib nur 7K4M9 ein und tippe auf Fertig. Tippe pro Aufgabe einmal für ✓ bestanden oder zweimal für ✗ nicht bestanden. Beim dritten Tippen wird das Feld wieder leer. Bestätige, sobald alle Aufgaben bewertet sind. Unten kannst du das Blatt ohne Wertung verwerfen.'),czech);
   questionButton.onclick=()=>{help.hidden=!help.hidden;questionButton.setAttribute('aria-expanded',String(!help.hidden));};
   const message=el('p',undefined,'foxly-complete-status');message.setAttribute('role','status');const follow=el('div',undefined,'foxly-complete-follow');
   let working=false;
@@ -147,6 +179,31 @@
    e.preventDefault();if(working||!(id&&uid()===id)||!input.value.trim())return;
    working=true;input.disabled=true;done.disabled=true;message.textContent=bi('Code wird geprüft …','Pracovní list se kontroluje …');follow.replaceChildren();let creditedReceipt=false;
    try{
+    let selection=null;
+    if(input.value.trim().toLowerCase()==='offen'){
+     message.textContent=bi('Offene Blätter werden geladen …','Načítání pracovních listů …');
+     const items=await rpc('ferilo_open_prints',{},id,null,true);
+     if(uid()!==id||!card.isConnected)return;
+     if(!Array.isArray(items))throw Error('Liste nicht verfügbar');
+     message.textContent='';
+     selection=await chooseOpenPrint(items,id,card);
+     if(!selection||uid()!==id)return;
+     const {item,discard}=selection;
+     if(item.kind==='legacy'){
+      const decision=discard?{discard:true,positions:[]}:await markSheet(item.code,item.count,id,card,false,item.owner);
+      if(!decision||uid()!==id)return;
+      message.textContent=bi('Wird gespeichert …','Ukládání …');
+      const result=await rpc('ferilo_grade_legacy',{p_code:item.code,p_positions:decision.positions,p_discard:decision.discard},id,null,true);
+      if(uid()!==id)return;
+      input.value='';
+      if(result.status==='credited'){
+       message.textContent=bi(item.count+' Minuten angerechnet. '+decision.positions.length+' Fehler gespeichert. Kein automatisches Fehlertraining für dieses ältere Blatt.',item.count+' minut započítáno. Uložené chyby: '+decision.positions.length+'.');
+       await window.marcelaData?.refreshProgress?.();
+      }else message.textContent=result.status==='discarded'?bi('Arbeitsblatt verworfen.','Pracovní list zrušen.'):bi('Bereits abgeschlossen.','Již uzavřeno.');
+      return;
+     }
+     input.value=item.code;
+    }
     if(input.value.includes('?')){
      const reprint=input.value.trim().toUpperCase().match(/^([0123456789ABCDEFGHJKMNPQRSTVWXYZ]{5})\s*\?$/);
      if(!reprint){message.textContent=bi('Zum Nachdrucken bitte Code und Fragezeichen eingeben, z. B. 7K4M9?','Pro opakovaný tisk zadej kód a otazník, např. 7K4M9?');return;}
@@ -157,6 +214,7 @@
      const codes=input.value.trim();await window.marcelaTeacher.reviewPaperCodes(codes);message.textContent='';return;
     }
     const parsed=completionParts(input.value);
+    if(selection?.discard){parsed.review=false;parsed.discard=true;}
     if(parsed.review){
      const r=await rpc('ferilo_print_reopen',{p_code:parsed.code,p_kind:null,p_chapter_id:null},id,null,true);
      if(uid()!==id||!card.isConnected)return;
@@ -169,7 +227,7 @@
      const count=r.status==='list_only'?r.task_count:restorePrint(r.snapshot).length;
      if(!Number.isSafeInteger(count)||count<1)throw Error('Ungültige Aufgabenzahl');
      message.textContent='';
-     const decision=await markSheet(parsed.code,count,id,card,r.own===false);
+     const decision=await markSheet(parsed.code,count,id,card,r.own===false,selection?.item.owner);
      if(!decision||uid()!==id)return;
      Object.assign(parsed,decision);
      message.textContent=bi('Wird gespeichert …','Ukládání …');
@@ -222,7 +280,7 @@
    finally{working=false;if((id&&uid()===id)){input.disabled=false;done.disabled=!input.value.trim();}}
   });
   help.append(el('p',bi('Erneut drucken? Gib den Code mit Fragezeichen ein, z. B. 7K4M9?.','Znovu vytisknout? Zadej kód s otazníkem, např. 7K4M9?')));
-  help.append(el('p','Auch F2- und K1-Codes für das gezielte Üben mit Ferilo kannst du hier eingeben.'));card.append(title,cz,el('small','Arbeitsblatt oder Prüfung · Code? = Nachdruck · F00 = fehlerfrei · Code allein = Aufgaben bewerten'),form,help,message,follow);return card;
+  help.append(el('p','Auch F2- und K1-Codes für das gezielte Üben mit Ferilo kannst du hier eingeben.'));card.append(title,cz,el('small','offen = Offene Arbeitsblätter · Code? = Nachdruck · F00 = fehlerfrei · Code allein = Aufgaben bewerten'),form,help,message,follow);return card;
  }
  function choices(title,values,selected){const box=el('fieldset',undefined,'foxly-print-choices');box.append(el('legend',title));for(const [id,label] of values){const row=el('label'),input=el('input');input.type='checkbox';input.value=id;input.checked=selected.includes(id);row.append(input,el('span',label));box.append(row);}return box;}
  function getChecked(box){return [...box.querySelectorAll('input:checked')].map(e=>e.value);}

@@ -95,3 +95,15 @@ dialog.ferilo-mark{margin:auto;padding:16px;border:0;border-radius:26px;backgrou
 .ferilo-mark>button:disabled{opacity:.52;cursor:default}
 .ferilo-mark>button.secondary{background:var(--foxly-orange-surface);box-shadow:var(--foxly-plastic-orange);font-size:14px}
 .ferilo-mark button:active:not(:disabled){transform:translateY(2px)}
+.ferilo-pending .mark-list{display:block;padding:8px 10px 12px}
+.ferilo-pending h3{margin:12px 4px 8px;font-size:20px;font-weight:1000;color:var(--terra-dk)}
+.ferilo-pending h3:first-child{margin-top:0}
+.ferilo-pending section{padding:13px 12px 16px;background:var(--sur);border:1px solid var(--sep);border-radius:17px;box-shadow:var(--sh);overflow-wrap:anywhere}
+.ferilo-pending section+section{margin-top:10px}
+.ferilo-pending small{margin-top:4px;font-size:13px;line-height:1.3}
+.ferilo-pending footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.ferilo-pending footer button{font:inherit;font-weight:1000;font-size:clamp(13px,4vw,16px);border:1px solid #fff9;border-radius:16px;min-height:50px;padding:6px 2px;color:#fffdf0;background:var(--foxly-teal-surface);box-shadow:var(--foxly-plastic-teal);cursor:pointer}
+.ferilo-pending footer button.secondary{background:var(--foxly-orange-surface);box-shadow:var(--foxly-plastic-orange)}
+.ferilo-pending footer small{margin:0;color:inherit;font-size:11px}
+.ferilo-pending .mark-list>p{margin:12px;text-align:center}
+.ferilo-mark>div:first-child{overflow-wrap:anywhere}

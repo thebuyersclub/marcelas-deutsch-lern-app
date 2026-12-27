@@ -21,7 +21,7 @@
  function clear(){session++;draft=null;for(const url of urls)URL.revokeObjectURL(url);urls=[];}
  function reset(){clear();owner=uid();}
  function chapter(){return (state().chapters||[]).find(c=>c.id===chapterId);}
- function view(id,title,back){let v=byId(id);if(!v){v=el('div',undefined,'view');v.id=id;(byId('foxly-weak-chapters')?.parentElement||document.body).append(v);}v.replaceChildren();const nav=el('div',undefined,'navbar'),b=el('button','‹ Zurück','btn-back');b.type='button';b.onclick=back;const backCz=el('small','Zpět','foxly-nav-cz');backCz.lang='cs';b.append(backCz);const heading=el('div',title,'navbar-title'),headingCz=el('small',title==='Prüfungs-Simulation'?'Zkušební test':title==='Arbeitsblatt'?'Pracovní list':title==='Fehlerverlauf'?'Historie chyb':title==='Prüfungsverlauf'?'Historie testů':title==='Üben'?'Procvičování':title==='Nachprüfung'?'Opravný test':title==='Erneut drucken'?'Znovu vytisknout':'Procvičit chyby','foxly-nav-cz');headingCz.lang='cs';heading.append(headingCz);nav.append(b,heading);const scroll=el('div',undefined,'scroll'),body=el('div',undefined,'foxly-print-body');scroll.append(body);v.append(nav,scroll);window.showView(id);return body;}
+ function view(id,title,back){let v=byId(id);if(!v){v=el('div',undefined,'view');v.id=id;(byId('foxly-weak-chapters')?.parentElement||document.body).append(v);}v.replaceChildren();const nav=el('div',undefined,'navbar'),b=el('button','‹ Zurück','btn-back');b.type='button';b.onclick=back;const backCz=el('small','Zpět','foxly-nav-cz');backCz.lang='cs';b.append(backCz);const heading=el('div',title,'navbar-title'),headingCz=el('small',title==='Archiv'?'Archiv':title==='Prüfungs-Simulation'?'Zkušební test':title==='Arbeitsblatt'?'Pracovní list':title==='Fehlerverlauf'?'Historie chyb':title==='Prüfungsverlauf'?'Historie testů':title==='Üben'?'Procvičování':title==='Nachprüfung'?'Opravný test':title==='Erneut drucken'?'Znovu vytisknout':'Procvičit chyby','foxly-nav-cz');headingCz.lang='cs';if(title!=='Archiv')heading.append(headingCz);nav.append(b,heading);const scroll=el('div',undefined,'scroll'),body=el('div',undefined,'foxly-print-body');scroll.append(body);v.append(nav,scroll);window.showView(id);return body;}
  function menuBack(){reset();if(from==='mode-select')window.startModeSelect();else window.foxlyOpenWeakChapters();}
  async function rpc(name,body,id,onRetry,home=false){
   const token=session,retry=['redeem_worksheet_v2','finish_ferilo_exam','issue_ferilo_exam','issue_ferilo_exam_v3','issue_ferilo_exam_v4','issue_worksheet_v4','ferilo_print_reopen','ferilo_exam_history','ferilo_complete_code'].includes(name),max=retry?3:1;
@@ -97,7 +97,15 @@
     el('small','1× správně · 2× chybně · 3× zrušit výběr'),total);
    if(ownerName)head.append(el('b',' · '+ownerName));
    if(other)head.append(el('small',bi('Admin · Wertung nur für das zugeordnete Lernprofil','Správce · Hodnocení jen pro přiřazený profil')));
-   const marks=Array(count).fill(0);
+   const marks=archive?.marks?.slice()||archive?.initial?.marks?.slice()||Array(count).fill(0);
+   let markTime=archive?.initial?.stamp||0;
+   function storeMarks(){
+    if(archive?.marks||!archive||uid()!==id)return;
+    const record={code,marks:marks.slice(),stamp:markTime=Math.max(Date.now(),markTime+1)};
+    const key='ferilo:marks:'+id+':'+code;
+    try{localStorage.setItem(key,JSON.stringify(record));}catch{}
+    if(navigator.onLine)void pushRecord(id,key,record,'mark');
+   }
    let result=null;
    const save=btn(bi('Bestätigen','Potvrdit'),()=>{
     if(marks.includes(0))return;
@@ -118,7 +126,7 @@
      row.setAttribute('aria-label',code+' · '+states[marks[i]]);
      box.textContent=['','✓','✗'][marks[i]];
     }
-    row.onclick=()=>{marks[i]=(marks[i]+1)%3;paint();update();};
+    row.onclick=()=>{marks[i]=(marks[i]+1)%3;paint();update();storeMarks();};
     paint();list.append(row);
    });
    update();
@@ -161,7 +169,7 @@
      actions.append(mobile,print);head.append(actions);
     }else head.append(mobile);
    }
-   dialog.append(head,list,save,drop);
+   dialog.append(head,list,save);if(!archive?.marks)dialog.append(drop);
    const observer=new MutationObserver(()=>{if(uid()!==id||!card.isConnected)dialog.close();});
    dialog.onclose=()=>{observer.disconnect();printUrls.forEach(url=>URL.revokeObjectURL(url));dialog.remove();resolve(uid()===id&&card.isConnected?result:null);};
    document.body.append(dialog);dialog.showModal();
@@ -189,9 +197,10 @@
     }
     const open=btn('Öffnen',()=>choose(false)),drop=btn('Verwerfen',()=>choose(true),true);
     open.append(el('small','Otevřít'));drop.append(el('small','Zahodit'));
-    actions.append(open,drop);
-    if(!legacy){
-     const phone=btn(bi('Am Handy lösen','Vyřešit v mobilu'),()=>choose(false,true));
+    if(item.digital)open.textContent='Fortsetzen · Pokračovat';
+    actions.append(open);if(!item.offline)actions.append(drop);
+    if(!legacy&&!item.digital){
+     const phone=btn(item.resume?'Fortsetzen · Pokračovat':bi('Am Handy lösen','Vyřešit v mobilu'),()=>choose(false,true));
      const print=btn(bi('Erneut drucken','Znovu vytisknout'),()=>choose(false,false,true));
      print.className=phone.className='solve-pending';actions.append(phone,print);
     }
@@ -313,6 +322,7 @@
    const data=await learnRpc('report',{profile},id);
    if(!guard(id,token))return;
    msg.remove();if(adminUser())fieldsForPolicy(body,data.policy,id,token);
+   mastery(body,data);
    const exams=data.records.filter(r=>r.exam&&r.items?.length);
    if(!exams.length)body.append(el('p',bi('Noch keine abgeschlossene Prüfung.','Zatím žádný dokončený test.')));
    else plot(body,exams);
@@ -361,10 +371,16 @@
    if(!queue.length){window.stopTimer?.();body.append(el('p','Alle Aufgaben zweimal hintereinander richtig.'),btn('Zurück · Zpět',back));return;}
    const q=queue.shift(),t=api.variant(q.t),input=el('input'),panel=el('div',undefined,'fl-card');
    input.placeholder='Antwort · Odpověď';input.autocomplete='off';
-   const check=btn('Prüfen · Zkontrolovat',()=>{
+   const check=btn('Prüfen · Zkontrolovat',async()=>{
     if(!guard(id,token)||!input.value.trim()||check.disabled)return;
-    const ok=api.answer(t,input.value).correct;check.disabled=input.disabled=true;
-    void learnRpc('drill',{code:t.code,correct:ok},id).catch(()=>{if(guard(id,token))body.append(el('small','Wiederholung konnte nicht synchronisiert werden.'));});
+    let ok=api.answer(t,input.value).correct;check.disabled=input.disabled=true;
+    if(!ok&&needsReview(t,input.value)&&navigator.onLine){
+     try{ok=await alternative(t,input.value,id);}catch{if(!confirm('KI nicht verfügbar. Nur anhand der Musterlösung prüfen?')){check.disabled=input.disabled=false;return;}}
+     if(!guard(id,token))return;
+    }
+    const item={event_id:crypto.randomUUID(),code:t.code,correct:ok},key='ferilo:drill:'+id+':'+Date.now()+item.event_id;
+    try{localStorage.setItem(key,JSON.stringify(item));}catch{}
+    void pushRecord(id,key,item,'drill').then(saved=>{if(!saved&&guard(id,token))body.append(el('small','Synchronisierung ausstehend.'));});
     q.streak=ok?q.streak+1:0;
     if(weakReview&&window.marcelaEvidence){
      const data=state(),evidence=window.marcelaEvidence;
@@ -454,6 +470,211 @@
   const note=el('p');mode.onchange=()=>{note.textContent={smart:'Fehler zuerst, dann fällige Wiederholungen und neue Aufgaben. Der Aufgabentyp richtet sich nach deinen Ergebnissen.',weak:'Nur offene Fehler und noch nicht gefestigte Aufgaben.',free:'Zufällige Auswahl aus deinen Kapiteln und Bereichen.'}[mode.value];};mode.onchange();
   body.append(el('h2',bi('Üben','Procvičování')),options,note,scope,kinds,msg,make);
  }
+  const archiveRpc=(action,data,id)=>rpc('ferilo_archive',{p_action:action,p_data:data},id,null,true);
+ const prefix=id=>'ferilo:resume:2:'+id+':';
+ const uploaded=new Map(),memory=new Map(),uploads=new Map(),sending=new Map();
+ function saved(id,code){
+  const key=prefix(id)+code;let current=memory.get(key);
+  try{const local=JSON.parse(localStorage.getItem(key));if(local&&(!current||local.stamp>current.stamp))current=local;}catch{}
+  return current;
+ }
+ function localList(id){
+  const keys=new Set(memory.keys());try{Object.keys(localStorage).forEach(k=>keys.add(k));}catch{}
+  return [...keys].filter(k=>k.startsWith(prefix(id))).map(k=>saved(id,k.slice(-5))).filter(Boolean);
+ }
+ function forget(id,code){
+  const key=prefix(id)+code;memory.delete(key);uploaded.delete(key);try{localStorage.removeItem(key);localStorage.removeItem('ferilo:marks:'+id+':'+code);}catch{}
+ }
+ function cacheDraft(id,d){
+  const key=prefix(id)+d.code;memory.set(key,d);
+  try{localStorage.setItem(key,JSON.stringify(d));return true;}catch{return false;}
+ }
+ async function upload(id,code){
+  const key=prefix(id)+code;
+  if(uploads.has(key))return uploads.get(key);
+  const work=async()=>{
+   while(uid()===id){
+    const d=saved(id,code);if(!d||!navigator.onLine||d.prepared)return false;
+    const draft=uploaded.get(key)===d.snapshot?{...d,snapshot:undefined}:d;
+    const r=await archiveRpc('save',{code,draft},id);
+    if(r?.stamp===d.stamp)uploaded.set(key,d.snapshot);
+    if(r?.closed){forget(id,code);return 'closed';}
+    if(r?.stamp>d.stamp)return 'conflict';
+    if(saved(id,code)?.stamp===d.stamp)return r?.stamp===d.stamp;
+   }
+  };
+  const job=work().catch(()=>false).finally(()=>uploads.delete(key));uploads.set(key,job);return job;
+ }
+ async function alternative(q,value,id){
+  if(!navigator.onLine||uid()!==id)throw Error();
+  const response=await fetch(window.MARCELA_CONFIG.teacherEndpoint,{method:'POST',headers:{'Content-Type':'application/json',...await window.marcelaAuth.headers()},body:JSON.stringify({operation:'sheet_answer',prompt:q.prompt,expected:q.answer,answer:value}),signal:AbortSignal.timeout(35000)});
+  const r=await response.json();if(!response.ok||uid()!==id||!['correct','partial','incorrect'].includes(r.decision))throw Error();
+  return r.decision==='correct';
+ }
+ function needsReview(q,v){return v.trim()&&['sentences','qa','reading'].includes(q.kind)&&!q.choices?.length&&!q.tokens&&!q.printGrid&&v.length<=1500&&q.prompt.length<=1500&&q.answer.length<=1500;}
+ function submitDraft(id,d,manual=false){
+  const code=d.code,key=prefix(id)+code;
+  if(sending.has(key))return sending.get(key);
+  const complete=async()=>{
+   if(!navigator.onLine)throw Error();
+   const sync=await upload(id,code);
+   if(sync==='conflict')throw Error('conflict');
+   if(sync==='closed'){
+    const rows=await archiveRpc('list',{code},id);
+    return {status:rows?.[0]?.state==='discarded'?'already_discarded':'already_redeemed'};
+   }
+   if(sync!==true)throw Error();
+   while(d.review.length){
+    const i=d.review[0];
+    const ok=!manual&&await alternative(d.snapshot.tasks[i],d.answers[i],id);
+    if(saved(id,code)?.stamp!==d.stamp)throw Error('conflict');
+    d={...d,stamp:Math.max(Date.now(),d.stamp+1),review:d.review.slice(1),wrong:ok?d.wrong.filter(n=>n!==i+1):d.wrong};
+    cacheDraft(id,d);
+    if(await upload(id,code)!==true)throw Error();
+   }
+   if(uid()!==id||saved(id,code)?.stamp!==d.stamp)throw Error('conflict');
+   const r=await rpc(d.shared?'ferilo_complete_code':'finish_ferilo_exam',{p_code:code,p_positions:d.wrong,p_discard:false},id,null,true);
+   if(['credited','already_redeemed','already_discarded'].includes(r.status))forget(id,code);
+   return {...r,wrong:d.wrong};
+  };
+  const job=complete().finally(()=>sending.delete(key));sending.set(key,job);return job;
+ }
+ async function pushRecord(id,key,item,action){
+  try{
+   const r=await archiveRpc(action,item,id);
+   if((r?.ok||r?.closed||r?.stamp>=item.stamp)&&localStorage.getItem(key)===JSON.stringify(item))localStorage.removeItem(key);
+   return true;
+  }catch{return false;}
+ }
+ async function syncLocal(id){
+  if(!id||!navigator.onLine)return;
+  try{
+   for(const action of ['marks','drill']){
+    const prefix='ferilo:'+action+':'+id+':';
+    for(const key of Object.keys(localStorage).filter(k=>k.startsWith(prefix)).sort()){
+     if(!await pushRecord(id,key,JSON.parse(localStorage.getItem(key)),action==='marks'?'mark':action))break;
+    }
+   }
+  }catch{}
+  for(const d of localList(id)){
+   if(uid()!==id)return;
+   try{if(d.pending){const r=await submitDraft(id,d);
+    const feedback=byId('pending-'+d.code);
+    if(feedback&&uid()===id&&['credited','already_redeemed','already_discarded'].includes(r.status)){
+     feedback.textContent=r.status==='credited'?'Gespeichert · '+gradeText(learning.score(d.snapshot.tasks.length-r.wrong.length,d.snapshot.tasks.length)):'Bereits geschlossen · '+d.code;
+     for(const b of feedback.parentElement.querySelectorAll('button'))b.remove();
+     feedback.after(btn('Start · Domů',()=>{reset();window.showView('splash');}));
+    }if(uid()===id&&r.status==='credited'&&d.own)await window.marcelaData?.refreshProgress?.();}else await upload(id,d.code);}catch{}
+  }
+ }
+ window.addEventListener('online',()=>void syncLocal(uid()));
+ document.addEventListener('visibilitychange',()=>{
+  const id=uid();if(!id)return;
+  if(document.hidden){for(const d of localList(id))if(!d.pending&&!d.prepared)void upload(id,d.code);}
+  else void syncLocal(id);
+ });
+ window.addEventListener('pageshow',()=>void syncLocal(uid()));
+ async function restoreDraft(id,code){
+  let d=saved(id,code);
+  if(navigator.onLine)try{
+   const remote=await archiveRpc('load',{code},id);
+   if(remote?.closed){forget(id,code);return null;}
+   if(remote?.stamp&&(!d||d.prepared||remote.stamp>d.stamp)){d=remote;cacheDraft(id,d);}
+  }catch{}
+  return d;
+ }
+ function prepareOffline(id,r){
+  if(saved(id,r.code))return true;
+  return cacheDraft(id,{code:r.code,stamp:Date.now(),shared:true,exam:r.kind==='exam',own:r.own!==false,snapshot:r.snapshot,minutes:r.minutes||0,answers:[],wrong:[],review:[],selections:{},at:0,prepared:true});
+ }
+ function resumeDraft(id,d){
+  if(uid()!==id)return;
+  reset();runExam({...d,tasks:restorePrint(d.snapshot),resume:d},id,session);
+ }
+ function mastery(body,data){
+  const byCode=new Map(catalogAll().map(t=>[t.code,t.kind])),skills=new Map();
+  function observe(code,kind,time,ok,n=1){
+   const k=kind||byCode.get(code)||'other',age=Math.max(0,(Date.now()-Date.parse(time))/86400000);
+   if(!Number.isFinite(age))return;
+   const s=skills.get(k)||{sum:0,correct:0,n:0,days:new Set(),last:0,codes:new Set()};
+   const weight=n*Math.pow(.5,age/30);s.sum+=weight;s.correct+=weight*ok;s.n+=n;s.days.add(shortDate(time));s.last=Math.max(s.last,Date.parse(time));s.codes.add(code);skills.set(k,s);
+  }
+  for(const r of data.records)for(const [code,outcome,kind] of r.items||[])observe(code,kind,r.date,outcome===1);
+  for(const [code,date,streak] of data.drills||[])observe(code,null,date,streak>0,Math.max(1,streak));
+  const box=el('details',undefined,'fl-card');box.append(el('summary','Lernstand nach Bereich · Pokrok'),el('p','Prüfungen, Arbeitsblätter und letzte Übungsserien. Nach 30 Tagen zählt ein Ergebnis halb so viel. Wiederholungen sind enthalten.'));
+  for(const [k,s] of [...skills].sort((a,b)=>a[1].correct/a[1].sum-b[1].correct/b[1].sum)){
+   const pct=Math.min(100,Math.floor(100*s.correct/s.sum+1e-8)),bar=el('progress');bar.max=100;bar.value=pct;bar.style.width='100%';
+   box.append(el('strong',(api.labels[k]||'Sonstige')+' · '+pct+' %'),bar,el('small',s.codes.size+' Aufgaben · '+(s.n-s.codes.size)+' Wiederholungen · zuletzt '+shortDate(s.last)+(s.days.size===1?' · ein Lerntag':'')));
+  }
+  if(!skills.size)box.append(el('p','Noch keine Ergebnisse.'));body.append(box);
+ }
+ async function archivePage(open,filters={},offset=0){
+  const home=()=>{reset();window.showView('splash');};
+  const body=subpage('Archiv',home),id=owner,token=session,again=()=>archivePage(open,filters,offset);
+  const controls=el('section',undefined,'fl-card');
+  function filter(key,labels){
+   const select=el('select');select.setAttribute('aria-label',labels['']);select.style.cssText='width:100%;padding:10px;border-radius:12px;font:inherit;color:inherit;background:transparent';
+   for(const [value,title] of Object.entries(labels))select.add(new Option(title,value));
+   select.value=filters[key]||'';select.onchange=()=>archivePage(open,{...filters,[key]:select.value});controls.append(select);
+  }
+  if(adminUser())filter('owner',{'':'Alle Profile',self:'Michael',learner:'Marcela'});
+  const states={'':'Alle Status · Vše','open':'Offen · Otevřené',completed:'Abgeschlossen · Dokončené',discarded:'Verworfen · Zahozené'};
+  filter('state',states);filter('kind',{'':'Alle Arten · Vše',worksheet:'Arbeitsblatt · Pracovní list',exam:'Prüfung · Test'});
+  const msg=el('p','Archiv wird geladen …');body.append(controls,msg);
+  try{
+   const rows=await archiveRpc('list',{...filters,offset},id);
+   if(!guard(id,token))return;
+   msg.textContent=rows.length?'Seite '+(offset/20+1):'Keine Einträge · Žádné záznamy';
+   for(const r of rows.slice(0,20)){
+    const card=el('section',undefined,'fl-card'),code=r.code;
+    card.append(el('strong',r.owner+' · '+(r.exam?'Prüfung ':'Arbeitsblatt ')+code),el('small',shortDate(r.date)+' · '+states[r.state]+' · '+r.count+' Aufgaben'));
+    const valid=r.marks?.length===r.count;
+    if(valid)card.append(el('h3',gradeText(learning.score(r.marks.filter(m=>m===1).length,r.count))));
+    if(r.state==='completed'&&!valid)card.append(el('small','Keine Einzelwertung gespeichert.'));
+    if(!r.printable)card.append(el('small','Originalaufgaben fehlen.'));
+    if(r.state==='open'&&!r.printed&&!r.resume)card.append(el('small',r.own?'Kein Zwischenstand verfügbar.':'Fortsetzung im zugeordneten Profil.'));
+    if(r.state==='open'&&r.printed)card.append(btn('Öffnen · Otevřít',()=>{home();open(code);}));
+    if(r.state==='open'&&r.printable&&r.printed&&!r.resume)card.append(btn('Offline vorbereiten',async event=>{
+     const b=event.currentTarget;
+     try{const item=await rpc('ferilo_print_reopen',{p_code:code,p_kind:null,p_chapter_id:null},id);
+      if(guard(id,token)&&item.status==='ready'&&item.receipt_state==='open')b.textContent=prepareOffline(id,item)?'Auf diesem Gerät gesichert':'Gerätespeicher voll';
+     }catch{err.textContent='Offline-Sicherung fehlgeschlagen.';}
+    },true));
+    if(r.resume)card.append(btn('Fortsetzen · Pokračovat',async()=>{const d=await restoreDraft(id,code);if(guard(id,token)&&d)resumeDraft(id,d);}));
+    if(r.state==='open'&&!r.printed&&r.own)card.append(btn('Verwerfen · Zahodit',async()=>{if(confirm(code+' ohne Wertung verwerfen?'))try{await finishExam(code,[],true,id);forget(id,code);if(guard(id,token))again();}catch{msg.textContent='Verwerfen fehlgeschlagen.';}},true));
+    if(r.printable&&r.printed)card.append(btn('Erneut drucken · Tisk',()=>openReprint(code,r.exam?'exam':'worksheet',again),true));
+    const err=el('small');
+    if(r.printable||valid){
+     const details=el('details');details.append(el('summary','Aufgaben & Verlauf · Historie'+(r.changes?' ('+r.changes+')':'')));
+     details.ontoggle=async()=>{
+      if(!details.open||details.dataset.loaded)return;
+      details.dataset.loaded='1';
+      try{
+       const d=await archiveRpc('detail',{code},id);if(!guard(id,token))return;
+       if(!r.printed&&d.snapshot&&r.state!=='open')details.append(btn('Drucken · Tisk',()=>{const box=subpage('Erneut drucken',again);showFiles(box,reprintFiles({status:'ready',snapshot:d.snapshot,code,kind:'exam',own:r.own,receipt_state:r.state}),id,session);},true));
+       for(const h of d.history||[])details.append(el('p',shortDate(h.date)+' · '+h.after.flatMap((m,i)=>m===h.before[i]?[]:['A'+(i+1)+(m===1?' ✗ → ✓':' ✓ → ✗')]).join(', ')));
+       for(let i=0;i<r.count;i++){
+        const q=d.snapshot?.tasks[i];
+        details.append(el('p','A'+(i+1)+' '+(valid?(r.marks[i]===1?'✓ ':'✗ '):'')+(q?.prompt||'')));
+        if(valid&&q)details.append(el('small',(d.answers?.[i]?'Eingabe: '+d.answers[i]+' · ':'')+'Lösung: '+q.answer));
+       }
+      }catch{delete details.dataset.loaded;err.textContent='Details nicht verfügbar.';}
+     };card.append(details);
+    }
+    if(adminUser()&&valid&&r.printable)card.append(btn('Bewertung korrigieren',async()=>{
+     const result=await markSheet(code,r.count,id,card,!r.own,r.owner,false,{kind:r.exam?'exam':'worksheet',marks:r.marks});
+     if(!result||!guard(id,token))return;
+     const marks=r.marks.map((_,i)=>result.positions.includes(i+1)?2:1);
+     if(!marks.some((m,i)=>m!==r.marks[i])||!confirm(r.owner+' · '+code+' korrigieren? Die Lernzeit bleibt gleich.'))return;
+     try{await archiveRpc('correct',{code,before:r.marks,marks},id);if(r.own)await window.marcelaData?.refreshProgress?.();if(guard(id,token))again();}catch{err.textContent='Korrektur nicht bestätigt. Bitte Archiv neu laden.';}
+    },true));
+    card.append(err);body.append(card);
+   }
+   if(offset)body.append(btn('‹ Vorherige Seite',()=>archivePage(open,filters,offset-20),true));
+   if(rows.length>20)body.append(btn('Nächste Seite ›',()=>archivePage(open,filters,offset+20)));
+  }catch{msg.textContent='Archiv nicht erreichbar.';body.append(btn('Erneut versuchen',again));}
+ }
+
  function completionPanel(){
   const id=uid(),card=el('section',undefined,'foxly-worksheet-complete');
   const title=el('h3','Code eingeben'),cz=el('span','Pracovní list nebo test','foxly-complete-cz');cz.lang='cs';
@@ -472,15 +693,44 @@
    working=true;input.disabled=true;done.disabled=true;message.textContent=bi('Code wird geprüft …','Pracovní list se kontroluje …');follow.replaceChildren();let creditedReceipt=false;
    try{
     let selection=null;
+    const raw=input.value.trim().toUpperCase();
+    if(raw==='ARCHIV'){
+     message.textContent=input.value='';
+     archivePage(code=>{input.value=code;form.requestSubmit();});return;
+    }
+    let directDraft=null;
+    if(!navigator.onLine&&saved(id,raw)){message.textContent=input.value='';resumeDraft(id,saved(id,raw));return;}
+    if(/^[0-9A-Z]{5}$/.test(raw)&&raw!=='OFFEN'){
+     const d=directDraft=await restoreDraft(id,raw);if(uid()!==id)return;
+     if(d&&!d.shared){message.textContent=input.value='';resumeDraft(id,d);return;}
+    }
     if(input.value.trim().toLowerCase()==='offen'){
      message.textContent=bi('Offene Blätter werden geladen …','Načítání pracovních listů …');
-     const items=await rpc('ferilo_open_prints',{},id,null,true);
+     let items=[],pending=[],offline=!navigator.onLine;
+     if(navigator.onLine){
+      try{[items,pending]=await Promise.all([rpc('ferilo_open_prints',{},id,null,true),archiveRpc('pending',{},id).catch(()=>[])]);}
+      catch(error){if(!localList(id).length)throw error;offline=true;}
+     }
+     if(!Array.isArray(pending))pending=[];
+     for(const d of localList(id))if(!pending.some(p=>p.code===d.code))pending.push({...d,date:new Date(d.stamp),count:d.snapshot.tasks.length,printed:d.shared,owner:d.own?(adminUser()?'Michael':'Marcela'):'Marcela'});
+     for(const p of pending){
+      let row=items.find(r=>r.code===p.code);
+      if(!row){row={owner:p.owner,kind:p.exam?'exam':'worksheet',code:p.code,count:p.count,issued:p.date};items.push(row);}
+      row.resume=true;row.digital=!p.printed||offline;row.offline=offline;
+     }
+     items.sort((a,b)=>a.owner.localeCompare(b.owner));
      if(uid()!==id||!card.isConnected)return;
      if(!Array.isArray(items))throw Error('Liste nicht verfügbar');
      message.textContent='';
      selection=await chooseOpenPrint(items,id,card);
      if(!selection||uid()!==id)return;
      const {item,discard}=selection;
+     if(item.digital||item.resume&&selection.mobile){
+      if(discard){await finishExam(item.code,[],true,id);forget(id,item.code);message.textContent='Verworfen.';return;}
+      const d=item.offline?saved(id,item.code):await restoreDraft(id,item.code);
+      if(d){input.value='';resumeDraft(id,d);}else message.textContent='Kein offener Zwischenstand.';
+      return;
+     }
      if(selection.reprint){
       input.value='';
       void openReprint(item.code,item.kind,()=>{
@@ -533,10 +783,19 @@
      if(!Number.isSafeInteger(count)||count<1)throw Error('Ungültige Aufgabenzahl');
      message.textContent='';
      const canSolve=r.status==='ready'||r.codes?.length===count;
+     if(!selection?.mobile){
+      const key='ferilo:marks:'+id+':'+parsed.code;
+      let local;try{local=JSON.parse(localStorage.getItem(key));}catch{}
+      const server=await archiveRpc('marks',{code:parsed.code},id).catch(()=>null);
+      if(uid()!==id)return;
+      r.initial=local?.stamp>(server?.stamp||0)?local:server;
+     }
      const decision=selection?.mobile?{mobile:true}:await markSheet(parsed.code,count,id,card,r.own===false,selection?.item.owner,canSolve,r);
      if(!decision||uid()!==id)return;
      if(decision.mobile){
       if(!canSolve){message.textContent=bi('Für dieses alte Blatt fehlen die Aufgaben.','U tohoto staršího listu chybí zadání.');return;}
+      const previous=directDraft||await restoreDraft(id,r.code);if(uid()!==id)return;
+      if(previous){input.value='';resumeDraft(id,previous);return;}
       const tasks=mobileTasks(r);
       if(!tasks){message.textContent=bi('Einige Aufgaben sind nicht mehr verfügbar. Die Papierbewertung bleibt möglich.','Některé úlohy už nejsou dostupné. Papírové hodnocení je stále možné.');return;}
       reset();input.value='';
@@ -549,7 +808,7 @@
      const result=await complete(parsed,id);
      if(!(id&&uid()===id))return;
      if(result.credited_seconds!==0||!['discarded','already_discarded','already_redeemed'].includes(result.status))throw Error('Arbeitsblatt konnte nicht verworfen werden.');
-     message.textContent=result.status==='already_redeemed'?bi('Dieses Arbeitsblatt ist bereits abgeschlossen. Dein Lernfortschritt bleibt erhalten.','Tento pracovní list už je dokončen. Tvůj pokrok zůstává zachován.'):bi('Arbeitsblatt verworfen. Keine Lernzeit oder Fehler angerechnet.','Pracovní list zrušen. Čas ani chyby nebyly započítány.');
+     forget(id,parsed.code);message.textContent=result.status==='already_redeemed'?bi('Dieses Arbeitsblatt ist bereits abgeschlossen. Dein Lernfortschritt bleibt erhalten.','Tento pracovní list už je dokončen. Tvůj pokrok zůstává zachován.'):bi('Arbeitsblatt verworfen. Keine Lernzeit oder Fehler angerechnet.','Pracovní list zrušen. Čas ani chyby nebyly započítány.');
      input.value='';return;
     }
     const legacy=[];
@@ -568,7 +827,7 @@
     if(uid()!==id)return;
     if(receipt.status==='already_discarded'){message.textContent=bi('Diese Prüfung wurde verworfen.','Tento test byl zrušen.');return;}
     if(!['credited','already_redeemed'].includes(receipt.status))throw Error('Arbeitsblatt konnte nicht angerechnet werden.');
-    creditedReceipt=true;const credited=receipt.status==='credited';let recorded=0;
+    forget(id,parsed.code);creditedReceipt=true;const credited=receipt.status==='credited';let recorded=0;
     if(!credited){message.textContent=bi('Dieses Arbeitsblatt ist bereits abgeschlossen. Es werden keine Minuten oder Fehler erneut übernommen.','Tento pracovní list už je dokončen. Čas ani chyby se znovu nezapočítají.');input.value='';await window.marcelaData?.refreshProgress?.();if((id&&uid()===id))return;}
     message.textContent=bi((receipt.own===false?'Dem zugeordneten Lernprofil wurden ':'')+creditTime(receipt.credited_seconds)+' angerechnet.',(receipt.own===false?'Přiřazenému profilu započítáno ':'Započítáno ')+creditTime(receipt.credited_seconds)+'.');
     if(parsed.version===2){
@@ -603,7 +862,8 @@
    finally{working=false;if((id&&uid()===id)){input.disabled=false;done.disabled=!input.value.trim();}}
   });
   help.append(el('p',bi('Erneut drucken? Gib den Code mit Fragezeichen ein, z. B. 7K4M9?.','Znovu vytisknout? Zadej kód s otazníkem, např. 7K4M9?')));
-  help.append(el('p','Auch F2- und K1-Codes für das gezielte Üben mit Ferilo kannst du hier eingeben.'));card.append(title,cz,el('small','offen = Offene Arbeitsblätter · Code? = Nachdruck · F00 = fehlerfrei · Code allein = Aufgaben bewerten'),form,help,message,follow);return card;
+  help.prepend(el('p',bi('Mit „archiv“ findest du auch abgeschlossene und verworfene Blätter. Mit „offen“ setzt du gespeicherte Aufgaben fort. Für unterwegs vorher „Offline vorbereiten“ wählen und die App geöffnet lassen.','Příkaz „archiv“ zobrazí také dokončené a zahozené listy. Zadej „offen“ pro pokračování. Pro práci bez připojení ulož list předem a nech aplikaci otevřenou.')));
+  help.append(el('p','Auch F2- und K1-Codes für das gezielte Üben mit Ferilo kannst du hier eingeben.'));card.append(title,cz,el('small','archiv = Alle Blätter und Prüfungen · offen = Offene Arbeitsblätter · Code? = Nachdruck · F00 = fehlerfrei · Code allein = Aufgaben bewerten'),form,help,message,follow);return card;
  }
  function choices(title,values,selected){const box=el('fieldset',undefined,'foxly-print-choices');box.append(el('legend',title));for(const [id,label] of values){const row=el('label'),input=el('input');input.type='checkbox';input.value=id;input.checked=selected.includes(id);row.append(input,el('span',label));box.append(row);}return box;}
  function getChecked(box){return [...box.querySelectorAll('input:checked')].map(e=>e.value);}
@@ -667,9 +927,12 @@
  function showFiles(body,sheet,id,token){
   body.replaceChildren();body.append(el('h3',sheet.exam?bi('Prüfung '+sheet.code,'Test '+sheet.code):bi('Arbeitsblatt '+sheet.code,'Pracovní list '+sheet.code)));
   const solveButton=btn(bi('Dieses Blatt am Handy lösen','Vyřešit tento list v mobilu'),()=>{
-   if(guard(id,token))runExam({...sheet,shared:true},id,token);
+   if(guard(id,token))void restoreDraft(id,sheet.code).then(d=>{if(guard(id,token)){if(d)resumeDraft(id,d);else runExam({...sheet,shared:true},id,token);}});
   });
   if(!sheet.settled&&!sheet.reprint)body.append(solveButton);
+  if(!sheet.settled)body.append(btn('Offline vorbereiten · Uložit offline',event=>{
+   event.currentTarget.textContent=prepareOffline(id,{...sheet,kind:sheet.exam?'exam':'worksheet',snapshot:printSnapshot(sheet.chapter||'Arbeitsblatt',sheet.tasks)})?'Auf diesem Gerät gesichert · '+sheet.code:'Gerätespeicher voll';
+  },true));
   const files=pdfLinks(body,sheet,urls);
   if(sheet.reprint&&!sheet.settled)body.append(solveButton);
   const message=el('p');message.setAttribute('role','status');let confirming=false;const send=btn(bi('Per E-Mail senden','Odeslat e-mailem'),async()=>{
@@ -881,12 +1144,28 @@
  }
  function confirmLearner(){return confirm(bi('Die Antworten werden für Marcela gewertet. Jetzt starten?','Odpovědi se započítají Marcele. Spustit?'));}
  function runExam(packet,id,token){
-  const {tasks,code}=packet,wrong=[],corrections=[];
+  const {tasks,code,resume}=packet,wrong=resume?.wrong.slice()||[],corrections=[];
+  const answers=resume?.answers.slice()||[],review=resume?.review.slice()||[],selections=resume?.selections||{};
+  const snapshot=resume?.snapshot||printSnapshot(packet.chapter||'Prüfungs-Simulation',tasks);
+  let stamp=resume?.stamp||0,debounce;
+  const syncStatus=el('small');syncStatus.setAttribute('role','status');
+  function checkpoint(immediate=false,pending=false){
+   if(!guard(id,token)||closed)return;
+   if(saved(id,code)?.stamp>stamp){syncStatus.textContent='Neuerer Stand vorhanden. Bitte erneut öffnen.';return;}
+   stamp=Math.max(Date.now(),stamp+1);
+   const d={stamp,answers:answers.slice(),review:review.slice(),selections:structuredClone(selections),code,at,wrong:wrong.slice(),snapshot,shared,own:!other,exam,minutes:packet.minutes,deadline,pending};
+   const local=cacheDraft(id,d);
+   syncStatus.textContent=local?'Auf diesem Gerät gesichert · '+code:'Gerätespeicher voll · '+code;
+   clearTimeout(debounce);
+   const push=()=>upload(id,code).then(ok=>{if(guard(id,token)&&stamp===d.stamp)syncStatus.textContent=ok===true?'Gespeichert · Uloženo · '+code:ok==='conflict'?'Neuerer Stand auf anderem Gerät.':ok==='closed'?'Bereits abgeschlossen.':local?'Lokal gesichert · '+code:'Speichern fehlgeschlagen';});
+   if(immediate)void push();else debounce=setTimeout(push,300);
+   return d;
+  }
   const shared=!!packet.shared,other=packet.own===false,exam=!!packet.exam;
   const leave=()=>{reset();if(shared)window.showView('splash');else openExam();};
   if(other&&!packet.confirmed&&!confirmLearner())return;
-  let at=0,busy=false,closed=false,timer=null;
-  const deadline=packet.minutes?Date.now()+packet.minutes*60000:0,clock=el('strong');
+  let at=resume?.at||0,busy=false,closed=false,timer=null;
+  const deadline=resume?.deadline??(packet.minutes?Date.now()+packet.minutes*60000:0),clock=el('strong');
   function tick(){
    if(closed||!active()||at===tasks.length){clearInterval(timer);return;}
    const left=Math.max(0,Math.ceil((deadline-Date.now())/1000));
@@ -899,8 +1178,8 @@
   }
   const body=view('foxly-worksheet',exam?examTitle:'Arbeitsblatt',()=>{
    if(busy||!guard(id,token))return;
-   if(!closed&&!confirm(shared?'Abbrechen? Bisherige Eingaben gehen verloren. Das Blatt bleibt unter „offen“ verfügbar.':'Prüfung verlassen? Unfertige Prüfungen werden nicht angerechnet.'))return;
-   clearInterval(timer);if(!shared&&!closed&&at<tasks.length)void complete({code,positions:[],discard:true},id).catch(()=>{});
+   if(!closed&&at<tasks.length&&!confirm('Pausieren und später über „offen“ fortsetzen?'+(deadline?' Die Prüfungszeit läuft weiter.':'')))return;
+   clearInterval(timer);if(!closed&&at<tasks.length)checkpoint(true);
    leave();
   });
   const active=()=>guard(id,token)&&body.isConnected;
@@ -910,24 +1189,25 @@
    body.replaceChildren();top();
    if(at===tasks.length){void finish();return;}
    if(shared)body.append(el('small',(other?'Marcela · ':'')+code+' · 30 s Gutschrift je Aufgabe'));
-   if(deadline)body.append(clock);
+   body.append(syncStatus);if(deadline)body.append(clock);
    const t=tasks[at],grid=t.printGrid,unit=[t];
    while(grid&&tasks[at+unit.length]?.printGrid===grid)unit.push(tasks[at+unit.length]);
    const ch=state().chapters.find(x=>x.id===t.chapterId);
    body.append(el('strong','Aufgabe '+(at+1)+(unit.length>1?'–'+(at+unit.length):'')+' / '+tasks.length+' · '+t.topic,'ferilo-mix-summary'),el('p',chapterCaption(ch)));
    const bar=el('progress');bar.max=tasks.length;bar.value=at;bar.style.width='100%';body.append(bar);
    const area=el('section',undefined,'ferilo-mix-question'),notice=el('div');
-   const field=(label)=>{const input=el('input');input.type='text';input.autocomplete='off';input.autocapitalize='none';input.spellcheck=false;input.setAttribute('autocorrect','off');input.setAttribute('aria-label',label);return input;};
+   const field=(label,i=0)=>{const input=el('input');const pos=at+i;input.value=answers[pos]||'';input.oninput=()=>{answers[pos]=input.value;checkpoint();};input.type='text';input.autocomplete='off';input.autocapitalize='none';input.spellcheck=false;input.setAttribute('autocorrect','off');input.setAttribute('aria-label',label);return input;};
    const fields=[];let advanced=false;
    function advance(results){
     if(!active()||advanced||busy||closed)return;if(deadline&&Date.now()>=deadline){tick();return;}advanced=true;
     results.forEach((ok,i)=>{if(!ok){wrong.push(at+i+1);corrections.push([at+i+1,unit[i]]);}});
-    at+=unit.length;render();
+    at+=unit.length;if(at<tasks.length)checkpoint(true);render();
    }
    const next=btn(at+unit.length===tasks.length?(exam?'Prüfung abschließen · Dokončit':'Arbeitsblatt abschließen · Dokončit'):'Weiter · Další',()=>{
     const values=fields.map(read=>read());
     if(values.some(v=>!v.trim())){notice.textContent='Bitte alle Felder ausfüllen oder überspringen.';return;}
-    advance(unit.map((q,i)=>api.answer(q,values[i]).correct));
+    if(deadline&&Date.now()>=deadline){tick();return;}
+    advance(unit.map((q,i)=>{answers[at+i]=values[i];const ok=api.answer(q,values[i]).correct;if(!ok&&needsReview(q,values[i]))review.push(at+i);return ok;}));
    });
    if(grid){
     area.append(el('h3',grid.title));
@@ -939,7 +1219,7 @@
      r.forms.forEach((form,ci)=>{
       const i=unit.findIndex(x=>x.gridRow===ri&&x.gridCol===ci),cell=el('td');
       if(i<0)cell.textContent=form;
-      else{const input=field(r.de+' · '+grid.columns[ci].de);input.placeholder='A'+String(at+i+1).padStart(2,'0');cell.append(input);fields[i]=()=>input.value;}
+      else{const input=field(r.de+' · '+grid.columns[ci].de,i);input.placeholder='A'+String(at+i+1).padStart(2,'0');cell.append(input);fields[i]=()=>input.value;}
       tr.append(cell);
      });table.append(tr);
     });
@@ -947,26 +1227,31 @@
    }else if(t.tokens){
     const tokens=t.tokens.map((v,i)=>({v,i}));for(let i=tokens.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[tokens[j],tokens[i]]=[tokens[i],tokens[j]];}
     if(tokens.every((x,i)=>x.v===t.tokens[i]))tokens.push(tokens.shift());
-    const chosen=[],options=el('div',undefined,'ferilo-mix-tokens'),out=el('p');
+    const chosen=(selections[at]||[]).map(i=>tokens.find(x=>x.i===i)).filter(Boolean),options=el('div',undefined,'ferilo-mix-tokens'),out=el('p');
     const read=()=>chosen.map(x=>x.v).join(t.sentenceOrder?'\n':' ');
-    const buttons=tokens.map(x=>btn(x.v,()=>{chosen.push(x);draw();},true));
+    const buttons=tokens.map(x=>btn(x.v,()=>{chosen.push(x);draw();saveTokens();},true));
     const draw=()=>{buttons.forEach((b,i)=>b.disabled=chosen.includes(tokens[i]));out.textContent=read()||'…';};
+    function saveTokens(){selections[at]=chosen.map(x=>x.i);answers[at]=read();checkpoint();}
     fields.push(()=>chosen.length===tokens.length?read():'');options.append(...buttons);draw();
-    area.append(el('h3',t.orderLabel),out,options,btn('Letztes zurücknehmen · Zpět',()=>{chosen.pop();draw();},true));
+    area.append(el('h3',t.orderLabel),out,options,btn('Letztes zurücknehmen · Zpět',()=>{chosen.pop();draw();saveTokens();},true));
    }else{
     area.append(el('h3',t.prompt));const input=field('Antwort · Odpověď');input.placeholder='Antwort · Odpověď';
     input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();next.click();}};
-    if(t.choices?.length){const options=el('div',undefined,'ferilo-mix-tokens');for(const v of t.choices)options.append(btn(v,()=>{input.value=v;},true));area.append(options);}
+    if(t.choices?.length){const options=el('div',undefined,'ferilo-mix-tokens');for(const v of t.choices)options.append(btn(v,()=>{input.value=v;input.oninput();},true));area.append(options);}
     area.append(input);fields.push(()=>input.value);
    }
    body.append(area,notice,next,btn('Überspringen · Přeskočit',()=>advance(unit.map(()=>false)),true));
   }
-  async function finish(){
+  async function finish(manual=false){
    if(busy||closed||!active())return;busy=true;clearInterval(timer);
    const result=el('p','Ergebnis wird gespeichert …');
-   body.replaceChildren(el('h2',(tasks.length-wrong.length)+' / '+tasks.length+' richtig'),result);
+   body.replaceChildren(result);
+   if(review.length)result.textContent='Satzvarianten werden geprüft …';
    try{
-    const r=shared?await rpc('ferilo_complete_code',{p_code:code,p_positions:wrong,p_discard:false},id):await finishExam(code,wrong,false,id);
+    const d=firstFinish?checkpoint(true,true):saved(id,code);if(d)firstFinish=false;
+    if(!d?.pending)throw Error('conflict');
+    const r=await submitDraft(id,d,manual===true);
+    if(r.wrong){wrong.splice(0,wrong.length,...r.wrong);corrections.splice(0,corrections.length,...wrong.map(n=>[n,tasks[n-1]]));}
     if(!active())return;
     if(['already_redeemed','already_discarded'].includes(r.status)){
      closed=true;body.replaceChildren(el('p',r.status==='already_discarded'?'Bereits verworfen.':'Bereits abgeschlossen. Die ursprüngliche Wertung bleibt erhalten.'),btn('Zurück · Zpět',leave));return;
@@ -983,18 +1268,25 @@
     for(const [n,q] of corrections){const item=el('section',undefined,'ferilo-mix-question');item.append(el('p',n+'. '+q.prompt),el('strong',q.answer));body.append(item);}
    }catch(e){
     if(!active())return;
-    result.textContent='Bei ausstehender Bestätigung erneut versuchen oder diesen Code auf der Startseite eingeben: '+code+':'+(wrong.map(n=>'A'+String(n).padStart(2,'0')).join(',')||'F00');
-    body.append(btn('Erneut versuchen · Zkusit znovu',finish));
+    result.id='pending-'+code;result.textContent=e.message==='conflict'?'Bitte über „offen“ den neuesten Stand laden.':'Abgabe ausstehend · '+code+' · Bei Verbindung wird erneut synchronisiert.';
+    if(saved(id,code)?.review.length&&navigator.onLine){
+     result.textContent='Satzprüfung noch nicht bestätigt. Antworten bleiben gespeichert.';
+     body.append(btn('Offene Varianten als Fehler abgeben',()=>{if(confirm('Ohne KI-Prüfung als Fehler werten? Admin-Korrektur ist später möglich.'))void finish(true);},true));
+    }
+    body.append(btn('Erneut versuchen · Zkusit znovu',()=>finish()));
    }finally{busy=false;}
   }
-  if(deadline){timer=setInterval(tick,500);tick();}
+  let firstFinish=true;
+  
+  if(at<tasks.length)checkpoint(true);
+  if(deadline&&at<tasks.length){timer=setInterval(tick,500);tick();}
   render();
  }
  window.startGlobalLessonCheck=openExam;
  window.feriloHomeCode=function(){
   const target=byId('marcela-signout');
   if(!uid()||!target||byId('foxly-worksheet-code'))return;
-  target.before(completionPanel());
+  target.before(completionPanel());void syncLocal(uid());
  };
 
  window.foxlyPrintMenu=openMenu;

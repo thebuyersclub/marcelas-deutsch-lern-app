@@ -1,11 +1,11 @@
 /* Foxly printable practice: stable skill codes, separate random worksheet ID. No learner data in codes. */
 (function(root){'use strict';
- const labels={vocab:'Karteikarten',grammar:'Grammatik',verbs:'Verbkonjugation',order:'Satzbau',sentences:'Schreiben / Sätze',sentorder:'Satz-Reihenfolge',fill:'Lückentext',qa:'Frage-Antwort',clock:'Uhrzeit'};
+ const labels={reading:'Leseverständnis',vocab:'Karteikarten',grammar:'Grammatik',verbs:'Verbkonjugation',order:'Satzbau',sentences:'Schreiben / Sätze',sentorder:'Satz-Reihenfolge',fill:'Lückentext',qa:'Frage-Antwort',clock:'Uhrzeit'};
  const arr=x=>Array.isArray(x)?x:[], s=x=>String(x??'').trim(), lesson=x=>s(x.lessonName||x.lesson)||'Standard';
  const code=(ch,kind,id,part='')=>{let a=2166136261,b=5381;for(const c of JSON.stringify([ch,kind,id,part])){a=Math.imul(a^c.charCodeAt(0),16777619);b=Math.imul(b,33)^c.charCodeAt(0);}return 'F2-'+(a>>>0).toString(16).padStart(8,'0').toUpperCase()+(b>>>0).toString(16).padStart(8,'0').toUpperCase();};
  const words=x=>arr(x).map(s).filter(Boolean);
  const cellval=c=>s(c?.text||c?.answer);
- const printLabels={vocab:labels.vocab,grammar:'Grammatik',order:labels.order,sentences:labels.sentences,sentorder:labels.sentorder,fill:labels.fill,qa:labels.qa,clock:labels.clock};
+ const printLabels={reading:labels.reading,vocab:labels.vocab,grammar:'Grammatik',order:labels.order,sentences:labels.sentences,sentorder:labels.sentorder,fill:labels.fill,qa:labels.qa,clock:labels.clock};
  // Bilingual headings and all seven forms come directly from the published
  // conjugation grid. Existing F2 IDs are unchanged for old worksheets.
  function verbColumns(t,cells){
@@ -37,11 +37,34 @@
  function shuffled(xs,rand=Math.random){const a=xs.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]];}if(a.length>1&&a.every((e,i)=>e===xs[i]))a.push(a.shift());return a;}
  const clockWords=['null','eins','zwei','drei','vier','fünf','sechs','sieben','acht','neun','zehn','elf','zwölf','dreizehn','vierzehn','fünfzehn','sechzehn','siebzehn','achtzehn','neunzehn'];
  const number=n=>n<20?clockWords[n]:((n%10?(n%10===1?'ein':clockWords[n%10])+'und':'')+['','','zwanzig','dreißig','vierzig','fünfzig'][Math.floor(n/10)]);
+ // Short original A1 texts with constrained answers for automatic marking.
+ const passages={
+  '6vj06pq':[
+   ['Ich heiße Eva. Mein Bruder heißt Paul. Wir wohnen in Graz.',['Wie heißt der Bruder?','Paul','Emil','Max'],['Wo wohnen Eva und Paul?','Graz','Wien','Linz']],
+   ['Im Deutschkurs sitzt Nora neben Ben. Die Lehrerin heißt Frau Kurz. Der Kurs beginnt um neun Uhr.',['Wer sitzt neben Nora?','Ben','Tim','Leo'],['Wann beginnt der Kurs?','neun Uhr','acht Uhr','zehn Uhr']]],
+  '4z6tg3m':[
+   ['Amir kommt aus Syrien. Seit Mai lebt er in Linz. Seine Schwester wohnt in Prag.',['Wo lebt Amir jetzt?','Linz','Prag','Salzburg'],['Seit wann lebt er dort?','Mai','Juni','August']],
+   ['Elena spricht zu Hause Spanisch. Bei der Arbeit spricht sie Deutsch. Am Dienstag lernt sie Englisch.',['Welche Sprache spricht Elena bei der Arbeit?','Deutsch','Spanisch','Englisch'],['Wann lernt sie Englisch?','Dienstag','Montag','Freitag']]],
+  'geburt-baby-01':[
+   ['Auf dem Tisch liegt eine Decke. Die Windeln sind in der Tasche. Papa holt den Kinderwagen.',['Was liegt auf dem Tisch?','eine Decke','eine Tasche','eine Jacke'],['Wer holt den Kinderwagen?','Papa','Oma','Mama']],
+   ['Mia schläft im Kinderzimmer. Mama liest in der Küche. Oma kommt am Sonntag zu Besuch.',['Wo schläft Mia?','im Kinderzimmer','in der Küche','im Garten'],['Wann kommt Oma?','Sonntag','Samstag','Montag']]],
+  'm-chapter-ced40b1a-dd8f-4493-b058-79764fdde4d2':[
+   ['Unsere neue Wohnung hat drei Zimmer und einen Balkon. Die Küche ist klein. Das Wohnzimmer ist hell.',['Wie viele Zimmer hat die Wohnung?','drei','vier','zwei'],['Welches Zimmer ist hell?','Wohnzimmer','Küche','Schlafzimmer']],
+   ['Das Bett steht am Fenster. Neben dem Bett steht eine Lampe. Die Bücher liegen auf dem Tisch.',['Was steht neben dem Bett?','eine Lampe','ein Schrank','ein Tisch'],['Wo liegen die Bücher?','auf dem Tisch','im Schrank','auf dem Bett']]],
+  'm-chapter-32694075-12b9-48fe-94b1-ed6905a9f088':[
+   ['Heute kocht Jonas mit seiner Mutter. Sein Vater deckt den Tisch. Seine Schwester holt Brot.',['Wer holt Brot?','die Schwester','der Vater','die Mutter'],['Wer deckt den Tisch?','der Vater','die Mutter','Jonas']],
+   ['Am Samstag besucht Lea ihren Opa. Sie fährt mit dem Bus. Am Abend bringt ihr Onkel sie nach Hause.',['Wann besucht Lea ihren Opa?','Samstag','Freitag','Sonntag'],['Wer bringt Lea nach Hause?','ihr Onkel','ihr Opa','ihre Tante']]]
+ };
  function catalog(ch,{includeClock=false}={}){
   if(!ch?.id)return [];const out=[],seen=new Set();
   function add(kind,item,part,prompt,answer,more={}){
    if(!item.id||!s(prompt)||!s(answer))return;const c=code(ch.id,kind,item.id,part);if(seen.has(c))return;seen.add(c);
    out.push({code:c,chapterId:ch.id,id:String(item.id),kind,lesson:lesson(item),topic:labels[kind],prompt:s(prompt),answer:s(answer),...more});
+  }
+  for(const [i,[text,...questions]] of (passages[ch.id]||[]).entries()){
+   for(const [j,[question,answer,...others]] of questions.entries()){
+    add('reading',{id:'reading-a1-'+i+'-'+j,lesson:'Leseverständnis'},'',text+'\n'+question,answer,{choices:shuffled([answer,...others],()=>.41)});
+   }
   }
   for(const item of arr(ch.vocab)){if(s(item.cz)&&s(item.de))add('vocab',item,'','Übersetze ins Deutsche: '+item.cz,item.de,{reverse:'Übersetze ins Tschechische: '+item.de,reverseAnswer:item.cz,table:'vocabulary'});}
   for(const item of arr(ch.sentences)){if(s(item.cz)&&s(item.de)){add('sentences',item,'','Schreibe auf Deutsch: '+item.cz,item.de,{table:'sentences',reverse:'Übersetze ins Tschechische: '+item.de,reverseAnswer:item.cz});const w=item.de.split(/\s+/).filter(Boolean);if(w.length>2)add('order',item,'sentence','Ordne die Wörter zu einem Satz: '+shuffled(w,()=>.42).join(' / '),item.de,{table:'sentences',tokens:w,orderLabel:'Ordne die Wörter zu einem Satz: '});}}

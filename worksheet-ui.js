@@ -4,8 +4,8 @@
  if(!api||!pdf)return;
  // Keep the stored lesson keys unchanged. Only the visible captions are localized.
  const bi=(de,cz)=>de+' · '+cz;
- const focusCz={vocab:'Kartičky',grammar:'Gramatika',verbs:'Časování sloves',order:'Stavba věty',sentences:'Psaní / Věty',sentorder:'Řazení vět',fill:'Doplňovačka',qa:'Otázka a odpověď',clock:'Čas'};
- const lessonCz={'Ich stelle mich vor':'Představuji se','Standard':'Standardní lekce','Wir lernen Zahlen':'Učíme se čísla'};
+ const focusCz={reading:'Čtení s porozuměním',vocab:'Kartičky',grammar:'Gramatika',verbs:'Časování sloves',order:'Stavba věty',sentences:'Psaní / Věty',sentorder:'Řazení vět',fill:'Doplňovačka',qa:'Otázka a odpověď',clock:'Čas'};
+ const lessonCz={'Leseverständnis':'Čtení s porozuměním','Ich stelle mich vor':'Představuji se','Standard':'Standardní lekce','Wir lernen Zahlen':'Učíme se čísla'};
  function lessonCaption(name){const value=String(name||'Standard');return Object.prototype.hasOwnProperty.call(lessonCz,value)?bi(value,lessonCz[value]):value;}
  function chapterCaption(ch){const value=String(ch?.name||'Kapitel');if(value==='A1 - Kapitel 1 - Willkommen!')return bi(value,'A1 - Kapitola 1 - Vítej!');if(/[/(]/.test(value))return value;const cz=ch?.czech_title||ch?.czechTitle;return cz?bi(value,cz):value;}
  const focusCaption=(key,label)=>bi(label,focusCz[key]||'Oblast procvičování');
@@ -21,7 +21,7 @@
  function clear(){session++;draft=null;for(const url of urls)URL.revokeObjectURL(url);urls=[];}
  function reset(){clear();owner=uid();}
  function chapter(){return (state().chapters||[]).find(c=>c.id===chapterId);}
- function view(id,title,back){let v=byId(id);if(!v){v=el('div',undefined,'view');v.id=id;(byId('foxly-weak-chapters')?.parentElement||document.body).append(v);}v.replaceChildren();const nav=el('div',undefined,'navbar'),b=el('button','‹ Zurück','btn-back');b.type='button';b.onclick=back;const backCz=el('small','Zpět','foxly-nav-cz');backCz.lang='cs';b.append(backCz);const heading=el('div',title,'navbar-title'),headingCz=el('small',title==='Prüfungs-Simulation'?'Zkušební test':title==='Übungen drucken'?'Tisk cvičení':title==='Erneut drucken'?'Znovu vytisknout':'Procvičit chyby','foxly-nav-cz');headingCz.lang='cs';heading.append(headingCz);nav.append(b,heading);const scroll=el('div',undefined,'scroll'),body=el('div',undefined,'foxly-print-body');scroll.append(body);v.append(nav,scroll);window.showView(id);return body;}
+ function view(id,title,back){let v=byId(id);if(!v){v=el('div',undefined,'view');v.id=id;(byId('foxly-weak-chapters')?.parentElement||document.body).append(v);}v.replaceChildren();const nav=el('div',undefined,'navbar'),b=el('button','‹ Zurück','btn-back');b.type='button';b.onclick=back;const backCz=el('small','Zpět','foxly-nav-cz');backCz.lang='cs';b.append(backCz);const heading=el('div',title,'navbar-title'),headingCz=el('small',title==='Prüfungs-Simulation'?'Zkušební test':title==='Übungen drucken'?'Tisk cvičení':title==='Prüfungsverlauf'?'Historie testů':title==='Üben'?'Procvičování':title==='Nachprüfung'?'Opravný test':title==='Erneut drucken'?'Znovu vytisknout':'Procvičit chyby','foxly-nav-cz');headingCz.lang='cs';heading.append(headingCz);nav.append(b,heading);const scroll=el('div',undefined,'scroll'),body=el('div',undefined,'foxly-print-body');scroll.append(body);v.append(nav,scroll);window.showView(id);return body;}
  function menuBack(){reset();if(from==='mode-select')window.startModeSelect();else window.foxlyOpenWeakChapters();}
  async function rpc(name,body,id,onRetry,home=false){
   const token=session,retry=['redeem_worksheet_v2','finish_ferilo_exam','issue_ferilo_exam','issue_ferilo_exam_v3','issue_ferilo_exam_v4','issue_worksheet_v4','ferilo_print_reopen','ferilo_exam_history','ferilo_complete_code'].includes(name),max=retry?3:1;
@@ -162,6 +162,198 @@
    observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
   });
  }
+ const learning=window.feriloLearning;
+ const creditTime=seconds=>[Math.floor(seconds/60)?Math.floor(seconds/60)+' min':'',seconds%60?seconds%60+' s':''].filter(Boolean).join(' ')||'0 s';
+ const adminUser=()=>window.marcelaAuth.user()?.role==='admin';
+ const learnRpc=(action,data,id)=>rpc('ferilo_learning',{p_action:action,p_data:data},id);
+ const shortDate=date=>new Date(date).toLocaleDateString('de-AT',{day:'2-digit',month:'2-digit',year:'2-digit'});
+ function scored(record){
+  const n=record.items.filter(x=>x[1]===1).length;
+  return learning.score(n,record.items.length);
+ }
+ function gradeText(s){return s.correct+' / '+s.total+' · '+s.percent+' %';}
+ function subpage(title,back){
+  window.stopTimer?.();reset();
+  const body=view('foxly-worksheet',title,back);
+  body.parentElement.scrollTop=0;return body;
+ }
+ const home=()=>{reset();window.showView('splash');};
+ function fieldsForPolicy(body,policy,id,token){
+  const panel=el('details',undefined,'fl-card');
+  panel.append(el('summary','Zeitlimit für Prüfungen'),el('p','0 Minuten bedeutet kein Zeitlimit. Digital wird bei Ablauf automatisch abgegeben. Auf Papier prüfst du die Zeit selbst.'));
+  const label=el('label','Zeitlimit in Minuten'),input=el('input');input.type='number';input.min=0;input.max=240;input.value=policy.minutes;
+  label.append(input);panel.append(label);
+  const msg=el('p'),save=btn('Einstellungen speichern',async()=>{
+   save.disabled=true;
+   try{
+    const minutes=Number(input.value);
+    if(!Number.isInteger(minutes)||minutes<0||minutes>240)throw Error('Bitte 0 bis 240 Minuten wählen.');
+    await learnRpc('settings',{minutes},id);
+    if(guard(id,token))msg.textContent='Gespeichert. Gilt für neue Prüfungen.';
+   }catch(e){msg.textContent=e.message;}finally{save.disabled=false;}
+  });
+  panel.append(save,msg);body.append(panel);
+ }
+ function catalogAll(){
+  return (state().chapters||[]).flatMap((ch,i)=>api.catalog(ch,{includeClock:true}));
+ }
+ function plot(body,records){
+  const section=el('section',undefined,'fl-card'),picker=el('select');
+  picker.setAttribute('aria-label','Bereich für den Verlauf');
+  const kinds=new Set(records.flatMap(r=>r.items.map(x=>x[2]).filter(Boolean)));
+  for(const key of ['',...kinds]){const opt=el('option',api.labels[key]||'Alle Bereiche');opt.value=key;picker.append(opt);}
+  const graph=el('div');
+  function draw(){
+   graph.replaceChildren();
+   for(const r of records.filter(r=>!picker.value||r.items.some(x=>x[2]===picker.value)).slice(0,10).reverse()){
+    const s=scored({items:r.items.filter(x=>!picker.value||x[2]===picker.value)});
+    const row=el('div',undefined,'fl-row'),bar=el('progress');bar.max=100;bar.value=s.percent;bar.setAttribute('aria-label',s.correct+' von '+s.total);
+    row.append(el('span',shortDate(r.date)),bar,el('b',s.percent+' %'));graph.append(row);
+   }
+  }
+  picker.onchange=draw;draw();section.append(el('h3','Entwicklung · Vývoj'),picker,graph);body.append(section);
+ }
+ async function report(profile=adminUser()?'learner':'self',focus=''){
+  const body=subpage('Prüfungsverlauf',home),id=owner,token=session;
+  body.append(el('h2',adminUser()?(profile==='learner'?'Marcela':'Michael'):'Meine Prüfungen · Moje testy'));
+  if(adminUser())body.append(btn(profile==='learner'?'Meine Prüfungen':'Prüfungen von Marcela',()=>report(profile==='learner'?'self':'learner'),true));
+  const msg=el('p','Ergebnisse werden geladen …');body.append(msg);
+  try{
+   const data=await learnRpc('report',{profile},id);
+   if(!guard(id,token))return;
+   msg.remove();if(adminUser())fieldsForPolicy(body,data.policy,id,token);
+   const exams=data.records.filter(r=>r.exam&&r.items?.length);
+   if(!exams.length)body.append(el('p',bi('Noch keine abgeschlossene Prüfung.','Zatím žádný dokončený test.')));
+   else plot(body,exams);
+   const tasks=exams.length?catalogAll():[],byCode=new Map(tasks.map(t=>[t.code,t]));
+   const seenCodes=new Set(data.records.flatMap(z=>z.items?.map(x=>x[0])||[]));
+   for(const [index,r] of exams.entries()){
+    const s=scored(r),box=el('details',undefined,'fl-card'),prev=exams[index+1];
+    box.open=r.code===focus||!focus&&!index;
+    box.append(el('summary',shortDate(r.date)+' · '+(r.parent?'Nachprüfung':'Prüfung')+' '+r.code+' · '+s.percent+' %'),
+     el('h3',gradeText(s)),el('p',s.correct+' richtig · '+s.wrong+' falsch'+(r.parent?' · zu '+r.parent:'')));
+    if(prev){const delta=s.percent-scored(prev).percent;box.append(el('p',(delta>0?'+':'')+delta+' Prozentpunkte zur vorigen Prüfung · andere Aufgaben möglich'));}
+    const source=r.items.map(([code,,kind])=>({kind:kind||byCode.get(code)?.kind}));
+    box.append(el('p',(r.printed?'Papier · geschätzt '+Math.ceil(learning.estimate(source)/60)+' Min.':'Digital · '+(r.elapsed??0)+' Sek. bis zur Abgabe')+' · '+creditTime(r.seconds)+' angerechnet'));
+    for(const k of new Set(source.map(x=>x.kind))){
+     const values=r.items.filter((x,i)=>source[i].kind===k);
+     box.append(el('small',(api.labels[k]||'Sonstige')+' · '+values.filter(x=>x[1]===1).length+' / '+values.length));
+    }
+    const errors=r.items.filter(x=>x[1]===2).map(x=>byCode.get(x[0])).filter(Boolean);
+    if(errors.length<s.wrong)box.append(el('small','Einige ältere Inhalte sind nicht mehr verfügbar.'));
+    if(errors.length){
+     const again=()=>report(profile,r.code);
+     const makeMix=()=>learning.retest(errors,tasks,api.questionIdentity,seenCodes);
+     const showMix=()=>{const mix=makeMix();prepare(mix.tasks,r,data.own,true,again,mix);};
+
+     if(data.own)box.append(btn('Fehler digital üben · Procvičit chyby',()=>drill(errors,again)));
+     box.append(btn('Fehlerblatt drucken · Tisk chyb',()=>prepare(errors,r,data.own,false,again),true));
+     box.append(btn('Ähnliche Aufgaben · Podobné úlohy',()=>{
+      const mix=makeMix(),fresh=mix.tasks.slice(mix.originals,mix.originals+mix.related);
+      if(fresh.length)prepare(fresh,r,data.own,false,again);
+      else window.alert('Keine weiteren vergleichbaren Aufgaben im Kapitel verfügbar.');
+     },true));
+     if(!data.own||!adminUser())box.append(btn('Nachprüfung · Opravný test',showMix));
+     if(data.own&&adminUser())box.append(btn('Digitale Nachprüfung',showMix));
+    }
+    body.append(box);
+   }
+   body.append(btn('Prüfung erstellen · Nový test',openExam));
+  }catch(e){if(guard(id,token))msg.textContent=e.message;}
+ }
+ function drill(tasks,back){
+  const body=subpage('Üben',()=>{window.stopTimer?.();back();}),id=owner,token=session;window.startTimer?.();
+  const queue=tasks.map(t=>({t,streak:0}));let done=0;
+  function next(){
+   if(!guard(id,token))return;
+   body.replaceChildren(el('h2',done+' / '+tasks.length+' gefestigt'));
+   if(!queue.length){window.stopTimer?.();body.append(el('p','Alle Aufgaben zweimal hintereinander richtig.'),btn('Zurück · Zpět',back));return;}
+   const q=queue.shift(),t=api.variant(q.t),input=el('input'),panel=el('div',undefined,'fl-card');
+   input.placeholder='Antwort · Odpověď';input.autocomplete='off';
+   const check=btn('Prüfen · Zkontrolovat',()=>{
+    if(!input.value.trim()||check.disabled)return;
+    const ok=api.answer(t,input.value).correct;check.disabled=input.disabled=true;
+    void learnRpc('drill',{code:t.code,correct:ok},id).catch(()=>{if(guard(id,token))body.append(el('small','Wiederholung konnte nicht synchronisiert werden.'));});
+    q.streak=ok?q.streak+1:0;
+    if(q.streak===2)done++;else queue.push(q);
+    panel.append(el('strong',ok?'✓ Richtig':'✗ '+t.answer),btn('Weiter · Další',next));
+   });
+   input.onkeydown=e=>{if(e.key==='Enter')check.click();};
+   panel.append(el('p',t.prompt));
+   if(t.choices?.length)for(const option of t.choices)panel.append(btn(option,()=>{if(!check.disabled)input.value=option;},true));
+   panel.append(input,check);body.append(panel);input.focus();
+  }
+  next();
+ }
+ async function issueExam(tasks,request,printed,historyVersion,id,parent=null){
+  return learnRpc('exam',{codes:tasks.map(t=>t.code),chapters:tasks.map(t=>t.chapterId),keys:tasks.map(t=>t.examQuestionKey||api.examQuestionKey(t)),topics:tasks.map(t=>t.conjugation?'verbs':t.kind),request,printed,version:historyVersion,parent,snapshot:printed?printSnapshot((parent?'Nachprüfung '+parent:'Prüfungs-Simulation')+' · Zkušební test',tasks):null},id);
+ }
+ function prepare(selected,source,own,exam,back,mix=null){
+  const title=exam?'Nachprüfung':'Üben',body=subpage(title,back),id=owner,token=session;
+  const tasks=selected.map(t=>api.variant(t));
+  const subtitle=title+(source?' · '+source.code:'');
+  body.append(el('h2',subtitle),el('p',tasks.length+' Aufgaben · geschätzt '+Math.ceil(learning.estimate(tasks)/60)+' Min. · '+(own?'eigenes Profil':'Marcela')));
+  if(mix)body.append(el('p',mix.originals+' ursprüngliche Fehler · '+mix.related+' ähnliche Aufgaben · '+mix.extra+' weitere neue Aufgaben'));
+  const files=el('div',undefined,'foxly-print-result'),status=el('p'),request=crypto.randomUUID();
+  let locked=false;
+  async function create(printed){
+   if(locked||!guard(id,token))return;
+   locked=true;status.textContent='Wird erstellt …';
+   try{
+    let res;
+    if(exam){
+     const history=await rpc('ferilo_exam_history',{p_print:printed},id);
+     res=await issueExam(tasks,request,printed,history.version,id,source.code);
+     if(res.status==='history_changed')throw Error('Prüfungsverlauf geändert. Bitte neu öffnen.');
+    }else{
+     const snapshot=printSnapshot(subtitle,tasks);
+     res=own?await rpc('issue_worksheet_v4',{p_task_codes:tasks.map(t=>t.code),p_task_chapter_ids:tasks.map(t=>t.chapterId),p_request_id:request,p_chapter_id:tasks[0].chapterId,p_snapshot:snapshot},id):await learnRpc('practice',{request,parent:source.code,snapshot},id);
+    }
+    if(!guard(id,token))return;
+    if(!res.code||res.task_count!==tasks.length)throw Error('Aufgaben konnten nicht bestätigt werden.');
+    const packet={code:res.code,requestId:request,exam,tasks,chapter:subtitle,minutes:res.minutes};
+    if(!printed){runExam(packet,id,token);return;}
+    packet.questions=pdf.render(packet).bytes;packet.solutions=pdf.render({...packet,solutions:true}).bytes;
+    showFiles(files,packet,id,token);status.textContent='Code '+res.code;
+   }catch(e){status.textContent=e.message;locked=false;}
+  }
+  if(!exam&&own)body.append(btn('Digital üben · Procvičit',()=>drill(tasks,back)));
+  if(!exam&&tasks.length>200){
+   for(let i=0;i<tasks.length;i+=200)body.append(btn('PDF · '+(i+1)+'–'+Math.min(i+200,tasks.length),()=>prepare(tasks.slice(i,i+200),source,own,false,back)));
+  }else if(!exam||!adminUser()||!own)body.append(btn('PDF erstellen · Vytvořit PDF',()=>create(true)));
+  if(exam&&own)body.append(btn('Am Handy starten · Spustit',()=>create(false)));
+  body.append(status,files);
+ }
+ async function practice(){
+  const body=subpage('Üben',home),id=owner,token=session;
+  const chapters=state().chapters||[],mode=el('select'),count=el('input'),options=el('section',undefined,'fl-card');
+  for(const [key,name] of [['smart','Intelligentes Arbeitsblatt'],['weak','Meine Schwachstellen'],['free','Freies Üben']]){
+   const option=el('option',name);option.value=key;mode.append(option);
+  }
+  const inputLabel=el('label','Aufgaben · 1–200');count.type='number';count.value=20;count.min=1;count.max=200;inputLabel.append(count);
+  mode.setAttribute('aria-label','Übungsart');options.append(mode,inputLabel);
+  const scope=choices('Kapitel · Kapitoly',chapters.map(ch=>[ch.id,chapterCaption(ch)]),chapters.slice(0,1).map(ch=>ch.id));
+  const kinds=choices('Bereiche · Oblasti',Object.entries(api.labels),Object.keys(api.labels).filter(k=>k!=='clock'));
+  const msg=el('p'),make=btn('Auswahl vorbereiten · Připravit',async()=>{
+   make.disabled=true;msg.textContent='Wird vorbereitet …';
+   try{
+    const n=Number(count.value);
+    if(!Number.isInteger(n)||n<1||n>200)throw Error('Wähle 1 bis 200 Aufgaben.');
+    const selected=getChecked(scope),types=getChecked(kinds);
+    const list=chapters.filter(c=>selected.includes(c.id)).flatMap(c=>api.rank(api.catalog(c,{includeClock:types.includes('clock')}).filter(t=>types.includes(t.kind)),state(),c));
+    if(!list.length)throw Error('Bitte Kapitel und passende Bereiche wählen.');
+    const data=await learnRpc('report',{profile:'self'},id);
+    if(!guard(id,token))return;
+    const memory=learning.observations(data.records.filter(r=>r.items?.length),Date.now(),data.drills);
+    const tasks=learning.choose(list,mode.value,n,memory,api.questionIdentity);
+    if(!tasks.length)throw Error('Keine passenden offenen Schwachstellen.');
+    if(tasks.length<n&&!confirm('Nur '+tasks.length+' passende Aufgaben verfügbar. Damit fortfahren?')){msg.textContent='';return;}
+    prepare(tasks,null,true,false,practice);
+   }catch(e){msg.textContent=e.message;}finally{make.disabled=false;}
+  });
+  const note=el('p');mode.onchange=()=>{note.textContent={smart:'Fehler zuerst, dann fällige Wiederholungen und neue Aufgaben. Der Aufgabentyp richtet sich nach deinen Ergebnissen.',weak:'Nur offene Fehler und noch nicht gefestigte Aufgaben.',free:'Zufällige Auswahl aus deinen Kapiteln und Bereichen.'}[mode.value];};mode.onchange();
+  body.append(el('h2',bi('Üben','Procvičování')),options,note,scope,kinds,msg,make,btn('Bisheriges Fehlertraining',()=>{reset();window.foxlyOpenWeakChapters();},true));
+ }
  function completionPanel(){
   const id=uid(),card=el('section',undefined,'foxly-worksheet-complete');
   const title=el('h3','Code eingeben'),cz=el('span','Pracovní list nebo test','foxly-complete-cz');cz.lang='cs';
@@ -197,7 +389,7 @@
       if(uid()!==id)return;
       input.value='';
       if(result.status==='credited'){
-       message.textContent=bi(item.count+' Minuten angerechnet. '+decision.positions.length+' Fehler gespeichert. Kein automatisches Fehlertraining für dieses ältere Blatt.',item.count+' minut započítáno. Uložené chyby: '+decision.positions.length+'.');
+       message.textContent=bi(creditTime(result.credited_seconds)+' angerechnet. '+decision.positions.length+' Fehler gespeichert. Kein automatisches Fehlertraining für dieses ältere Blatt.',creditTime(result.credited_seconds)+' započítáno. Uložené chyby: '+decision.positions.length+'.');
        await window.marcelaData?.refreshProgress?.();
       }else message.textContent=result.status==='discarded'?bi('Arbeitsblatt verworfen.','Pracovní list zrušen.'):bi('Bereits abgeschlossen.','Již uzavřeno.');
       return;
@@ -257,7 +449,7 @@
     if(!['credited','already_redeemed'].includes(receipt.status))throw Error('Arbeitsblatt konnte nicht angerechnet werden.');
     creditedReceipt=true;const credited=receipt.status==='credited';let recorded=0;
     if(!credited){message.textContent=bi('Dieses Arbeitsblatt ist bereits abgeschlossen. Es werden keine Minuten oder Fehler erneut übernommen.','Tento pracovní list už je dokončen. Čas ani chyby se znovu nezapočítají.');input.value='';await window.marcelaData?.refreshProgress?.();if((id&&uid()===id))return;}
-    message.textContent=bi((receipt.own===false?'Dem zugeordneten Lernprofil wurden ':'')+receipt.task_count+' Minuten angerechnet.',(receipt.own===false?'Přiřazenému profilu započítáno ':'Započítáno ')+receipt.task_count+' min.');
+    message.textContent=bi((receipt.own===false?'Dem zugeordneten Lernprofil wurden ':'')+creditTime(receipt.credited_seconds)+' angerechnet.',(receipt.own===false?'Přiřazenému profilu započítáno ':'Započítáno ')+creditTime(receipt.credited_seconds)+'.');
     if(parsed.version===2){
      if(!receipt.chapter_id||!Array.isArray(receipt.task_codes)||receipt.task_codes.length!==parsed.positions.length||receipt.task_codes.some(x=>!/^F2-[A-F0-9]{16}$/.test(x)))throw Error('Die Zuordnung der Aufgabencodes wurde nicht bestätigt.');
      parsed.errors=receipt.task_codes;recorded=parsed.errors.length;
@@ -271,10 +463,20 @@
      message.textContent+=' '+bi(recorded+' '+(recorded===1?'Aufgabe':'Aufgaben')+' zum Fehlertraining vorgemerkt.','K procvičování chyb připraveno: '+recorded+' úloh.');
     }
     input.value='';
+    if(receipt.chapter_id==='mixed-exam'){
+     const profile=receipt.own===false?'learner':'self';
+     follow.append(btn('Auswertung und Fehlertraining · Výsledky',()=>report(profile,parsed.code)));
+     try{
+      const data=await rpc('ferilo_learning',{p_action:'report',p_data:{profile}},id,null,true);
+      const record=data.records.find(r=>r.code===parsed.code);
+      if(record?.items?.length&&uid()===id)message.textContent+=' '+gradeText(scored(record));
+     }catch{}
+     return;
+    }
     if(receipt.own===false)return;
     const question=el('strong',parsed.errors.length?bi('Möchtest du diese Fehler jetzt mit Ferilo üben?','Chceš si teď tyto chyby procvičit s Ferilem?'):bi('Möchtest du jetzt mit Ferilo weiterlernen?','Chceš teď pokračovat v učení s Ferilem?'));
     const actions=el('div',undefined,'foxly-complete-actions');
-    const yes=el('button',bi('Mit Ferilo üben','Procvičit s Ferilem'),'foxly-complete-yes');yes.type='button';yes.onclick=()=>{if(!(id&&uid()===id))return;if(parsed.errors.length)window.marcelaTeacher.reviewPaperCodes(parsed.errors.join('+'));else window.marcelaTeacher.open();};
+    const yes=el('button',bi('Mit Ferilo üben','Procvičit s Ferilem'),'foxly-complete-yes');yes.type='button';yes.onclick=()=>{if(!(id&&uid()===id))return;if(parsed.errors.length>50)practice();else if(parsed.errors.length)window.marcelaTeacher.reviewPaperCodes(parsed.errors.join('+'));else window.marcelaTeacher.open();};
     const later=el('button',bi('Später','Později'),'foxly-complete-later');later.type='button';later.onclick=()=>follow.replaceChildren();actions.append(yes,later);follow.append(question,actions);
    }catch(error){if((id&&uid()===id)){const detail=errorCaption(error,'Arbeitsblatt konnte nicht abgeschlossen werden.','Pracovní list se nepodařilo dokončit.');message.textContent=creditedReceipt?bi('Lernzeit wurde verarbeitet. Bitte Fehlertraining nach der Synchronisierung prüfen.','Čas byl zpracován. Po synchronizaci zkontroluj procvičování chyb.')+' '+detail:detail;}}
    finally{working=false;if((id&&uid()===id)){input.disabled=false;done.disabled=!input.value.trim();}}
@@ -293,7 +495,7 @@
   const weakLabel=el('label',undefined,'foxly-print-check foxly-print-weak-option'),weak=el('input');weak.type='checkbox';weak.checked=true;weakLabel.append(weak,el('span',bi('Meine Schwachstellen ('+weakCount+' passende Aufgaben)','Moje slabá místa (vhodných úloh: '+weakCount+')')));body.append(weakLabel);
   const lessons=choices('Ganze Lektionen · Celé lekce',api.printLessonNames(t).map(x=>[x,lessonCaption(x)]),[]);
   const kinds=choices('Zusätzliche Schwerpunkte · Další oblasti',Object.entries(api.printLabels).filter(([k])=>t.some(x=>x.kind===k)).map(([k,label])=>[k,focusCaption(k,label)]),[]);body.append(lessons,kinds);
-  const number=el('output','20'),range=el('input');range.type='range';range.min='10';range.max='50';range.step='1';range.value='20';const slider=el('label','Anzahl Aufgaben / Počet úloh: ','foxly-print-slider');slider.append(number,range);body.append(slider,el('p',bi('Eine Minute je tatsächlich erledigter Aufgabe. In einer Grammatiktabelle zählt jedes freie Feld als eine Aufgabe. Das PDF-Erstellen selbst zählt nicht.','Za každou skutečně vyřešenou úlohu se započítá jedna minuta. V gramatické tabulce je každé prázdné pole jedna úloha. Samotné vytvoření PDF se nepočítá.')));
+  const number=el('output','20'),range=el('input');range.type='range';range.min='10';range.max='50';range.step='1';range.value='20';const slider=el('label','Anzahl Aufgaben / Počet úloh: ','foxly-print-slider');slider.append(number,range);body.append(slider,el('p',bi('30 Sekunden je erledigter Papieraufgabe. In einer Grammatiktabelle zählt jedes freie Feld als eine Aufgabe. Das PDF-Erstellen selbst zählt nicht.','Za každou skutečně vyřešenou úlohu se započítá 30 sekund. V gramatické tabulce je každé prázdné pole jedna úloha. Samotné vytvoření PDF se nepočítá.')));
   const result=el('div',undefined,'foxly-print-result'),status=el('p');status.setAttribute('role','status');let busy=false;
   const clearDraft=()=>{draft=null;for(const url of urls)URL.revokeObjectURL(url);urls=[];result.replaceChildren();create.textContent=bi('PDF erstellen','Vytvořit PDF');};
   const changed=()=>{if(busy)return;clearDraft();number.textContent=range.value;status.textContent='';};body.append(status);
@@ -381,7 +583,7 @@
   const body=view('foxly-worksheet',examTitle,()=>{reset();window.goLearn();});
   body.parentElement.scrollTop=0;window.scrollTo(0,0);
 
-  body.append(el('h2','Was möchtest du üben?'),el('p',bi('Wähle die Bereiche für jedes Kapitel einzeln. Nur markierte Aufgabenbereiche kommen in die Prüfung. Ferilo bevorzugt noch nicht gestellte Fragen.','Vyber části pro každou kapitolu zvlášť. V testu budou jen označené oblasti. Ferilo nejdříve vybírá dosud nepoužité otázky.')));
+  body.append(btn('Prüfungsverlauf · Historie testů',()=>report(),true),el('h2','Was möchtest du prüfen?'),el('p',bi('Wähle die Bereiche für jedes Kapitel einzeln. Nur markierte Aufgabenbereiche kommen in die Prüfung. Ferilo bevorzugt noch nicht gestellte Fragen.','Vyber části pro každou kapitolu zvlášť. V testu budou jen označené oblasti. Ferilo nejdříve vybírá dosud nepoužité otázky.')));
   const blocks=[],summary=el('strong','','ferilo-mix-summary');
   const all=btn('Alle auswählen · Vybrat vše',()=>{const on=blocks.some(b=>b.inputs.some(x=>!x.checked));for(const b of blocks){b.inputs.forEach(x=>x.checked=on);b.filters.forEach(x=>x.checked=false);}changed();},true);
   body.append(btn(bi('Letzte Prüfung erneut drucken','Znovu vytisknout poslední test'),()=>openReprint(null,'exam',openExam),true),all);
@@ -411,9 +613,10 @@
   const status=el('p'),availability=el('p'),files=el('div',undefined,'foxly-print-result');status.setAttribute('role','status');
   const print=btn('Drucken · Tisk',()=>create(true),true),mobile=btn('Am Handy · V mobilu',()=>create(false));
   const actions=el('div',undefined,'ferilo-mix-actions');actions.append(print,mobile);
-  body.append(summary,slider,el('p',bi('Grammatik: 3 Verben, je 1 Vorgabe und 6 freie Felder (18 Aufgaben). 1 Minute je Aufgabe oder freiem Tabellenfeld. Am Handy wird beim Abschluss automatisch angerechnet. Beim Ausdruck zählt erst die Codeeingabe.','Gramatika: 3 slovesa, u každého 1 vzor a 6 volných polí (18 úloh). 1 minuta za úlohu nebo prázdné pole. V mobilu se čas započítá po dokončení, na papíře až po zadání kódu.')));
+  body.append(summary,slider,el('p',bi('Grammatik: 3 Verben, je 1 Vorgabe und 6 freie Felder (18 Aufgaben). Papier: 30 Sekunden pro Aufgabe. Digital: 1 Minute. Am Handy wird beim Abschluss automatisch angerechnet. Beim Ausdruck zählt erst die Codeeingabe.','Gramatika: 3 slovesa, u každého 1 vzor a 6 volných polí (18 úloh). Papír: 30 sekund za úlohu. Digitálně: 1 minuta. V mobilu se čas započítá po dokončení, na papíře až po zadání kódu.')));
   if(window.marcelaAuth.user()?.role==='admin')body.append(el('p','Ausdruck für Marcela · Handyprüfung für dein eigenes Konto.'));
-  body.append(availability,status,actions,files);
+  const policyLabel=el('p');body.append(policyLabel,availability,status,actions,files);
+  learnRpc('policy',{},id).then(p=>{if(guard(id,token))policyLabel.textContent=(p.minutes?p.minutes+' Minuten Zeitlimit':'Ohne Zeitlimit');}).catch(()=>{policyLabel.textContent='Einstellungen nicht geladen.';});
   let busy=false,groups=[],wanted=20,packet=null,currentRound=null;
   const admin=window.marcelaAuth.user()?.role==='admin',histories={},historySequence={true:0,false:0};
   async function getHistory(printed){
@@ -494,7 +697,7 @@
       packet={tasks,requestId:crypto.randomUUID(),printed,exam:true,historyVersion:history.version};
      }
      const {tasks,requestId}=packet;
-     r=await rpc('issue_ferilo_exam_v4',{p_task_codes:tasks.map(t=>t.code),p_task_chapter_ids:tasks.map(t=>t.chapterId),p_question_keys:tasks.map(t=>t.examQuestionKey),p_history_version:packet.historyVersion,p_request_id:requestId,p_print:printed,p_snapshot:printed?printSnapshot('Prüfungs-Simulation · Zkušební test',tasks):null},id);
+     r=await issueExam(tasks,requestId,printed,packet.historyVersion,id);
      if(r.status!=='history_changed')break;
      packet=null;
     }
@@ -502,12 +705,12 @@
     const {tasks,requestId}=packet;
     if(!guard(id,token))return;
     if(r.worksheet_id!==requestId||r.task_count!==tasks.length||!/^[0-9A-HJKMNP-TV-Z]{5}$/.test(r.code))throw Error('Prüfungscode konnte nicht bestätigt werden.');
-    packet.code=r.code;
+    packet.code=r.code;packet.minutes=r.minutes;
     if(!printed){packet.ready=true;runExam(packet,id,token);return;}
-    const args={tasks,chapter:'Prüfungs-Simulation · Zkušební test',code:r.code,exam:true};
+    const args={tasks,minutes:r.minutes,chapter:'Prüfungs-Simulation · Zkušební test',code:r.code,exam:true};
     packet.questions=pdf.render(args).bytes;packet.solutions=pdf.render({...args,solutions:true}).bytes;
     showFiles(files,packet,id,token);packet.ready=true;
-    status.textContent=tasks.length+' Aufgaben · '+tasks.length+' Minuten · Aufgaben und Lösungen getrennt drucken.';
+    status.textContent=tasks.length+' Aufgaben · '+creditTime(tasks.length*30)+' Gutschrift · Aufgaben und Lösungen getrennt drucken.';
     print.textContent='Neue Prüfung drucken';files.scrollIntoView({block:'nearest'});void loadAvailability();
    }catch(e){if(guard(id,token))status.textContent=e.message||'Bitte erneut versuchen.';}
    finally{busy=false;locks.forEach(x=>x.disabled=false);if(guard(id,token))updateAvailability(!packet||packet.ready);}
@@ -515,11 +718,22 @@
  }
  function runExam(packet,id,token){
   const {tasks,code}=packet,wrong=[],corrections=[];
-  let at=0,busy=false,closed=false;
+  let at=0,busy=false,closed=false,timer=null;
+  const deadline=packet.minutes?Date.now()+packet.minutes*60000:0,clock=el('strong');
+  function tick(){
+   if(closed||!active()||at===tasks.length){clearInterval(timer);return;}
+   const left=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+   clock.textContent='Verbleibend · Zbývá '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+   if(!left){
+    clearInterval(timer);
+    while(at<tasks.length){wrong.push(at+1);corrections.push([at+1,tasks[at]]);at++;}
+    void finish();
+   }
+  }
   const body=view('foxly-worksheet',examTitle,()=>{
    if(busy||!guard(id,token))return;
    if(!closed&&!confirm('Prüfung verlassen? Unfertige Prüfungen werden nicht angerechnet.'))return;
-   if(!closed&&at<tasks.length)void complete({code,positions:[],discard:true},id).catch(()=>{});
+   clearInterval(timer);if(!closed&&at<tasks.length)void complete({code,positions:[],discard:true},id).catch(()=>{});
    openExam();
   });
   const active=()=>guard(id,token)&&body.isConnected;
@@ -528,6 +742,7 @@
    if(!active())return;
    body.replaceChildren();top();
    if(at===tasks.length){void finish();return;}
+   if(deadline)body.append(clock);
    const t=tasks[at],grid=t.printGrid,unit=[t];
    while(grid&&tasks[at+unit.length]?.printGrid===grid)unit.push(tasks[at+unit.length]);
    const ch=state().chapters.find(x=>x.id===t.chapterId);
@@ -537,16 +752,13 @@
    const field=(label)=>{const input=el('input');input.type='text';input.autocomplete='off';input.autocapitalize='none';input.spellcheck=false;input.setAttribute('autocorrect','off');input.setAttribute('aria-label',label);return input;};
    const fields=[];let advanced=false;
    function advance(results){
-    if(!active()||advanced)return;advanced=true;
+    if(!active()||advanced||busy||closed)return;if(deadline&&Date.now()>=deadline){tick();return;}advanced=true;
     results.forEach((ok,i)=>{if(!ok){wrong.push(at+i+1);corrections.push([at+i+1,unit[i]]);}});
     at+=unit.length;render();
    }
    const next=btn(at+unit.length===tasks.length?'Prüfung abschließen · Dokončit':'Weiter · Další',()=>{
     const values=fields.map(read=>read());
     if(values.some(v=>!v.trim())){notice.textContent='Bitte alle Felder ausfüllen oder überspringen.';return;}
-    if(t.self){
-     next.disabled=true;area.append(el('p','Mögliche Antwort · Vzorová odpověď'),el('strong',t.answer),btn('Meine Antwort passt',()=>advance([true])),btn('Noch nicht sicher',()=>advance([false]),true));return;
-    }
     advance(unit.map((q,i)=>api.answer(q,values[i]).correct));
    });
    if(grid){
@@ -582,16 +794,17 @@
    body.append(area,notice,next,btn('Überspringen · Přeskočit',()=>advance(unit.map(()=>false)),true));
   }
   async function finish(){
-   if(busy||closed||!active())return;busy=true;
+   if(busy||closed||!active())return;busy=true;clearInterval(timer);
    const result=el('p','Ergebnis wird gespeichert …');
    body.replaceChildren(el('h2',(tasks.length-wrong.length)+' / '+tasks.length+' richtig'),result);
    try{
     const r=await finishExam(code,wrong,false,id);
     if(!active())return;
     if(!['credited','already_redeemed'].includes(r.status))throw Error('Prüfung wurde nicht angerechnet.');
-    closed=true;result.textContent=(r.status==='credited'?r.task_count+' Minuten angerechnet.':'Bereits verbucht.')+' · Code '+code;
+    closed=true;result.textContent=(r.status==='credited'?creditTime(r.credited_seconds)+' angerechnet.':'Bereits verbucht.')+' · Code '+code;
     await window.marcelaData?.refreshProgress?.();
     if(!active())return;
+    body.append(el('h2',gradeText(learning.score(tasks.length-wrong.length,tasks.length))),btn('Auswertung und Fehlertraining · Výsledky',()=>report('self',code)));
     body.append(btn('Zur Kapitelwahl · Výběr kapitol',openExam),btn('Start · Domů',()=>{reset();window.showView('splash');},true));
     if(corrections.length)body.append(el('h3','Lösungen zu deinen Fehlern · Opravy'));
     for(const [n,q] of corrections){const item=el('section',undefined,'ferilo-mix-question');item.append(el('p',n+'. '+q.prompt),el('strong',q.answer));body.append(item);}
@@ -601,6 +814,7 @@
     body.append(btn('Erneut versuchen · Zkusit znovu',finish));
    }finally{busy=false;}
   }
+  if(deadline){timer=setInterval(tick,500);tick();}
   render();
  }
  window.startGlobalLessonCheck=openExam;
@@ -608,6 +822,9 @@
   const target=byId('marcela-signout');
   if(!uid()||!target||byId('foxly-worksheet-code'))return;
   target.before(completionPanel());
+  const nav=el('nav',undefined,'fl-nav');
+  nav.append(btn('Üben',practice),btn('Prüfen',openExam),btn('Verlauf',()=>report()));
+  const quick=document.querySelector?.('#splash .foxly-quick');if(quick)quick.before(nav);else target.before(nav);
  };
 
  window.foxlyPrintMenu=openMenu;

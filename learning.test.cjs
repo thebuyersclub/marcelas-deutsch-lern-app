@@ -1,0 +1,27 @@
+const assert=require('node:assert/strict'),engine=require('./worksheet-engine'),l=require('./ferilo-learning')
+for(let total=1;total<=200;total++)for(let n=0;n<=total;n++){
+ const s=l.score(n,total)
+ assert.equal(s.percent,Math.floor(n*100/total))
+ assert.equal(s.wrong,total-n)
+ assert.equal(s.percent===100,total===n)
+ assert.equal('grade' in s,false)
+}
+const ch={id:'6vj06pq',vocab:Array.from({length:18},(_,i)=>({id:'i'+i,cz:'Otázka '+i,de:'Wort '+i}))}
+const pool=engine.catalog(ch),read=pool.filter(x=>x.kind==='reading')
+assert.equal(read.length,4)
+for(const task of read)assert.ok(task.choices.includes(task.answer))
+const m=l.retest(read.slice(0,2),pool,engine.questionIdentity,new Set(read.slice(0,2).map(t=>t.code)))
+assert.equal(m.tasks.length,10)
+assert.deepEqual(m.tasks.slice(0,2),read.slice(0,2))
+assert.equal(m.related,2)
+assert.equal(m.extra,6)
+assert.equal(new Set(m.tasks.map(engine.questionIdentity)).size,10)
+const now=Date.now(),date=new Date(now-1e5),a=pool[0].code,b=pool[1].code
+const mem=l.observations([{date,items:[[a,1],[b,2]]}],now)
+assert.equal(mem.get(a).ready,false)
+assert.equal(mem.get(b).ready,true)
+assert.equal(l.choose(pool,'weak',20,mem,engine.questionIdentity).length,1)
+assert.equal(l.choose(pool,'smart',10,mem,engine.questionIdentity)[0].code,b)
+assert.equal(l.choose(pool,'free',5,mem,engine.questionIdentity).length,5)
+assert.equal(l.choose(pool,'weak',20,l.observations([],now,[[b,date,2,1]]),engine.questionIdentity).length,0)
+console.log('Scoring, history, retests, drill memory and reading passed')

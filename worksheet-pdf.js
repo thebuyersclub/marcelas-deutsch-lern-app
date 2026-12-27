@@ -57,15 +57,15 @@
  }
  const makeCanvas=()=>{const c=document.createElement('canvas');c.width=Math.round(W*S);c.height=Math.round(H*S);return c;};
  function image(canvas,quality){const url=canvas.toDataURL('image/jpeg',quality),data=atob(url.split(',')[1]);return{width:canvas.width,height:canvas.height,bytes:Uint8Array.from(data,x=>x.charCodeAt(0))};}
- function render({chapter,tasks,code,solutions=false,exam=false,canvasFactory=makeCanvas,quality=.74}){
-  if(!tasks.length||(!exam&&tasks.length>50))throw Error('Ungültige Anzahl Aufgaben.');
+ function render({chapter,tasks,code,solutions=false,exam=false,minutes=0,canvasFactory=makeCanvas,quality=.74}){
+  if(!tasks.length||(!exam&&tasks.length>200))throw Error('Ungültige Anzahl Aufgaben.');
   const pages=[],legacy=String(code).startsWith('FW1-');let canvas,ctx,y,page=0;
   const font=(size,bold=false)=>{ctx.font=(bold?'bold ':'')+size+'px Arial, sans-serif';};
   const rule=(x1,y1,x2,y2)=>{ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();};
   const write=(value,x,top,size=11,bold=false,max=W-2*M)=>{font(size,bold);const lines=wrap(ctx,value,max);lines.forEach((l,i)=>ctx.fillText(l,x,top+i*(size+3)));return lines.length*(size+3);};
   function finish(){if(!canvas)return;rule(M,H-38,W-M,H-38);write('FERILO · Deine Sprache! Dein Tempo! | Seite '+page,M,H-23,9);pages.push(image(canvas,quality));canvas.width=0;canvas=null;ctx=null;}
   function start(){if(canvas)finish();page++;canvas=canvasFactory();ctx=canvas.getContext('2d');ctx.scale(canvas.width/W,canvas.height/H);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle='#000';ctx.strokeStyle='#000';ctx.textBaseline='alphabetic';
-   write('FERILO',M,49,22,true);write(solutions?'Lösungsblatt / Řešení':exam?'Prüfung / Zkouška':'Übungsblatt / Pracovní list',M,73,17,true);let yy=94;yy+=write(chapter,M,yy,11,true);yy+=write('Arbeitsblattcode: '+code+' · '+tasks.length+' Aufgaben',M,yy+3,12,true);yy+=write(solutions?(legacy?'Markiere falsche Nummern. Hänge ihre F2-Codes mit + an den Arbeitsblattcode.':'Markiere die falschen Aufgaben. Gib Arbeitsblattcode und Fehlercodes ein, z. B. '+code+':A3,A8 (Beispiel).'):'Bearbeite die Aufgaben. Prüfe danach mit dem separaten Lösungsblatt.',M,yy+4,10);y=yy+12;rule(M,y,W-M,y);y+=17;
+   write('FERILO',M,49,22,true);write(solutions?'Lösungsblatt / Řešení':exam?'Prüfung / Zkouška':'Übungsblatt / Pracovní list',M,73,17,true);let yy=94;yy+=write(chapter,M,yy,11,true);yy+=write('Arbeitsblattcode: '+code+' · '+tasks.length+' Aufgaben'+(minutes?' · Zeitlimit '+minutes+' Min.':''),M,yy+3,12,true);yy+=write(solutions?(legacy?'Markiere falsche Nummern. Hänge ihre F2-Codes mit + an den Arbeitsblattcode.':'Markiere die falschen Aufgaben. Gib Arbeitsblattcode und Fehlercodes ein, z. B. '+code+':A3,A8 (Beispiel).'):'Bearbeite die Aufgaben. Prüfe danach mit dem separaten Lösungsblatt.',M,yy+4,10);y=yy+12;rule(M,y,W-M,y);y+=17;
   }
   const groups=printGrids(tasks);
   // One complete A4 grid for each group, with the original task positions as
@@ -138,7 +138,7 @@
    else for(let j=0;j<lines;j++){rule(M+12,y+11,W-M,y+11);y+=21;}
    y+=10;
   });
-  if(solutions){const note=exam?'Startseite → Code eingeben. Fehler melden, z. B. '+code+':A1. Alles richtig / Bez chyby: '+code+':F00. Code allein öffnet die Liste. Einmal tippen = bestanden, zweimal = nicht bestanden. Alle Aufgaben bewerten und bestätigen. Eine Minute pro Aufgabe.':legacy?'Arbeitsblatt fertig? Öffne „Code eingeben“ auf der Startseite. Gib den FW1-Code ein, hänge bei Fehlern ihre F2-Codes mit + an und drücke Fertig. Es zählt eine Minute je Aufgabe; gleiche Codes werden nicht erneut angerechnet.':'Arbeitsblatt fertig? Öffne „Code eingeben“ auf der Startseite. Gib '+code+' und die Codes falscher Aufgaben ein (z. B. '+code+':A3,A8). Fehlerfrei: '+code+':F00. Code allein öffnet die Liste. Einmal tippen = bestanden, zweimal = nicht bestanden. Alle Aufgaben bewerten und bestätigen.';font(10);if(y+wrap(ctx,note,W-2*M).length*13+28>H-55)start();rule(M,y,W-M,y);write(note,M,y+16,10,true);}
+  if(solutions){const note=exam?'Startseite → Code eingeben. Fehler melden, z. B. '+code+':A1. Alles richtig / Bez chyby: '+code+':F00. Code allein öffnet die Liste. Einmal tippen = bestanden, zweimal = nicht bestanden. Alle Aufgaben bewerten und bestätigen. 30 Sekunden pro Aufgabe auf Papier.':legacy?'Arbeitsblatt fertig? Öffne „Code eingeben“ auf der Startseite. Gib den FW1-Code ein, hänge bei Fehlern ihre F2-Codes mit + an und drücke Fertig. Es zählen 30 Sekunden je Aufgabe; gleiche Codes werden nicht erneut angerechnet.':'Arbeitsblatt fertig? Öffne „Code eingeben“ auf der Startseite. Gib '+code+' und die Codes falscher Aufgaben ein (z. B. '+code+':A3,A8). Fehlerfrei: '+code+':F00. Code allein öffnet die Liste. Einmal tippen = bestanden, zweimal = nicht bestanden. Alle Aufgaben bewerten und bestätigen.';font(10);if(y+wrap(ctx,note,W-2*M).length*13+28>H-55)start();rule(M,y,W-M,y);write(note,M,y+16,10,true);}
   finish();return {bytes:buildPDF(pages),pageCount:pages.length};
  }
  const api={buildPDF,render};if(typeof module==='object')module.exports=api;else root.foxlyWorksheetPDF=api;

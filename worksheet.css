@@ -107,3 +107,14 @@ dialog.ferilo-mark{margin:auto;padding:16px;border:0;border-radius:26px;backgrou
 .ferilo-pending footer small{margin:0;color:inherit;font-size:11px}
 .ferilo-pending .mark-list>p{margin:12px;text-align:center}
 .ferilo-mark>div:first-child{overflow-wrap:anywhere}
+#splash .fl-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;grid-column:1/-1;width:100%;margin:5px 0 10px}
+#splash .fl-nav button{padding:10px 2px;min-height:48px;color:#fffdf0;border:1px solid #fff9;border-radius:16px;background:var(--foxly-teal-surface);box-shadow:var(--foxly-plastic-teal);font:inherit;font-weight:900}
+#splash .fl-nav button:nth-child(2){background:var(--foxly-orange-surface);box-shadow:var(--foxly-plastic-orange)}
+.fl-card{background:var(--sur);padding:15px;border-radius:18px;border:1px solid var(--sep);box-shadow:var(--sh);overflow-wrap:anywhere}
+.fl-card summary{font-weight:900;cursor:pointer;line-height:1.55}
+.fl-card>*+*{display:block;margin-top:12px!important}
+.fl-card label,.fl-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fl-card input,.fl-card select{box-sizing:border-box;font:inherit;font-size:16px;padding:10px;border-radius:12px;color:var(--ink);background:var(--cream);border:1px solid var(--sep);width:100%;min-width:0}
+.fl-card label input{width:5.5em}
+.fl-row{margin-top:8px;font-size:13px;font-variant-numeric:tabular-nums}
+.fl-row progress{accent-color:var(--terra);flex:1;min-width:0;height:18px}

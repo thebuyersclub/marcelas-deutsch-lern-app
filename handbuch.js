@@ -7,7 +7,7 @@ const guide=[{"group":1,"part":1,"section":["Anmeldung","Přihlášení"],"num":
 {"group":2,"part":1,"section":["Hauptbildschirm","Úvodní obrazovka"],"num":"2.2","icon":"⭐","img":"home","title":["Minuten, Sterne und Streak","Minuty, hvězdičky a série"],"steps":["„Tagesziel“ zählt heute 90 Minuten. Du kannst zum Beispiel dreimal 30 Minuten üben. Starte dafür wirklich eine Übung. Die Kapitelauswahl allein startet die Uhr nicht.|„Streak“ zählt Tage in Folge mit erreichtem Ziel. „Tagesziele erreicht“ zählt alle erfolgreichen Tage. „Letzte Prüfung“ zeigt das letzte verfügbare Ergebnis.|Der Stern bei einer Übung zeigt, wie viel du aus diesem Bereich schon geschafft hast. 5 von 20 sind 25 %. Die Zahl wird abgerundet. Immer dieselbe Karte zu wiederholen füllt den Stern nicht weiter.|Bei einem Test zählt der Anteil richtiger Antworten in diesem Test. 8 von 10 sind 80 %. Das kann anders aussehen als der Stern oder deine Lernzeit.","„Tagesziel“ je denní cíl 90 minut. Můžeš cvičit třeba třikrát po 30 minutách. Opravdu spusť cvičení. Při výběru kapitoly se čas ještě nepočítá.|„Streak“ ukazuje, kolik dní za sebou jsi cíl splnil nebo splnila. „Tagesziele erreicht“ počítá všechny úspěšné dny. „Letzte Prüfung“ ukazuje poslední dostupný výsledek.|Hvězdička u cvičení ukazuje, jakou část už zvládáš. 5 z 20 je 25 %. Číslo se zaokrouhluje dolů. Opakováním stejné kartičky hvězdičku dál nezaplníš.|Výsledek testu závisí na správných odpovědích v tomto testu. 8 z 10 je 80 %. Proto se může lišit od hvězdičky i od denního času."],"route":["Start → Tagesfortschritt","Start → Tagesfortschritt"],"signs":"⏱️ 🔥 ⭐ 📊"},
 {"group":2,"part":1,"section":["Hauptbildschirm","Úvodní obrazovka"],"num":"2.3","icon":"🧭","img":"bottom","title":["Die Startseite von oben nach unten","Úvodní stránka shora dolů"],"steps":["Erste grüne Karte „Lernen!“ – du entscheidest selbst, welches Kapitel und welche Übung du öffnest. Hier findest du auch die Prüfungs-Simulation.|Zweite grüne Karte „Lernen mit Ferilo!“ – hier begleitet dich Ferilo im Unterricht. Auf der orangefarbenen Karte „Meine Fehler üben“ findest du Wiederholungen und Arbeitsblätter.|Darunter kannst du im „Schnell-Übersetzer“ ein Wort nachschlagen. Im nächsten Feld „Code eingeben“ öffnest du Blätter, das Archiv oder die Hilfe. Die graue Zeichenfolge ist nur ein Beispiel.|Ganz unten meldest du dich ab. Zum Wechsel zwischen den Karten musst du dich nicht abmelden. Tippe in einer Ansicht auf „Zurück“ für die vorige Ebene oder auf „Start“ für diese Seite.","První zelená karta „Lernen!“ slouží k samostatnému učení. Vybereš si kapitolu a cvičení. Najdeš tu i zkušební test.|Na druhé zelené kartě „Lernen mit Ferilo!“ tě výukou provede Ferilo. Oranžová karta „Meine Fehler üben“ nabízí opakování a pracovní listy.|Níže je rychlý překladač „Schnell-Übersetzer“. V poli „Code eingeben“ otevřeš listy, archiv nebo nápovědu. Šedý kód je jen příklad.|Úplně dole se můžeš odhlásit. Mezi kartami můžeš přecházet i bez odhlášení. „Zurück“ tě vrátí o jednu úroveň zpět, „Start“ na úvodní stránku."],"route":["Start → Lernen! → Lernen mit Ferilo! → Meine Fehler üben","Start → Lernen! → Lernen mit Ferilo! → Meine Fehler üben"],"signs":"📚 💬 🔄 🚪"},
 {"group":2,"part":1,"section":["Hauptbildschirm","Úvodní obrazovka"],"num":"2.4","icon":"🧭","img":"code","title":["Wo finde ich Hilfe?","Kde najdu nápovědu?"],"steps":["Tippe auf Fero mit dem Fragezeichen. Bei der Anmeldung öffnet sich das ganze Buch. In der App öffnet sich die Hilfe zur aktuellen Seite.|Über „Inhalt“ kommst du zu jedem Kapitel. Du kannst auch nach einem Wort suchen, etwa „Uhrzeit“.|Tippe links neben × auf die Flagge und wähle Deutsch oder Čeština. Dieser Browser merkt sich deine Wahl. Mit × kommst du zurück.|Im Codefeld und im Chat funktionieren auch Hilfe und pomoc. Fero neben dem Codefeld öffnet die Hilfe zur Codeeingabe.","Klepni na Fera s otazníkem. Při přihlášení se otevře celá příručka. V aplikaci se otevře nápověda k aktuální stránce.|V nabídce „Obsah“ vyber libovolnou kapitolu. Můžeš také vyhledat slovo, třeba „čas“.|Klepni na vlajku vlevo od × a vyber Deutsch nebo Čeština. Prohlížeč si volbu zapamatuje. Křížkem × se vrátíš.|Do pole pro kód nebo do chatu můžeš napsat i pomoc nebo Hilfe. Fero vedle pole pro kód otevře nápovědu k zadání kódu."],"route":["Fero → Inhalt","Fero → Obsah"],"signs":"🔢 ⌨️ ❓ 🔍"},
-{"group":2,"part":1,"section":["Hauptbildschirm","Úvodní obrazovka"],"num":"2.5","icon":"🔍","img":"","title":["Ein Thema finden und als PDF speichern","Jak najít téma a uložit příručku jako PDF"],"steps":["Wähle oben ein Kapitel oder gib ein Stichwort ein. Probiere „Uhrzeit“ oder „4.10“. Tippe auf die passende Überschrift. Lösche den Suchtext für die ganze Liste.|Tippe auf das Beispielbild, um Details zu sehen. Noch einmal tippen verkleinert es. Die Bilder zeigen Beispiele. Verwende beim Üben deinen eigenen Code.|Mit „Zurück“ und „Weiter“ wechselst du das Thema. „Česky“ öffnet den tschechischen Text zum selben Lernthema. Mit × kehrst du zur App zurück.|Scrolle zum Ende der Themenliste. „Ganzes Handbuch drucken / PDF“ öffnet den Druckdialog für alle Themen der gewählten Ausgabe. Wähle dort, falls verfügbar, „Als PDF speichern“. Für nur ein Thema grenze die Seiten in der Vorschau ein.","Nahoře vyber kapitolu nebo napiš hledané slovo. Zkus „čas“ nebo „4.10“. Klepni na nadpis. Smazáním dotazu zobrazíš všechna témata.|Klepnutím obrázek zvětšíš, dalším klepnutím ho zmenšíš. Na obrázku je příklad. Při cvičení použij vlastní kód.|Tlačítky „Zpět“ a „Dále“ přejdeš k jinému tématu. „Deutsch“ otevře stejné téma německy. Křížkem × se vrátíš do aplikace.|Na konci seznamu klepni na „Tisk celé příručky / PDF“. Otevře se tisk všech témat vybrané příručky. Pokud zařízení nabízí „Uložit jako PDF“, vyber tuto možnost. Pro tisk jednoho tématu vyber příslušné stránky v náhledu."],"route":["Hilfe → Inhalt · Kapitel wählen","Nápověda → Obsah · vyber kapitolu"],"signs":"🔍 🔎 ↔️ 🖨️","adminOnly":false},
+{"group":2,"part":1,"section":["Hauptbildschirm","Úvodní obrazovka"],"num":"2.5","icon":"🔍","img":"","title":["Ein Thema finden und als PDF speichern","Jak najít téma a uložit příručku jako PDF"],"steps":["Wähle oben ein Kapitel oder gib ein Stichwort ein. Probiere „Uhrzeit“ oder „4.10“. Tippe auf die passende Überschrift. Lösche den Suchtext für die ganze Liste.|Tippe auf das Beispielbild, um Details zu sehen. Noch einmal tippen verkleinert es. Die Bilder zeigen Beispiele. Verwende beim Üben deinen eigenen Code.|Mit „Zurück“ und „Weiter“ wechselst du das Thema. „Česky“ öffnet den tschechischen Text zum selben Lernthema. Mit × kehrst du zur App zurück.|Scrolle zum Ende der Themenliste. Tippe auf „Ganzes Handbuch drucken / PDF“. Am iPhone wähle „Drucken“ und im Teilen-Menü „Drucken“. Alternativ öffne die PDF und wähle dort die Seiten aus.","Nahoře vyber kapitolu nebo napiš hledané slovo. Zkus „čas“ nebo „4.10“. Klepni na nadpis. Smazáním dotazu zobrazíš všechna témata.|Klepnutím obrázek zvětšíš, dalším klepnutím ho zmenšíš. Na obrázku je příklad. Při cvičení použij vlastní kód.|Tlačítky „Zpět“ a „Dále“ přejdeš k jinému tématu. „Deutsch“ otevře stejné téma německy. Křížkem × se vrátíš do aplikace.|Na konci seznamu klepni na „Tisk celé příručky / PDF“. Na iPhonu klepni na „Tisk“ a v nabídce sdílení vyber „Tisk“. Můžeš také otevřít PDF a vybrat stránky k tisku."],"route":["Hilfe → Inhalt · Kapitel wählen","Nápověda → Obsah · vyber kapitolu"],"signs":"🔍 🔎 ↔️ 🖨️","adminOnly":false},
 {"group":3,"part":1,"section":["Lernen! · Auswahl","Lernen! · výběr"],"num":"3.1","icon":"📚","img":"chapters","title":["Ein Kapitel finden","Jak najít kapitolu"],"steps":["Tippe auf „Lernen!“. Oben bringt dich „Start“ wieder zurück. Unter deiner Zeit findest du „Prüfungs-Simulation“. Diese Karte kann Aufgaben aus mehreren Kapiteln mischen.|Für eine normale Übung scrolle bis „Kapitel“. Lies zuerst die Stufe, zum Beispiel A1, dann Nummer und Namen. Die kleinen Zahlen zeigen, wie viel Material im Kapitel steckt.|Tippe auf „Willkommen!“. Jetzt sollte oben der Kapitelname stehen. Ist es ein anderes Kapitel, tippe auf „Zurück“ und wähle neu.|Gibt es eine aufklappbare Gruppe mit weiteren Kapiteln? Tippe zuerst auf den Gruppennamen, dann auf die einzelne Karte. Manche Kapitel bieten nur Lesestoff oder einzelne Übungsarten.","Klepni na „Lernen!“. Tlačítko „Start“ nahoře tě vrátí zpět. Pod časem uvidíš „Prüfungs-Simulation“. Tato karta umožňuje kombinovat otázky z několika kapitol.|Pro běžné cvičení sjeď k nadpisu „Kapitel“. Přečti si úroveň, třeba A1, číslo a název. Malá čísla ukazují, kolik učiva kapitola obsahuje.|Klepni na „Willkommen!“. Nahoře by měl být název kapitoly. Pokud je tam jiný, klepni na „Zurück“ a vyber znovu.|Vidíš skupinu kapitol, kterou lze rozbalit? Klepni nejdřív na její název a potom na kartu kapitoly. Některé kapitoly obsahují jen texty ke čtení nebo jen některá cvičení."],"route":["Start → Lernen! → Kapitel","Start → Lernen! → Kapitel"],"signs":"📚 📖 👆 📂"},
 {"group":3,"part":1,"section":["Lernen! · Auswahl","Lernen! · výběr"],"num":"3.2","icon":"↔️","img":"modes","title":["Richtung und Übungsart","Směr překladu a druh cvičení"],"steps":["Schau zuerst auf „Übersetzungsrichtung“. CZ→DE bedeutet, dass du zum tschechischen Wort die deutsche Lösung suchst. Bei DE→CZ siehst du „das Haus“ und suchst „dům“.|„Gemischt“ wechselt die Richtung. Lies über jeder Aufgabe, welche Sprache gerade gefragt ist. Bei festen Aufgaben wie der Uhrzeit gilt die Anweisung direkt an der Aufgabe.|Unter den Pfeilen findest du den Übersetzer und die Übungskarten. Die Sterne zeigen den bisherigen Fortschritt. Scrolle für die weiteren Karten nach unten.|Tippe zum Ausprobieren auf „Karteikarte“. Du kannst später über „Zurück“ eine andere Übungsart öffnen. Der Kapitelname oben hilft dir, dich zu orientieren.","Nejdřív se podívej na „Übersetzungsrichtung“. CZ→DE znamená, že k českému slovu hledáš německý překlad. Při DE→CZ uvidíš „das Haus“ a hledáš „dům“.|„Gemischt“ střídá směry. U každé úlohy si přečti, ve kterém jazyce odpovídáš. U úloh jako čas má přednost pokyn přímo u úlohy.|Pod šipkami najdeš překladač a karty cvičení. Hvězdičky ukazují dosavadní pokrok. Další karty najdeš níže.|Na zkoušku klepni na „Karteikarte“. Později se přes „Zurück“ můžeš vrátit a vybrat jiné cvičení. Nahoře vždy zkontroluj název kapitoly."],"route":["Start → Lernen! → Kapitel → CZ→DE / DE→CZ / Gemischt","Start → Lernen! → Kapitel → CZ→DE / DE→CZ / Gemischt"],"signs":"↔️ 🔀 📋 👆"},
 {"group":3,"part":1,"section":["Lernen! · Auswahl","Lernen! · výběr"],"num":"3.3","icon":"🗃️","img":"flashcard2","title":["Eine Lektion oder alle gemeinsam","Jedna lekce nebo všechny dohromady"],"steps":["Nach dem Antippen vieler Übungsarten erscheint „Lektion wählen“. Eine Lektion ist ein kleiner Teil des Kapitels. Die Liste richtet sich nach der gewählten Übung.|„Alle gemeinsam“ mischt die passenden Inhalte aus den angezeigten Lektionen dieses Kapitels. „Standard“ ist nur eine einzelne Lektion.|Willst du Zahlen üben? Tippe im ersten Kapitel bei den Karteikarten auf „Wir lernen Zahlen“. Unter dem Namen steht die Anzahl der Einträge. Jetzt erscheint die erste Aufgabe.|Fehlt deine Lektion, gehe eine Ebene zurück. Prüfe Übungsart und Kapitel. Eine Lektion mit Wörtern hat nicht automatisch auch Lückentexte.","U mnoha cvičení se otevře „Lektion wählen“. Lekce je menší část kapitoly. Nabídka závisí na druhu cvičení.|„Alle gemeinsam“ spojí vhodné učivo ze všech zobrazených lekcí této kapitoly. „Standard“ je jen jedna lekce.|Chceš procvičovat čísla? V první kapitole vyber u kartiček „Wir lernen Zahlen“. Pod názvem je počet položek. Potom se objeví první úloha.|Pokud lekce chybí, vrať se o krok zpět. Zkontroluj cvičení a kapitolu. Lekce se slovíčky nemusí obsahovat věty k doplnění."],"route":["Start → Lernen! → Kapitel → Karteikarte → Lektion wählen","Start → Lernen! → Kapitel → Karteikarte → Lektion wählen"],"signs":"📂 🔀 🔢 ↩️"},
@@ -190,6 +190,75 @@ function topic(num){
  const index=guide.filter(t=>t.part===1&&!t.adminOnly).findIndex(t=>t.num===num);
  open(preference,Math.max(index,0));
 }
+// Build the combined edition only in an authenticated admin's browser.
+async function adminPDF(items,preview){
+ const pages=[],canvas=$('canvas');
+ canvas.width=1240;canvas.height=1754;
+ const ctx=canvas.getContext('2d');
+ ctx.scale(2,2);ctx.textBaseline='top';
+ const ink='#183c3b',teal='#10645c';
+ let y;
+ function write(text,size=13,width=536,bold=false,color=ink,x=42){
+  ctx.font=(bold?'bold ':'')+size+'px system-ui';
+  ctx.fillStyle=color;
+  let line='';
+  for(const word of text.split(/\s+/)){
+   const next=line?line+' '+word:word;
+   if(line&&ctx.measureText(next).width>width){
+    ctx.fillText(line,x,y,width);y+=size*1.35;line=word;
+   }else line=next;
+  }
+  ctx.fillText(line,x,y,width);y+=size*1.35;
+ }
+ function start(){
+  if(!preview.isConnected||!adminArea())throw Error('Closed');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,620,877);
+  y=30;write('FERILO    /    Benutzerhandbuch und Administration',12,536,true,teal);
+  y=66;
+ }
+ async function finish(){
+  if(y>818)throw Error('Page overflow');
+  y=833;write('Ferilo    ·    '+(pages.length+1)+' / '+(items.length+3),11,536,true,teal);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.86));
+  pages.push({width:canvas.width,height:canvas.height,bytes:new Uint8Array(await blob.arrayBuffer())});
+ }
+ try{
+  for(const section of preview.querySelectorAll('.fh-toc section')){
+   start();
+   for(const node of section.children){
+    const page=node.dataset.printPage;
+    if(page){
+     const top=y;
+     write(node.textContent,11,490);y+=2;
+     ctx.fillText(page,552,top);
+    }else{y+=6;write(node.textContent,13,536,true,teal);y+=3}
+   }
+   await finish();
+  }
+  const rows=preview.querySelectorAll('details');
+  for(const [i,t] of items.entries()){
+   start();
+   write(t.num+'   '+t.title[0],20,536,true,teal);y+=10;
+   write(t.route[0],12,536,true);y+=22;
+   const img=rows[i].querySelector('img'),diagram=rows[i].querySelector('.fh-flow');
+   let scale;
+   if(img){
+    await img.decode();
+    scale=Math.min(175/img.naturalWidth,405/img.naturalHeight);
+    ctx.drawImage(img,403,y,img.naturalWidth*scale,img.naturalHeight*scale);
+   }else if(t.img&&!diagram)throw Error('Missing illustration');
+   const top=y;
+   for(const [j,step] of t.steps[0].split('|').entries()){
+    write((j+1)+'.  '+step,13,img?340:536);y+=14;
+   }
+   if(diagram)for(const line of diagram.children)write(line.textContent,12,536,true,teal);
+   if(img)y=Math.max(y,top+img.naturalHeight*scale+14);
+   if(related[t.num]){const [dest,name,tip]=related[t.num];write(name+'   →   '+dest,13,536,true,teal);y+=5;write(tip,12)}
+   await finish();
+  }
+  return window.foxlyWorksheetPDF.buildPDF(pages);
+ }finally{canvas.width=canvas.height=1}
+}
 function open(lang,idx=0){
  if(lang==='admin'&&!adminArea())lang=preference;
  const cs=lang==='cs',a=lang==='admin',loc=cs?1:0,items=guide.filter(t=>a||(t.part===1&&!t.adminOnly));
@@ -315,19 +384,61 @@ function open(lang,idx=0){
    d.oncancel=cancel;d.replaceChildren(top,body);
    print.focus({preventScroll:true});body.scrollTop=scroll;
   };
-  const hint=$('p',cs?'Pokud se tisk neotevře, zvol v nabídce prohlížeče Sdílet → Tisk.':'Falls der Dialog ausbleibt, wähle im Browsermenü „Teilen“ → „Drucken“.');
-  function send(){
-   try{window.print()}catch{hint.focus()}
+  const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1;
+  const hint=$('p'),status=$('span',cs?'Připravuji PDF…':'PDF wird vorbereitet …');
+  status.setAttribute('role','status');
+  const pdf=$('a',cs?'Otevřít PDF':'PDF öffnen'),save=$('a',cs?'Uložit PDF':'PDF speichern');
+  pdf.target='_blank';pdf.rel='noopener';
+  const fileName=a?'Ferilo-Gesamthandbuch.pdf':cs?'Ferilo-CS.pdf':'Ferilo-DE.pdf';
+  let file,url,share=false,blocked=false;
+  function dispose(){
+   d.removeEventListener('close',dispose);
+   if(url){const old=url;setTimeout(()=>URL.revokeObjectURL(old),60000);url=null}
+   file=null;
+  }
+  d.addEventListener('close',dispose,{once:true});
+  const valid=()=>preview.isConnected&&d.open&&(!a||adminArea());
+  async function send(){
+   if(!valid())return;
+   if(share&&file){
+    try{await navigator.share({files:[file]});return}
+    catch(e){if(e.name==='AbortError'||!valid())return;share=false;save.click();status.textContent=cs?'Otevři stažené PDF a vyber Tisk.':'Öffne die gespeicherte PDF und wähle „Drucken“.';return}
+   }else if((mobile||blocked)&&url){pdf.click();return}
+   status.textContent=cs?'Pokud se tisk neotevře, otevři PDF a vytiskni ho.':'Kein Druckdialog? Öffne die PDF und drucke sie im PDF-Programm.';
+   blocked=true;
+   const started=()=>{blocked=false};
+   window.addEventListener('beforeprint',started,{once:true});
+   try{window.print()}catch{if(url)pdf.click()}
+   finally{window.removeEventListener('beforeprint',started)}
   }
   const retry=button(cs?'Tisk':'Drucken',send);
-  bar.append($('h2',cs?'Náhled tisku':'Druckvorschau'),button(cs?'Zpět':'Zurück',back),retry);
+  retry.disabled=mobile;
+  bar.append($('h2',cs?'Náhled tisku':'Druckvorschau'),button(cs?'Zpět':'Zurück',()=>{dispose();back()}),retry);
   bar.firstChild.id='fh-title';
-  if(!a){
-   const pdf=$('a',cs?'Otevřít PDF':'PDF öffnen');
-   pdf.href=cs?'hilfe/Ferilo-CS.pdf':'hilfe/Ferilo-DE.pdf';
-   pdf.target='_blank';pdf.rel='noopener';hint.prepend(pdf,' · ');
+  hint.append(status);bar.append(hint);
+  async function prepare(){
+   try{
+    let data;
+    if(a)data=await adminPDF(items,preview);
+    else{
+     const response=await fetch('hilfe/'+fileName);
+     if(!response.ok)throw Error('PDF');
+     data=new Uint8Array(await response.arrayBuffer());
+    }
+    if(!valid())return;
+    if(String.fromCharCode(...data.slice(0,5))!=='%PDF-')throw Error('PDF');
+    file=new File([data],fileName,{type:'application/pdf'});
+    url=URL.createObjectURL(file);
+    pdf.href=a?url:'hilfe/'+fileName;save.href=url;save.download=fileName;
+    hint.prepend(pdf,' · ',save,$('br'));
+    share=mobile&&!!navigator.share&&!!navigator.canShare?.({files:[file]});
+    status.textContent=share?(cs?'V nabídce sdílení vyber „Tisk“.':'Im Teilen-Menü „Drucken“ auswählen.'):
+     mobile?(cs?'V PDF zvol Sdílet → Tisk.':'In der PDF „Teilen“ → „Drucken“ wählen.'):
+     (cs?'Můžeš také tisknout přímo z PDF.':'Du kannst auch direkt aus der PDF drucken.');
+   }catch{
+    if(valid())status.textContent=cs?'PDF není dostupné. Zkus tisk z nabídky prohlížeče.':'PDF nicht verfügbar. Verwende die Druckfunktion im Browsermenü.';
+   }finally{if(valid())retry.disabled=false}
   }
-  bar.append(hint);
   preview.append(printTitle.cloneNode(true),toc.cloneNode(true));
   for(const row of rows){
    const copy=row.cloneNode(true);
@@ -337,10 +448,11 @@ function open(lang,idx=0){
    copy.querySelector('summary').onclick=e=>e.preventDefault();
    preview.append(copy);
   }
-  d.oncancel=e=>{e.preventDefault();back()};
+  d.oncancel=e=>{e.preventDefault();dispose();back()};
   d.replaceChildren(bar,preview);retry.focus({preventScroll:true});
   document.documentElement.classList.add('fh-print');
-  send();
+  void prepare();
+  if(!mobile)void send();
  });
  body.append(empty,print);d.append(top,body);
  if(!d.open)d.showModal();close.focus({preventScroll:true});body.scrollTop=0;

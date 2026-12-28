@@ -4,7 +4,7 @@
  function install(){
   const user=window.marcelaAuth.user();
   const name=document.querySelector?.('.spl-name');
-  if(user?.verified&&name)name.textContent=user.role==='admin'?'Michael':'Marcela';
+  if((user?.verified||user?.offline)&&name)name.textContent=user.role==='admin'?'Michael':'Marcela';
   // The learner's progress syncs in the background. No recovery buttons
   // are added to the chapter menu; the pending journal is retained on error.
   document.getElementById('account-tools')?.remove();

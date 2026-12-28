@@ -188,7 +188,7 @@
           counts=result(right,inputs.length);
           const item=currentItem(),ch=chapter(),cache=db();
           const user=root.marcelaAuth?.user();
-          if(item&&ch&&cache&&evidence&&user?.uid&&user.verified&&root.crypto?.randomUUID){
+          if(item&&ch&&cache&&evidence&&user?.uid&&(user.verified||user.offline)&&root.crypto?.randomUUID){
             const event=evidence.observe({item:{...item,ptype:'gtable'},chapterId:ch.id,mode:'gtable',correct:right===inputs.length,id:root.crypto.randomUUID()});
             if(event){
               cache.learningEvidence=evidence.merge({[event.id]:event},cache.learningEvidence);

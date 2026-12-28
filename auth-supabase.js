@@ -2,7 +2,10 @@
 (function () {
   'use strict';
   let session = null;
-  let refreshing = null;
+  let refreshing = null,checking=null;
+  function reconnect(){if(session?.offline&&navigator.onLine!==false)void token().catch(()=>{});}
+  window.addEventListener('online',reconnect);
+  setInterval(reconnect,15000);
   let pendingLogin = null;
   let restoring = null;
   const rememberDuration = 30 * 24 * 60 * 60 * 1000;
@@ -12,7 +15,7 @@
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('marcela-test-auth-' + window.MARCELA_CONFIG?.supabaseProjectId) : null;
   async function persist(current) {
     if (current !== session || !current.rememberUntil) return;
-    await store.write({uid:current.uid, email:current.email, refreshToken:current.refreshToken,
+    await store.write({offlineVerified:current.verified===true||current.offlineVerified===true,uid:current.uid, email:current.email, refreshToken:current.refreshToken,
       rememberUntil:current.rememberUntil, projectId:config().supabaseProjectId});
   }
   // Forced/expired-session logout must never erase a local learning journal.
@@ -50,6 +53,7 @@
   function requestSignOut(){
     if(signOutDialog)return;
     const owner=session;
+    if(owner?.offline){if(confirm('Offline abmelden? Für die nächste Anmeldung brauchst du Internet. Ungesendete Änderungen bleiben für dieses Profil gesichert.'))void signOut();return;}
     if(!owner?.verified){void signOut();return;}
     const source=document.getElementById('marcela-signout');
     if(source){source.disabled=true;source.setAttribute('aria-busy','true');}
@@ -122,7 +126,7 @@
   function showAccountControls() {
     // The verified account's actual logout action belongs on the home screen.
     const button=document.getElementById('marcela-signout');
-    if(!button||!session?.verified)return;
+    if(!button||(!session?.verified&&!session?.offline))return;
     button.hidden=false;
     if(button.dataset.bound==='true')return;
     button.dataset.bound='true';
@@ -141,14 +145,26 @@
         await store.clear(); return;
       }
       session={uid:saved.uid,email:saved.email,role:roleFor(saved.uid,saved.email),verified:false,
-        refreshToken:saved.refreshToken,rememberUntil:saved.rememberUntil,expiresAt:0};
+        refreshToken:saved.refreshToken,rememberUntil:saved.rememberUntil,expiresAt:0,offlineVerified:saved.offlineVerified===true};
+      function localSession(){
+        if(!session?.offlineVerified||session.uid!==saved.uid||Date.now()>=saved.rememberUntil)return false;
+        try{
+          const data=JSON.parse(localStorage.getItem('marcela_test_v1_'+saved.projectId+'_'+saved.uid));
+          if(!Array.isArray(data?.chapters)||!data.chapters.length)return false;
+        }catch{return false;}
+        session.offline=true;
+        return true;
+      }
+      if(navigator.onLine===false&&localSession())return;
       try {
         const data=await api('lookup',{idToken:await token()});
         const user=(data.users||[]).find(u=>u.localId===saved.uid);
         if(!user || user.disabled || roleFor(user.localId,user.email)!==session.role) throw rejectedSession();
         session.verified=user.emailVerified===true;
         await window.marcelaLegacyMigration.ensure();
+        if(session.verified)await persist(session);
       } catch (error) {
+        if(error.temporaryConnection&&localSession())return;
         session=null;
         if(error.discardRemembered)await store.clear();
         else restoreUnavailable=true;
@@ -224,6 +240,32 @@
       await signOut();
       throw new Error('Die 30 Tage sind abgelaufen. Bitte erneut anmelden.');
     }
+    if(session.offline){
+      if(navigator.onLine===false)throw connectionError();
+      if(!checking){
+        const current=session;
+        const resumeOffline=async()=>{
+          const saved=await store.read();
+          if(!saved||saved.uid!==current.uid||saved.projectId!==config().supabaseProjectId||saved.rememberUntil!==current.rememberUntil)throw rejectedSession();
+          const restored=await authRequest('token?grant_type=refresh_token',{refresh_token:saved.refreshToken});
+          if(session!==current||restored.user?.id!==current.uid)throw rejectedSession();
+          current.refreshToken=restored.refresh_token;
+          await persist(current);
+          const data=await api('lookup',{idToken:restored.access_token});
+          const u=data.users?.find(v=>v.localId===current.uid);
+          if(!u||u.disabled||!u.emailVerified||roleFor(u.localId,u.email)!==current.role||session!==current)throw rejectedSession();
+          current.idToken=restored.access_token;current.expiresAt=Date.now()+Number(restored.expires_in)*1000;
+          current.offline=false;current.verified=true;
+          window.dispatchEvent(new Event('ferilo-reconnected'));
+          return current.idToken;
+        };
+        checking=(navigator.locks?navigator.locks.request('marcela-supabase-refresh',resumeOffline):resumeOffline()).catch(async e=>{
+          if(e.discardRemembered&&current===session){session=null;await store.clear();location.reload();}
+          throw e;
+        }).finally(()=>{checking=null;});
+      }
+      return checking;
+    }
     if (Date.now() < session.expiresAt - 60000) return session.idToken;
     if (!refreshing) {
       refreshing = (async () => {
@@ -263,7 +305,7 @@
     return publicUser();
   }
   function publicUser() {
-    return session ? Object.freeze({uid:session.uid, email:session.email, role:session.role, verified:session.verified}) : null;
+    return session ? Object.freeze({uid:session.uid, email:session.email, role:session.role, offline:!!session.offline, verified:session.verified&&!session.offline}) : null;
   }
   async function confirmEmail() {
     if (!session) throw new Error('Bitte zuerst anmelden.');
@@ -282,6 +324,16 @@
   }
   async function ensureUser() {
     await restore();
+    if(session?.offline){
+      const local=session;
+      const expire=()=>{
+        if(session!==local||!local.offline)return;
+        const remaining=local.rememberUntil-Date.now();
+        if(remaining<=0){void signOut();return;}
+        setTimeout(expire,Math.min(remaining,86400000));
+      };
+      expire();showAccountControls();setTimeout(reconnect,1000);return publicUser();
+    }
     if (session?.verified) {showAccountControls();return publicUser();}
     if (pendingLogin) return pendingLogin;
     pendingLogin = new Promise(resolve => {

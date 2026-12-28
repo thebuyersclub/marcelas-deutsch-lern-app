@@ -4,7 +4,7 @@
  const api=()=>root.foxlyWorksheet;
  const prepared=new WeakMap();
  const own=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
- const uid=()=>{const u=root.marcelaAuth?.user?.();return u?.verified&&u.uid?u.uid:null;};
+ const uid=()=>{const u=root.marcelaAuth?.user?.();return (u?.verified||u?.offline)&&u.uid?u.uid:null;};
  const activeState=()=>typeof _cache==='object'&&_cache?_cache:null;
  const chapterKey=x=>x?.chId||x?._chapterId;
  const paper=x=>x?.type==='paper'||x?.ptype==='paper';

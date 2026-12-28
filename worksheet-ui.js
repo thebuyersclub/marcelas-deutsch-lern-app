@@ -547,7 +547,7 @@
   }catch{return false;}
  }
  async function syncLocal(id){
-  if(!id||!navigator.onLine)return;
+  if(!id||!navigator.onLine||!window.marcelaAuth.user()?.verified)return;
   try{
    for(const action of ['marks','drill']){
     const prefix='ferilo:'+action+':'+id+':';
@@ -568,6 +568,7 @@
   }
  }
  window.addEventListener('online',()=>void syncLocal(uid()));
+ window.addEventListener('ferilo-reconnected',()=>void syncLocal(uid()));
  document.addEventListener('visibilitychange',()=>{
   const id=uid();if(!id)return;
   if(document.hidden){for(const d of localList(id))if(!d.pending&&!d.prepared)void upload(id,d.code);}
@@ -631,7 +632,9 @@
     const valid=r.marks?.length===r.count;
     if(valid)card.append(el('h3',gradeText(learning.score(r.marks.filter(m=>m===1).length,r.count))));
     if(r.state==='completed'&&!valid)card.append(el('small','Keine Einzelwertung gespeichert.'));
+    if(r.reconstructed)card.append(el('small','Rekonstruiert · Aufgaben in historischer Reihenfolge, heutige Darstellung.'));
     if(!r.printable)card.append(el('small','Originalaufgaben fehlen.'));
+    if(r.seconds>0)card.append(el('small',creditTime(r.seconds)+' angerechnet'));
     if(r.state==='open'&&!r.printed&&!r.resume)card.append(el('small',r.own?'Kein Zwischenstand verfügbar.':'Fortsetzung im zugeordneten Profil.'));
     if(r.state==='open'&&r.printed)card.append(btn('Öffnen · Otevřít',()=>{home();open(code);}));
     if(r.state==='open'&&r.printable&&r.printed&&!r.resume)card.append(btn('Offline vorbereiten',async event=>{
@@ -699,15 +702,15 @@
      archivePage(code=>{input.value=code;form.requestSubmit();});return;
     }
     let directDraft=null;
-    if(!navigator.onLine&&saved(id,raw)){message.textContent=input.value='';resumeDraft(id,saved(id,raw));return;}
+    if((!navigator.onLine||window.marcelaAuth.user()?.offline)&&saved(id,raw)){message.textContent=input.value='';resumeDraft(id,saved(id,raw));return;}
     if(/^[0-9A-Z]{5}$/.test(raw)&&raw!=='OFFEN'){
      const d=directDraft=await restoreDraft(id,raw);if(uid()!==id)return;
      if(d&&!d.shared){message.textContent=input.value='';resumeDraft(id,d);return;}
     }
     if(input.value.trim().toLowerCase()==='offen'){
      message.textContent=bi('Offene Blätter werden geladen …','Načítání pracovních listů …');
-     let items=[],pending=[],offline=!navigator.onLine;
-     if(navigator.onLine){
+     let items=[],pending=[],offline=!navigator.onLine||window.marcelaAuth.user()?.offline;
+     if(!offline){
       try{[items,pending]=await Promise.all([rpc('ferilo_open_prints',{},id,null,true),archiveRpc('pending',{},id).catch(()=>[])]);}
       catch(error){if(!localList(id).length)throw error;offline=true;}
      }

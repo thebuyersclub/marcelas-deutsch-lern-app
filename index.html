@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<script>
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./ferilo-worker.js',{scope:'./',updateViaCache:'none'}).catch(()=>console.warn('Offline-Installation nicht verfügbar'));
+</script>
 <title>Ferilo · Deine Sprache! Dein Tempo!</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -37,7 +40,7 @@
 <script src="config.js?v=20261105-teacher1"></script>
 <script src="test-environment.js"></script>
 <script src="session-store.js"></script>
-<script src="auth-supabase.js?v=20261226-login3"></script>
+<script src="auth-supabase.js?v=20261228-offline2"></script>
 <script src="supabase-content.js?v=20261105-1"></script>
 <script src="learning-evidence.js?v=20261221-adaptive1"></script>
 <script src="progress-merge.js?v=20261221-adaptive1"></script>
@@ -3148,7 +3151,7 @@ function renderSentOrder(item, c) {
 // FILL
 function renderFill(item, c) {
   _fillChosen = '';
-  const disp = item.sentence.replace('___', '<span class="fitb-blank">___</span>');
+  const disp = esc(window.foxlyWorksheet.fillPrompt(item)).replace('___', '<span class="fitb-blank">___</span>');
   const shuffled = item.options.slice().sort(() => Math.random() - 0.5);
   c.innerHTML =
     '<div class="fitb-sent">' + disp + '</div>'
@@ -3176,7 +3179,7 @@ function checkFill(corr) {
 function renderTyping(item, c) {
   const dir = item._dir || 'cz-de';
   const showCZ = dir === 'cz-de';
-  const question = showCZ ? item.cz : item.de;
+  const question = showCZ ? window.foxlyWorksheet.vocabPrompt(item) : item.de;
   const corr = showCZ ? item.de : item.cz;
   const badge = showCZ ? '🇨🇿 Schreibe auf Deutsch' : '🇦🇹 Schreibe auf Tschechisch';
   const ph = showCZ ? 'Deutsch eingeben…' : 'Tschechisch eingeben…';
@@ -3193,7 +3196,7 @@ function renderTyping(item, c) {
 function checkTyping(corr) {
   const el = document.getElementById('typing-in');
   if (!el || !el.value.trim()) return;
-  const ok = norm(el.value) === norm(corr);
+  const ok = window.foxlyWorksheet.vocabularyMatch(corr,el.value);
   el.classList.add(ok ? 'ok' : 'bad');
   el.disabled = true;
   if (ok) _pScore++;
@@ -3797,7 +3800,14 @@ async function init() {
   showView('splash');
   window.installFeriloCredit?.();
   window.feriloHomeCode?.();
-  loadHoroscope(); // Load horoscope on startup
+  const offlineNotice=document.createElement('p');
+  offlineNotice.style.cssText='text-align:center;padding:8px;font-weight:800;color:var(--ink)';
+  offlineNotice.textContent='Offline · Änderungen bleiben auf diesem Gerät, bis die Verbindung wieder da ist. / Bez připojení';
+  document.querySelector('#foxly-worksheet-code')?.closest('section')?.before(offlineNotice);
+  const connectivity=()=>{offlineNotice.hidden=navigator.onLine&&!window.marcelaAuth.user()?.offline;};
+  for(const name of ['online','offline','ferilo-reconnected'])window.addEventListener(name,connectivity);
+  connectivity();
+  if(!signedInUser.offline)loadHoroscope();
 
   // iOS banner
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -5095,6 +5105,14 @@ window.startGlobalLessonCheck = function startGlobalLessonCheckStrictLessons() {
     return +t.rows===8 && +t.cols===4 && t.cells?.length===32 &&
       /^Verben \d+ · (Präsens|Präteritum) · /.test(t.title);
   }
+  function distinctVerbGrids(c){
+    const unique=new Map();
+    for(const t of (c?.grammarTables||[]).filter(isVerbGrid)){
+      const key=JSON.stringify([t.title,t.cells.map(x=>[x.kind,x.answer||x.text])]);
+      if(!unique.has(key)||unique.get(key).id.startsWith('foxly-verb-extra-'))unique.set(key,t);
+    }
+    return [...unique.values()];
+  }
   function verbModel(t,turn=0){
     const val=i=>String(t.cells[i].text||t.cells[i].answer||'').trim();
     const pair=i=>val(i).split(' · ');
@@ -5114,7 +5132,7 @@ window.startGlobalLessonCheck = function startGlobalLessonCheckStrictLessons() {
     return actual===correct || (!!actual && variant[correct]===actual);
   }
   function addVerbMenu(){
-    const grids=(ch()?.grammarTables||[]).filter(isVerbGrid);
+    const grids=distinctVerbGrids(ch());
     const list=document.getElementById('gv-list');
     if(!grids.length||!list)return;
     const link=document.createElement('button');
@@ -5210,7 +5228,7 @@ window.startGlobalLessonCheck = function startGlobalLessonCheckStrictLessons() {
       select(Math.max(0,misses.findIndex(Boolean)));
       main.innerHTML=label('Noch einmal','Zkusit znovu');
       main.onclick=()=>renderVerbs(t,turn+1);
-      const all=(ch()?.grammarTables||[]).filter(isVerbGrid),index=all.findIndex(g=>g.id===t.id);
+      const all=distinctVerbGrids(ch()),index=all.findIndex(g=>g.id===t.id);
       if(index>=0&&index+1<all.length){
         const nextButton=document.createElement('button');nextButton.type='button';nextButton.className='vc-main';
         nextButton.innerHTML=label('Nächste Tabelle','Další tabulka');
@@ -5221,11 +5239,11 @@ window.startGlobalLessonCheck = function startGlobalLessonCheckStrictLessons() {
     select(0);
   }
 
-  window.showGrammar=function(){const c=ch(); if(!c)return; document.getElementById('gv-back').onclick=()=>startModeSelect(); document.getElementById('gv-title').textContent=c.name+' — Grammatik'; const tc=(c.grammar||[]).length, pc=(c.grammarTables||[]).filter(isVerbGrid).length; document.getElementById('gv-list').innerHTML='<div class="grammar-menu-grid"><div class="grammar-menu-card" onclick="renderGrammarTitles()"><div class="grammar-menu-ico">📖</div><div class="grammar-menu-title">Theorie</div><div class="grammar-menu-sub">'+tc+' Schriftsätze / Regeln lesen<span class="cz">Přečíst si pravidla a vysvětlení</span></div></div><div class="grammar-menu-card" onclick="showGrammarPracticeMenu(true)"><div class="grammar-menu-ico">✍️</div><div class="grammar-menu-title">Grammatik üben</div><div class="grammar-menu-sub">'+pc+' Konjugationstabellen ausfüllen<span class="cz">Doplňovat tabulky časování sloves</span></div></div></div>'; showView('grammar-view'); window.scrollTo(0,0);};
+  window.showGrammar=function(){const c=ch(); if(!c)return; document.getElementById('gv-back').onclick=()=>startModeSelect(); document.getElementById('gv-title').textContent=c.name+' — Grammatik'; const tc=(c.grammar||[]).length, pc=distinctVerbGrids(c).length; document.getElementById('gv-list').innerHTML='<div class="grammar-menu-grid"><div class="grammar-menu-card" onclick="renderGrammarTitles()"><div class="grammar-menu-ico">📖</div><div class="grammar-menu-title">Theorie</div><div class="grammar-menu-sub">'+tc+' Schriftsätze / Regeln lesen<span class="cz">Přečíst si pravidla a vysvětlení</span></div></div><div class="grammar-menu-card" onclick="showGrammarPracticeMenu(true)"><div class="grammar-menu-ico">✍️</div><div class="grammar-menu-title">Grammatik üben</div><div class="grammar-menu-sub">'+pc+' Konjugationstabellen ausfüllen<span class="cz">Doplňovat tabulky časování sloves</span></div></div></div>'; showView('grammar-view'); window.scrollTo(0,0);};
   const oldRenderGrammarTitles=window.renderGrammarTitles; window.renderGrammarTitles=function(){if(oldRenderGrammarTitles)oldRenderGrammarTitles.apply(this,arguments); const back=document.getElementById('gv-back'); if(back)back.onclick=()=>showGrammar(); const title=document.getElementById('gv-title'),c=ch(); if(title&&c)title.textContent=c.name+' — Theorie';};
   window.showGrammarPracticeMenu=function(verbsOnly=true){
     const c=ch(); if(!c)return;
-    const grids=(c.grammarTables||[]).filter(isVerbGrid);
+    const grids=distinctVerbGrids(c);
     const arr=verbsOnly?[]:(c.grammarTables||[]).filter(t=>!isVerbGrid(t));
     if(grids.length){
       const list=document.getElementById('gv-list');
@@ -6393,10 +6411,10 @@ Renderer und vorhandene Views bleiben erhalten.
   window.renderMC = function renderMCSeniorQA(item,c){
     item=item||{}; c=c||byId('p-content'); if(!c) return;
     var dir=item._dir||'cz-de', showCZ=dir==='cz-de';
-    var question=showCZ?item.cz:item.de, corr=showCZ?item.de:item.cz, poolKey=showCZ?'de':'cz';
+    var question=showCZ?window.foxlyWorksheet.vocabPrompt(item):item.de, corr=showCZ?item.de:item.cz, poolKey=showCZ?'de':'cz';
     if(!question || !corr){ c.innerHTML='<div class="empty-msg">Multiple Choice konnte diese Frage nicht laden: unvollständige Vokabeldaten.</div><button class="btn-check" onclick="nextCard()">Weiter</button>'; return; }
     var source=[], ch=chapterForItem(item); if(ch) source=source.concat(arr(ch.vocab)); if(!item._weakKey && source.length<4) chapters().forEach(function(x){ source=source.concat(arr(x.vocab)); });
-    var wrong=source.filter(function(v){ return v && v.id!==item.id && v[poolKey] && String(v[poolKey])!==String(corr); }).map(function(v){return String(v[poolKey]);}).filter(function(v,i,a){return a.indexOf(v)===i;}).sort(function(){return Math.random()-.5;}).slice(0,3);
+    var wrong=source.filter(function(v){ return v && v.id!==item.id && v[poolKey] && !window.foxlyWorksheet.vocabularyMatch(corr,String(v[poolKey])) && !window.foxlyWorksheet.vocabularyMatch(String(v[poolKey]),corr) && v[showCZ?"cz":"de"]!==item[showCZ?"cz":"de"]; }).map(function(v){return String(v[poolKey]);}).filter(function(v,i,a){return a.indexOf(v)===i;}).sort(function(){return Math.random()-.5;}).slice(0,3);
     while(wrong.length<3) wrong.push('—');
     var opts=wrong.concat([String(corr)]).sort(function(){return Math.random()-.5;});
     c.innerHTML='<div class="p-card"><div class="p-badge">'+(showCZ?'🇨🇿 Was bedeutet…':'🇦🇹 Was bedeutet…')+'</div><div class="p-word">'+html(question)+'</div>'+(item._chapterName?'<div class="p-hint">'+html(item._chapterName)+'</div>':'')+'</div><div class="mc-opts">'+opts.map(function(o){return '<button class="mc-opt" onclick="mcPick(this,\''+js(o)+'\',\''+js(corr)+'\')">'+html(o)+'</button>';}).join('')+'</div>';
@@ -7059,11 +7077,11 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 </script>
 
 <script src="supabase-transport.js?v=20261226-delta1"></script>
-<script src="data-store.js?v=20261226-logout2"></script>
+<script src="data-store.js?v=20261228-offline2"></script>
 <script src="ferilo-credit.js?v=20261226-1"></script>
-<script src="account-ui.js?v=20261221-home-sync"></script>
+<script src="account-ui.js?v=20261228-offline2"></script>
 <script src="chapter-groups.js?v=20261221-special"></script>
-<script src="study-evidence.js?v=20261228-menu1"></script>
+<script src="study-evidence.js?v=20261228-offline2"></script>
 <script src="teacher-ui.js?v=20261226-mix1"></script>
 <script src="daily-report.js?v=20261226-ferilo1"></script>
 <script src="foxly-home.js?v=20261225-print4"></script>
@@ -7244,7 +7262,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
  updateWeak();
 })();
 </script>
-<script src="exercise-progress.js?v=20261222-floor1"></script>
+<script src="exercise-progress.js?v=20261228-offline2"></script>
 <script>
 /* Grammar routing: preserve the dedicated theory and table renderers. */
 (function(){
@@ -7284,10 +7302,10 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 </script>
 
 <link rel="stylesheet" href="worksheet.css?v=20261228-direct4">
-<script src="worksheet-engine.js?v=20261227-learn5"></script>
+<script src="worksheet-engine.js?v=20261228-offline2"></script>
 <script src="worksheet-pdf.js?v=20261227-learn5"></script>
-<script src="worksheet-weak.js?v=20261225-print2"></script>
+<script src="worksheet-weak.js?v=20261228-offline2"></script>
 <script src="ferilo-learning.js?v=20261227-learn5"></script>
-<script src="worksheet-ui.js?v=20261228-archive1"></script>
+<script src="worksheet-ui.js?v=20261228-offline2"></script>
 </body>
 </html>

@@ -219,6 +219,28 @@
     if(accountId&&accountId!==uid){memoryPending=null;dirty=false;conflicted=false;progressClient='';progressSequence=0;}
     accountId=uid;
     if(!progressClient)progressClient=progressClientForTab();
+    if(user()?.offline){
+      const cached=readPending(LS_KEY);
+      if(!cached?.chapters?.length||user()?.uid!==uid)throw new Error('Offline-Daten fehlen');
+      // Continue the most recent unsent journal with its original baseline.
+      const prefix=LS_KEY+'_pending_';
+      const journals=Object.keys(localStorage).filter(k=>k.startsWith(prefix)).map(k=>readPending(k))
+        .filter(p=>p?.owner===uid&&p.progressClient&&p.progress?.stats&&p.progressBase?.stats&&Number.isSafeInteger(p.progressSequence))
+        .sort((a,b)=>(b.writtenAt||0)-(a.writtenAt||0));
+      const p=journals.find(p=>p.progressClient===progressClient)||journals[0];
+      if(p){
+        progressClient=p.progressClient;progressSequence=p.progressSequence;memoryPending=p;dirty=true;
+        progressAck=clone(p.progressBase);progressAckSequence=p.progressBaseSequence||0;
+      }else{
+        progressClient=crypto.randomUUID();progressSequence=0;progressAckSequence=0;
+        progressAck=clone(progressOf(cached));
+      }
+      sessionStorage.setItem(LS_KEY+'_progress_tab',progressClient);
+      _cache={...cached,...(p?.progress||{})};// A cached journal has not yet been acknowledged, even after restart.
+      progressSignature=p?null:JSON.stringify(progressOf(_cache));
+      retryRecovery=true;
+      return;
+    }
     const recovered=await recoverOtherTabs(uid);
     if(user()?.uid!==uid)throw new Error('Konto gewechselt');
     const additions=await listAdditions();
@@ -284,6 +306,10 @@
   }
   // Der Server ist das Ziel; lokaler Speicher ist nur eine zusätzliche Sicherung.
   function drainPending(){
+    if(user()?.offline||navigator.onLine===false){
+      if(memoryPending&&!memoryPending.backedUp)status('Gerätespeicher voll. App geöffnet lassen und Internet verbinden.',true);
+      return Promise.resolve(false);
+    }
     if(draining||conflicted||!memoryPending)return saving;
     draining=true;
     saving=(async()=>{
@@ -311,7 +337,7 @@
     if(!owner||owner!==accountId)return Promise.resolve(false);
     localRevision++;
     const previous=activePending();
-    const snapshot={owner,chapters:config.provider==='supabase'?[]:clone(baseChapters(data)),progress:clone(progressOf(data)),baseVersion:conflicted&&previous?previous.baseVersion:baseVersion,
+    const snapshot={owner,writtenAt:Date.now(),chapters:config.provider==='supabase'?[]:clone(baseChapters(data)),progress:clone(progressOf(data)),baseVersion:conflicted&&previous?previous.baseVersion:baseVersion,
       progressClient,progressSequence:++progressSequence,progressBase:clone(progressAck||{}),progressBaseSequence:progressAckSequence,legacyKey:previous?.legacyKey};
     memoryPending=snapshot;dirty=true;
     let protectedJournal=false;
@@ -562,6 +588,7 @@
   // A slow chapter download must not hold up the personal five-second sync.
   let readingContent=false;
   async function refreshContent(){
+    if(user()?.offline||navigator.onLine===false)return;
     const uid=user()?.uid;
     if(signOutActive()||readingContent||document.hidden||!uid||accountId!==uid||!user()?.verified||dirty)return;
     readingContent=true;
@@ -644,6 +671,7 @@
     window.addEventListener?.('pagehide',flush);
     window.addEventListener?.('pageshow',resume);
     window.addEventListener?.('online',resume);
+    window.addEventListener?.('ferilo-reconnected',resume);
   }
   window.marcelaData=Object.freeze({load,save,retryPending,syncHome,refreshProgress:refreshFromCloud,prepareSignOut,clearSignOutCache,cancelSignOut,localBackup,addEntry,importBackup,appendChapterPackage,verifyAndArchive,exportContent,chaptersFromBackup,status});
   window.loadData=load;

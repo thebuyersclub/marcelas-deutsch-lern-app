@@ -3,7 +3,7 @@
  const seen=new WeakMap();
  function capture(ok,modeOverride){
   if(typeof _cache==='undefined'||!_cache||typeof _pQ==='undefined'||!Array.isArray(_pQ))return;
-  const user=window.marcelaAuth?.user();if(!user?.uid||!user.verified)return;
+  const user=window.marcelaAuth?.user();if(!user?.uid||(!user.verified&&!user.offline))return;
   const item=_pQ[_pI];if(!item)return;
   let indices=seen.get(_pQ);if(!indices){indices=new Set();seen.set(_pQ,indices);}if(indices.has(_pI))return;
   const weak=typeof _pMode!=='undefined'&&_pMode==='weak'&&item._weakKey&&_cache.weak?.[item._weakKey];

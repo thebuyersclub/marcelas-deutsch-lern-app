@@ -89,3 +89,48 @@ html.fh-print,html.fh-print body{height:auto!important;display:block!important;o
  .fh-print .fh .fh-grid{font-size:11.5pt;line-height:1.44}
  .fh-print .fh .fh-grid li{margin-bottom:13px}
 }
+
+/* Language selection and contextual navigation */
+.fh header{grid-template-columns:minmax(0,1fr) 44px 44px;position:relative;z-index:2}
+.fh h2{overflow-wrap:anywhere;font-size:clamp(16px,4.55vw,23px)}
+.fh-picker{position:relative}
+.fh .fh-flag{width:44px;padding:7px;display:grid;place-items:center}
+.fh-flag::before{content:"";width:28px;height:18px;border-radius:3px;background:linear-gradient(#e42339 33.33%,white 33.33% 66.66%,#e42339 66.66%);box-shadow:0 0 0 1px #18312a24}
+.fh-flag.cs::before{background:linear-gradient(white 50%,#d32037 50%)}
+.fh-flag.cs::after{content:"";position:absolute;width:14px;height:18px;left:8px;background:#12477c;clip-path:polygon(0 0,100% 50%,0 100%)}
+.fh-picker .fh-tabs{position:absolute;right:0;top:calc(100% + 4px);width:155px;padding:6px;border-radius:16px;background:#fff9ed;box-shadow:0 6px 25px #0e262b44;flex-direction:column;z-index:4}
+.fh-tabs[hidden]{display:none}
+@media(max-height:520px){.fh header:has(.fh-tabs:not([hidden])){overflow:visible}}
+#marcela-login #marcela-sign-in .foxly-login-actions{grid-template-columns:48px 46px minmax(0,1fr);gap:10px}
+#marcela-login #marcela-sign-in .foxly-options[open]+.fn-help{grid-column:1}
+#marcela-login #marcela-sign-in .foxly-options[open]~[type=submit]{grid-column:2/-1}
+body .view.active .fn-bar{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:6px!important;flex:0 0 auto!important;box-sizing:border-box!important;width:100%!important;height:calc(76px + env(safe-area-inset-top,0px))!important;min-height:0!important;max-height:none!important;margin:0!important;padding:calc(5px + env(safe-area-inset-top,0px)) 12px 5px!important;background:transparent;border:none}
+body .view.active .fn-bar>:not(.fn-heading,.fn-help,.fn-back){display:none!important}
+.fn-heading{display:grid;gap:2px;flex:1;min-width:0;text-align:left;letter-spacing:normal;color:var(--ink);font:800 clamp(15px,4.1vw,19px)/1.16 system-ui,sans-serif}
+.fn-line{display:flex;align-items:center;min-width:0;gap:6px}
+.fn-line>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-line+.fn-line{color:light-dark(#11695e,#83dfce)}
+.fn-chapter,.fn-mode{display:block;flex:0 0 30px;width:30px;height:30px;background-position:center;background-size:contain;background-repeat:no-repeat}
+.fn-heading .foxly-section-art--learning{background-color:transparent}
+.fn-line:only-child .fn-chapter{height:42px;flex-basis:42px}
+.fn-line:only-child>span:last-child{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+body .view.active .fn-bar .fn-back,body button.fn-help,#marcela-login #marcela-sign-in button.fn-help{
+ display:grid!important;place-items:center;position:relative!important;inset:auto!important;flex:none!important;width:46px!important;min-width:46px!important;height:46px!important;min-height:46px!important;max-width:46px!important;padding:0!important;margin:0!important;border-radius:15px!important;border:1px solid #ffffff69!important;background:var(--foxly-teal-surface,#16776f)!important;box-shadow:var(--foxly-plastic-teal,0 3px #105950)!important;font-size:0!important;cursor:pointer;touch-action:manipulation;transform:none!important}
+body .view.active .fn-bar .fn-back>*{display:none!important}
+body .view.active .fn-bar .fn-back::before{display:block!important;content:""!important;width:13px!important;height:13px!important;transform:rotate(45deg)!important;border:solid white!important;border-width:0 0 3px 3px!important;margin:0 0 0 5px!important;background:none!important;border-radius:1px!important}
+body .view.active .fn-bar .fn-back::after{content:none!important}
+body button.fn-help::before,#marcela-login #marcela-sign-in button.fn-help::before{content:"";position:absolute;inset:0;border-radius:inherit;background:#fff2d6 url("hilfe/fero.webp") center 25%/106% auto no-repeat}
+#splash .foxly-home-header button.fn-help{position:absolute!important;inset:8px 0 auto auto!important}
+dialog:not(.fh) .fn-help,.overlay .fn-help{float:right}
+.fn-prompt{margin:8px 15px;font:750 16px/1.3 system-ui;color:var(--ink)}
+#practice.active .p-topbar{padding:0 14px;min-height:42px;height:44px}
+@media(max-width:360px){body .view.active .fn-bar{padding-inline:7px!important;gap:4px!important}.fn-line{gap:4px}.fn-mode,.fn-chapter{flex-basis:25px;height:25px;width:25px}.fn-heading{font-size:14px}}
+body .view.active .fn-bar .fn-back{display:flex!important;align-items:center!important;justify-content:center!important;gap:0!important;line-height:0!important}
+.fn-heading .fn-line:first-child:not(:only-child)>span:last-child{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.1}
+.fn-heading:has(.fn-line+.fn-line) .fn-line:first-child{max-height:2.2em}
+.fn-heading:has(.fn-line+.fn-line){gap:0}
+#teacher-view.active #foxly-back.fn-back::before{mask:none!important;-webkit-mask:none!important}
+.fn-editor{justify-content:flex-end;flex-wrap:wrap;margin:8px 14px}
+.fn-heading .fn-line:first-child:not(:only-child)>span:last-child{line-height:1.04}
+.fn-heading:has(.fn-line+.fn-line) .fn-line:first-child{max-height:2.08em}
+.fn-heading .fn-line:nth-child(2) .fn-mode{height:26px}

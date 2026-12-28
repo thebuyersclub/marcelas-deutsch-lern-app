@@ -789,7 +789,7 @@
   plus.setAttribute('aria-label','Nápověda');plus.setAttribute('aria-expanded',String(menuOpen));
   const panel=node('div',undefined,'foxly-help');panel.hidden=!menuOpen;
   const translateNow=()=>{menuOpen=false;translating=true;stopSpeech();render();};
-  panel.append(button('Překlad',translateNow,true),button('📖 Hilfe · Nápověda',()=>window.feriloHelp?.open(user()?.role==='learner'?'cs':'de'),true));
+  panel.append(button('Překlad',translateNow,true),button('📖 Hilfe · Nápověda',()=>window.feriloHelp?.topic('7.2'),true));
 
   if(view.status==='active'){
    const explain=()=>{

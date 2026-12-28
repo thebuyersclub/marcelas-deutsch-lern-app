@@ -609,9 +609,61 @@
   }
   if(!skills.size)box.append(el('p','Noch keine Ergebnisse.'));body.append(box);
  }
+ function backupPanel(host,id,token){
+  if(!adminUser()||!guard(id,token))return;
+  const panel=el('details',undefined,'fl-card'),head=el('summary','Datensicherung'),body=el('div');
+  panel.append(head,body);host.append(panel);
+  const stamp=t=>t?new Date(t).toLocaleString('de-AT',{timeZone:'Europe/Vienna',dateStyle:'short',timeStyle:'short'}):'Noch offen';
+  const size=n=>((n||0)/1e6).toLocaleString('de-AT',{maximumFractionDigits:2})+' MB';
+  let busy=false;
+  async function refresh(request=false){
+   if(busy||!guard(id,token)||!adminUser())return;
+   busy=true;body.replaceChildren(el('p','Sicherungsstatus wird geladen …'));
+   try{
+    const r=await rpc('ferilo_backup_status',{p_request:request},id);
+    if(!guard(id,token)||!adminUser())return;
+    if(!Array.isArray(r.history))throw Error();
+    const newest=r.history[0],verified=r.history.find(x=>x.verified);
+    const status=!r.checked||Date.now()-Date.parse(r.checked)>6000000?'Kontrolle überfällig':!newest?.uploaded?'Übertragung ausstehend':'In Google Drive gesichert';
+    body.replaceChildren(el('h3',status),el('p','Letzte Kontrolle · '+stamp(r.checked)),el('p','Letzte Übertragung · '+stamp(r.uploaded)),el('p','Zuletzt entschlüsselte Kopie · '+stamp(verified?.made)),el('p','Zwischenspeicher in der Datenbank · '+size(r.bytes)));
+    const next=new Date();next.setUTCMinutes(5,0,0);if(+next<=Date.now())next.setUTCHours(next.getUTCHours()+1);
+    body.append(el('small','Nächste Prüfung auf Änderungen · '+stamp(next)+' · Wien'));
+    if(r.pending)body.append(el('p','Sicherung angefordert. Die Verarbeitung startet innerhalb von fünf Minuten.'));
+    else if(request)body.append(el('p','Es gibt bereits eine aktuelle Kopie.'));
+    const make=btn('Jetzt sichern',()=>refresh(true));make.disabled=!!r.pending;
+    body.append(make,btn('Aktualisieren',()=>refresh(),true));
+    const list=el('details');list.append(el('summary','Sicherungsverlauf · letzte '+r.history.length));
+    for(const entry of r.history)list.append(el('p','#'+entry.id+' · '+stamp(entry.made)+' · '+size(entry.size)+' · '+(entry.uploaded?'Drive ✓':'lokal in der Datenbank')));
+    body.append(list);
+    const restore=el('details'),copies=el('select'),area=el('select'),target=el('input'),note=el('p');
+    restore.append(el('summary','Wiederherstellung vorbereiten'),el('p','Erstellt eine Auswahl für die getrennte Prüfung. Die App verändert keine Lerndaten. Den privaten Schlüssel nur lokal verwenden.'));
+    copies.setAttribute('aria-label','Gesicherte Kopie');
+    for(const entry of r.history.filter(x=>x.uploaded))copies.add(new Option('#'+entry.id+' · '+stamp(entry.made),entry.id));
+    area.setAttribute('aria-label','Bereich');
+    for(const [k,v] of Object.entries({profile:'Lernprofil',chapter:'Kapitel',sheet:'Arbeitsblatt oder Prüfung',word:'Wörterbucheintrag',all:'Alle App-Daten'}))area.add(new Option(v,k));
+    for(const e of [copies,area,target])e.style.cssText='display:block;width:100%;margin:8px 0;padding:10px;font:inherit;border:1px solid var(--sep);border-radius:12px;background:var(--sur);color:inherit;box-sizing:border-box';
+    const choose=()=>{target.value='';target.hidden=area.value==='all';target.style.display=target.hidden?'none':'block';target.placeholder={profile:'Michael oder Marcela',chapter:'Kapitelname oder ID',word:'Deutsches Wort oder ID',sheet:'Code'}[area.value]||'';target.setAttribute('aria-label',target.placeholder||'Alle Daten');};
+    area.onchange=choose;choose();
+    const plan=btn('Auswahl speichern',()=>{
+     const entry=r.history.find(e=>e.id===Number(copies.value)&&e.uploaded);
+     if(!entry||!guard(id,token))return;
+     const value=target.value.trim();
+     if(!target.hidden&&!value){note.textContent='Bitte die Auswahl ergänzen.';return;}
+     const data={format:'ferilo-selection-1',id:entry.id,made:entry.made,scope:area.value,target:value};
+     const a=el('a');a.download='Ferilo-Auswahl-'+entry.id+'.json';
+     a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+     note.textContent='Auswahl erstellt. Die Sicherung bleibt verschlüsselt.';
+    },true);plan.disabled=!copies.length;
+    restore.append(copies,area,target,plan,note);body.append(restore);
+   }catch{if(guard(id,token))body.replaceChildren(el('p','Sicherungsstatus nicht erreichbar. Bitte online erneut versuchen.'),btn('Erneut versuchen',()=>refresh()));}
+   finally{busy=false;}
+  }
+  panel.ontoggle=()=>{if(panel.open)void refresh();};
+ }
  async function archivePage(open,filters={},offset=0){
   const home=()=>{reset();window.showView('splash');};
   const body=subpage('Archiv',home),id=owner,token=session,again=()=>archivePage(open,filters,offset);
+  backupPanel(body,id,token);
   const controls=el('section',undefined,'fl-card');
   function filter(key,labels){
    const select=el('select');select.setAttribute('aria-label',labels['']);select.style.cssText='width:100%;padding:10px;border-radius:12px;font:inherit;color:inherit;background:transparent';

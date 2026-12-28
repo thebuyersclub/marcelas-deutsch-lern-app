@@ -134,3 +134,10 @@ body .view.active .fn-bar .fn-back{display:flex!important;align-items:center!imp
 .fn-heading .fn-line:first-child:not(:only-child)>span:last-child{line-height:1.04}
 .fn-heading:has(.fn-line+.fn-line) .fn-line:first-child{max-height:2.08em}
 .fn-heading .fn-line:nth-child(2) .fn-mode{height:26px}
+.fh header.fh-printbar{grid-template-columns:1fr auto auto;gap:6px;padding:10px}
+.fh .fh-printbar h2{font-size:16px;overflow-wrap:anywhere}
+.fh .fh-printbar button{font-size:14px;width:auto;padding:6px 10px}
+.fh .fh-printbar p{grid-column:1/-1;font:14px/1.4 system-ui;margin:0;color:white}
+.fh .fh-printbar a{color:#ffd085;font-weight:800}
+.fh .fh-preview summary,.fh .fh-preview button{pointer-events:none}
+@media screen{.fh .fh-preview .fh-toc-title{display:block;font:800 21px system-ui;margin:16px 0}}

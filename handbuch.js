@@ -197,6 +197,7 @@ function open(lang,idx=0){
   dialog=$('dialog',null,'fh');dialog.id='ferilo-guide';document.body.append(dialog);
   dialog.addEventListener('close',()=>{document.documentElement.classList.remove('fh-print');dialog.replaceChildren()});
  }
+ document.documentElement.classList.remove('fh-print');
  const d=dialog;d.dataset.edition=lang;
  d.lang=cs?'cs':'de';d.replaceChildren();d.setAttribute('aria-labelledby','fh-title');
  const top=$('header'),title=$('h2',a?'Adminhandbuch':cs?'Nápověda':'Benutzerhandbuch');title.id='fh-title';
@@ -293,7 +294,7 @@ function open(lang,idx=0){
    row.append(panel);
   }
   row.append(turn);body.append(row);rows.push(row);row.open=i===idx;
-  row.ontoggle=()=>{if(row.open&&!printing&&d.open&&row.isConnected){for(const r of rows)if(r!==row)r.open=false;jump.value=String(groups.find(g=>g.indices.includes(i)).indices[0]);reveal(row)}};
+  row.ontoggle=()=>{if(row.open&&d.open&&row.isConnected){for(const r of rows)if(r!==row)r.open=false;jump.value=String(groups.find(g=>g.indices.includes(i)).indices[0]);reveal(row)}};
  }
  function reveal(r){
   const i=rows.indexOf(r),start=items[i]?.part!==items[i-1]?.part;
@@ -305,13 +306,41 @@ function open(lang,idx=0){
  for(const g of groups)g.part.hidden=groups.every(z=>z.part!==g.part||z.cap.hidden);
  note.hidden=!!q;empty.hidden=n>0;body.scrollTop=0};
  empty.hidden=true;
- let printing=false;
  const print=button(cs?'Tisk celé příručky / PDF':'Ganzes Handbuch drucken / PDF',()=>{
-  printing=true;const states=rows.map(r=>[r.open,r.hidden]);const scroll=body.scrollTop;
-  for(const r of rows){r.hidden=false;r.open=true}
+  const scroll=body.scrollTop, cancel=d.oncancel;
+  // Keep the search, reading position and accordion intact in the detached reader.
+  const preview=$('div',null,'fh-body fh-preview'),bar=$('header',null,'fh-printbar');
+  const back=()=>{
+   document.documentElement.classList.remove('fh-print');
+   d.oncancel=cancel;d.replaceChildren(top,body);
+   print.focus({preventScroll:true});body.scrollTop=scroll;
+  };
+  const hint=$('p',cs?'Pokud se tisk neotevře, zvol v nabídce prohlížeče Sdílet → Tisk.':'Falls der Dialog ausbleibt, wähle im Browsermenü „Teilen“ → „Drucken“.');
+  function send(){
+   try{window.print()}catch{hint.focus()}
+  }
+  const retry=button(cs?'Tisk':'Drucken',send);
+  bar.append($('h2',cs?'Náhled tisku':'Druckvorschau'),button(cs?'Zpět':'Zurück',back),retry);
+  bar.firstChild.id='fh-title';
+  if(!a){
+   const pdf=$('a',cs?'Otevřít PDF':'PDF öffnen');
+   pdf.href=cs?'hilfe/Ferilo-CS.pdf':'hilfe/Ferilo-DE.pdf';
+   pdf.target='_blank';pdf.rel='noopener';hint.prepend(pdf,' · ');
+  }
+  bar.append(hint);
+  preview.append(printTitle.cloneNode(true),toc.cloneNode(true));
+  for(const row of rows){
+   const copy=row.cloneNode(true);
+   copy.hidden=false;copy.open=true;
+   copy.querySelector('.fh-turn').remove();
+   copy.querySelector('.fh-grid').classList.remove('fh-big');
+   copy.querySelector('summary').onclick=e=>e.preventDefault();
+   preview.append(copy);
+  }
+  d.oncancel=e=>{e.preventDefault();back()};
+  d.replaceChildren(bar,preview);retry.focus({preventScroll:true});
   document.documentElement.classList.add('fh-print');
-  window.addEventListener('afterprint',()=>{document.documentElement.classList.remove('fh-print');rows.forEach((r,i)=>{[r.open,r.hidden]=states[i]});body.scrollTop=scroll;setTimeout(()=>printing=false,50)},{once:true});
-  window.print();
+  send();
  });
  body.append(empty,print);d.append(top,body);
  if(!d.open)d.showModal();close.focus({preventScroll:true});body.scrollTop=0;

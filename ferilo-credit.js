@@ -1,4 +1,4 @@
-/* Admin-only gesture on the start screen. The server chooses the learner. */
+/* Admin-only command in the home code field. The server chooses the learner. */
 (function(){
  'use strict';
  const admin=()=>{const u=window.marcelaAuth?.user();return u?.verified&&u.role==='admin'?u.uid:null;};
@@ -7,19 +7,28 @@
    const pick=k=>parts.find(p=>p.type===k).value;
    return [pick('year'),pick('month'),pick('day')].join('-');
  }
- window.installFeriloCredit=function(){
-   const title=document.querySelector('#splash #foxly-daily-title');
+ const matches=input=>input?.id==='foxly-worksheet-code'&&input.value.trim().toUpperCase()==='MARCELAZEIT';
+ function launch(input){
    const uid=admin();
-   if(!uid||!title||title.dataset.credit)return;
-   title.dataset.credit='true';
-   title.tabIndex=0;
-   title.setAttribute('role','button');
-   title.setAttribute('aria-haspopup','dialog');
-   title.setAttribute('aria-label','Tagesfortschritt – doppelt tippen, um Marcela Minuten anzurechnen');
-   title.title='Doppelklick für Zeitgutschrift';
+   if(!uid||!input.isConnected||input.disabled||!input.closest('#splash.active')||document.querySelector('#ferilo-credit[open]'))return;
+   document.getElementById('ferilo-credit')?.remove();
+   input.value='';
+   input.dispatchEvent(new Event('input',{bubbles:true}));
+   openCredit(input,uid);
+ }
+ document.addEventListener('input',e=>{
+   if(!e.isComposing&&matches(e.target))launch(e.target);
+ });
+ document.addEventListener('submit',e=>{
+   const input=e.target.querySelector('#foxly-worksheet-code');
+   if(!matches(input)||!admin())return;
+   e.preventDefault();e.stopImmediatePropagation();launch(input);
+ },true);
+ function openCredit(origin,uid){
+   if(!document.getElementById('ferilo-credit-style')){
    const style=document.createElement('style');
+   style.id='ferilo-credit-style';
    style.textContent=`
-     #splash #foxly-daily-title[data-credit]{touch-action:manipulation;cursor:pointer;user-select:none;-webkit-user-select:none;pointer-events:auto}
      #ferilo-credit{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(92vw,380px);max-height:90dvh;overflow:auto;padding:22px;border:2px solid #3b8b7b;border-radius:24px;color:#39251c;background:#fff8e9;box-shadow:0 12px 48px #291b1440;font:700 16px/1.35 Nunito,system-ui}
      #ferilo-credit::backdrop{background:#10282788}
      #ferilo-credit h2{margin:0 0 6px;font:900 22px/1.2 Nunito,system-ui;color:inherit}
@@ -33,17 +42,7 @@
      [data-theme=dark] #ferilo-credit{color:#fff7e7;background:#1f3031;border-color:#76c7b9}
    `;
    document.head.append(style);
-   let last=null;
-   title.addEventListener('click',e=>{
-     if(admin()!==uid)return;
-     const now=performance.now();
-     if(e.detail===0||e.detail===2||(last!==null&&now-last<420)){last=null;openDialog();}
-     else last=now;
-   });
-   title.addEventListener('dblclick',e=>{e.preventDefault();last=null;openDialog();});
-   title.addEventListener('keydown',e=>{if(!e.repeat&&['Enter',' '].includes(e.key)){e.preventDefault();openDialog();}});
-   function openDialog(){
-     if(admin()!==uid||!document.querySelector('#splash.active')||document.getElementById('ferilo-credit'))return;
+   }
      const dialog=document.createElement('dialog');
      dialog.id='ferilo-credit';dialog.setAttribute('aria-labelledby','credit-title');
      dialog.innerHTML=`<form><h2 id="credit-title">Lernzeit anrechnen</h2>
@@ -65,7 +64,7 @@
      if(pending)retry();
      close.onclick=()=>dialog.close();
      dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
-     dialog.addEventListener('close',()=>{dialog.remove();title.focus({preventScroll:true});});
+     dialog.addEventListener('close',()=>{if(!dialog.isConnected)return;dialog.remove();origin.focus({preventScroll:true});});
      get('form').onsubmit=async e=>{
        e.preventDefault();
        if(busy||submit.hidden||admin()!==uid)return;
@@ -99,6 +98,5 @@
        }finally{busy=false;close.disabled=submit.disabled=field.disabled=false;}
      };
      document.body.append(dialog);dialog.showModal();(pending?submit:field).focus();
-   }
- };
+ }
 })();

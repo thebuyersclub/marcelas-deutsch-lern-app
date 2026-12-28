@@ -608,6 +608,7 @@
    const text=answer.value.trim();
    if(!text){answer.focus();return;}
    answer.blur();
+   if(!translating&&view?.kind!=='exercise'&&view?.kind!=='free_response'&&window.feriloHelp?.command(text)){answer.value='';onInput('');return;}
    return onSend(text);
   };
   parent.append(form);
@@ -788,7 +789,7 @@
   plus.setAttribute('aria-label','Nápověda');plus.setAttribute('aria-expanded',String(menuOpen));
   const panel=node('div',undefined,'foxly-help');panel.hidden=!menuOpen;
   const translateNow=()=>{menuOpen=false;translating=true;stopSpeech();render();};
-  panel.append(button('Překlad',translateNow,true));
+  panel.append(button('Překlad',translateNow,true),button('📖 Hilfe · Nápověda',()=>window.feriloHelp?.open(user()?.role==='learner'?'cs':'de'),true));
 
   if(view.status==='active'){
    const explain=()=>{

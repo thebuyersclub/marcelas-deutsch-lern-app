@@ -131,3 +131,12 @@ dialog.ferilo-mark{margin:auto;padding:16px;border:0;border-radius:26px;backgrou
 .ferilo-mark .sheet-print h3,.ferilo-mark .sheet-print p{margin:0}
 .ferilo-mark .sheet-print a.teacher-button{display:block;width:100%;box-sizing:border-box;white-space:normal;text-align:center;padding:11px 6px;font-size:15px;text-decoration:none;background:var(--foxly-teal-surface);box-shadow:var(--foxly-plastic-teal);color:#fffdf0;border-radius:16px}
 .ferilo-mark .sheet-print a.secondary{background:var(--sur);box-shadow:var(--sh);color:var(--ink)}
+
+/* Private admin recovery */
+#foxly-worksheet .fr-pane{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;margin-top:12px}
+#foxly-worksheet .fr-pane:empty{display:none}
+#foxly-worksheet .fr-pane :is(p,h3){margin:0;line-height:1.45}
+#foxly-worksheet .fr-pane :is(select,input){display:block;font:inherit;font-size:16px;box-sizing:border-box;width:100%;min-height:46px;color:var(--ink);background:var(--sur);border:1px solid var(--sep);padding:10px;border-radius:12px;margin-top:6px;min-width:0}
+#foxly-worksheet .fr-pane input::file-selector-button{border:0;border-radius:8px;background:var(--bg);color:inherit;font-weight:bold;padding:8px}
+#foxly-worksheet .fr-pane small{line-height:1.5}
+#foxly-worksheet .fr-pane .fr-pane:not(:empty){border-top:1px solid var(--sep);padding-top:12px}

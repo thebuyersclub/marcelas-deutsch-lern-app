@@ -18,7 +18,7 @@
  function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;}
  const btn=(text,action,secondary=false)=>{const b=el('button',text,secondary?'teacher-button secondary':'teacher-button');b.type='button';b.onclick=action;return b;};
  function guard(id,token){return uid()&&uid()===id&&owner===id&&token===session;}
- function clear(){session++;draft=null;for(const url of urls)URL.revokeObjectURL(url);urls=[];}
+ function clear(){closeRecovery();session++;draft=null;for(const url of urls)URL.revokeObjectURL(url);urls=[];}
  function reset(){clear();owner=uid();}
  function chapter(){return (state().chapters||[]).find(c=>c.id===chapterId);}
  function view(id,title,back){let v=byId(id);if(!v){v=el('div',undefined,'view');v.id=id;(byId('foxly-weak-chapters')?.parentElement||document.body).append(v);}v.replaceChildren();const nav=el('div',undefined,'navbar'),b=el('button','‹ Zurück','btn-back');b.type='button';b.onclick=back;const backCz=el('small','Zpět','foxly-nav-cz');backCz.lang='cs';b.append(backCz);const heading=el('div',title,'navbar-title'),headingCz=el('small',title==='Archiv'?'Archiv':title==='Prüfungs-Simulation'?'Zkušební test':title==='Arbeitsblatt'?'Pracovní list':title==='Fehlerverlauf'?'Historie chyb':title==='Prüfungsverlauf'?'Historie testů':title==='Üben'?'Procvičování':title==='Nachprüfung'?'Opravný test':title==='Erneut drucken'?'Znovu vytisknout':'Procvičit chyby','foxly-nav-cz');headingCz.lang='cs';if(title!=='Archiv')heading.append(headingCz);nav.append(b,heading);const scroll=el('div',undefined,'scroll'),body=el('div',undefined,'foxly-print-body');scroll.append(body);v.append(nav,scroll);window.showView(id);return body;}
@@ -609,6 +609,169 @@
   }
   if(!skills.size)box.append(el('p','Noch keine Ergebnisse.'));body.append(box);
  }
+ let closeRecovery=()=>{};
+ function recoveryPanel(body,id,token,history,stamp){
+  closeRecovery();
+  const root=el('details'),pane=el('div',undefined,'fr-pane'),message=el('p'),log=el('details');
+  const sections={profile:'Lernprofil',chapter:'Kapitel',sheet:'Arbeitsblatt oder Prüfung',word:'Wörterbucheintrag',all:'Alle Lern- und Inhaltsdaten'};
+  const labels={learning_progress:'Lernfortschritt',teacher_progress:'Lernbegleitung',ferilo_drill_memory:'Fehlertraining',ferilo_merge:'Synchronisierung',chapters:'Kapitel',vocabulary:'Wörter',dictionary_additions:'Ergänzungen',sentences:'Sätze',exercises:'Übungen',grammar_tables:'Grammatiktabellen',grammar_table_cells:'Tabellenfelder',grammar_notes:'Grammatiknotizen',worksheets:'Arbeitsblätter',ferilo_exams:'Prüfungen',ferilo_exam_questions:'Prüfungsfragen',worksheet_code_tombstones:'Reservierte Codes',ferilo_print_archive:'Druckarchiv',ferilo_drafts:'Entwürfe',ferilo_marking:'Bewertungen',ferilo_revisions:'Korrekturen',ferilo_time_credits:'Zeitgutschriften',ferilo_drill_events:'Übungsereignisse'};
+  root.append(el('summary','Wiederherstellen'),pane,message);
+  log.append(el('summary','Wiederherstellungsprotokoll'));
+  body.append(root,log);
+  message.setAttribute('role','status');
+  let generation=0,worker,expire,raw,active=false,finishWorker,locked=false;
+  const valid=()=>guard(id,token)&&adminUser()&&root.isConnected;
+  function resetLocal(){
+   generation++;clearTimeout(expire);worker?.terminate();finishWorker?.(null);finishWorker=null;worker=null;
+   raw=null;pane.replaceChildren();message.textContent='';active=false;
+  }
+  closeRecovery=()=>{resetLocal();root.open=false;window.removeEventListener('pagehide',resetLocal);};
+  window.addEventListener('pagehide',resetLocal);
+  const control=(name,type='select')=>{
+   const field=el(type==='select'?'select':'input');
+   if(type!=='select')field.type=type;
+   field.setAttribute('aria-label',name);return field;
+  };
+  function field(name,item){const wrap=el('div');wrap.append(el('strong',name),item);return wrap;}
+  async function send(input,documentText=null){
+   if(!valid())throw Error();
+   const cfg=window.MARCELA_CONFIG,auth=await window.marcelaAuth.headers();
+   if(!valid()||cfg.supabaseUrl!=='https://erqtcjeyhfcuyppwlinw.supabase.co')throw Error();
+   // Preserve the exact JSON numbers from PostgreSQL, including bigint and decimals.
+   const payload=documentText?JSON.stringify(input).slice(0,-1)+',"doc":'+documentText+'}':JSON.stringify(input);
+   const response=await fetch(cfg.supabaseUrl+'/rest/v1/rpc/ferilo_recovery',{method:'POST',headers:{apikey:cfg.supabasePublishableKey,'Content-Type':'application/json',...auth},body:'{"p":'+payload+'}',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(90000)});
+   if(!valid()||!response.ok)throw Error();
+   const result=await response.json();
+   if(!result||result.error)throw Error(result?.error||'service');
+   return result;
+  }
+  const lines=report=>report.map(x=>el('div',(labels[x.table.split('.')[1]]||'Daten')+' · '+x.added+' neu · '+x.changed+' geändert'));
+  log.ontoggle=async()=>{
+   if(!log.open)return;
+   log.replaceChildren(log.firstChild,el('p','Protokoll wird geladen …'));
+   try{
+    const rows=await send({action:'history'});
+    log.replaceChildren(log.firstChild);
+    if(!rows.length)log.append(el('p','Noch keine Rückübernahme.'));
+    for(const x of rows){
+     const item=el('details');
+     item.append(el('summary',stamp(x.completed)+' · '+sections[x.scope]),el('p','Quelle #'+x.source_id+' · Sicherheitskopie #'+x.safety_id),...lines(x.summary));log.append(item);
+    }
+   }catch{log.replaceChildren(log.firstChild,el('p','Protokoll nicht erreichbar.'));}
+  };
+  function start(){
+   resetLocal();
+   const g=generation;
+   const source=control('Sicherungsstand'),local=control('Sicherungsdatei','file'),key=control('Schlüsseldatei','file'),password=control('ZIP-Passwort','password');
+   for(const c of history)source.add(new Option('#'+c.id+' · '+stamp(c.made)+(c.uploaded?'':' · lokal'),c.id));
+   source.add(new Option('Andere .gpg-Datei auswählen','file'));
+   password.autocomplete='off';password.placeholder='Passwort aus der E-Mail';
+   const localBox=field('Sicherung aus „Dateien“ oder Drive (.gpg)',local),pwBox=field('Passwort der ZIP-Datei',password);
+   source.onchange=()=>localBox.hidden=source.value!=='file';source.onchange();
+   key.onchange=()=>{password.value='';pwBox.hidden=!/\.zip$/i.test(key.files[0]?.name||'');};key.onchange();
+   const open=btn('Lokal entschlüsseln',async()=>{
+    if(active||!valid())return;
+    const k=key.files[0],file=local.files[0],external=source.value==='file';
+    if(!k||k.size>128000||!(/\.(asc|zip)$/i.test(k.name))||(!pwBox.hidden&&!password.value)){message.textContent='Bitte .asc oder .zip und bei ZIP das Passwort auswählen.';return;}
+    if(external&&(!file||file.size>100000000)){message.textContent='Wähle eine Ferilo-Sicherung bis 100 MB.';return;}
+    active=true;open.disabled=true;source.disabled=key.disabled=password.disabled=local.disabled=true;
+    try{
+     let bytes,expected;
+     if(external)bytes=new Uint8Array(await file.arrayBuffer());
+     else{
+      let offset=0;
+      do{
+       const part=await send({action:'read',id:Number(source.value),offset});
+       if(g!==generation)return;
+       if(!bytes){expected=part.sha;bytes=new Uint8Array(part.size);}
+       const block=atob(part.chunk);
+       if(!block.length||expected!==part.sha||offset+block.length>bytes.length)throw Error('invalid');
+       for(let i=0;i<block.length;i++)bytes[offset++]=block.charCodeAt(i);
+       message.textContent='Sicherung laden · '+Math.floor(100*offset/bytes.length)+' %';
+      }while(offset<bytes.length);
+     }
+     const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+     if(expected&&expected!==sha)throw Error('invalid');
+     const found=await send({action:'find',sha});
+     if(!valid()||g!==generation)return;
+     message.textContent='Entschlüsselung auf diesem Gerät …';clearTimeout(expire);expire=setTimeout(()=>{if(g===generation){start();message.textContent='Zeit abgelaufen. Bitte erneut öffnen.';}},120000);
+     worker=new Worker('ferilo-unlock.js?v=restore1');
+     const result=await new Promise(resolve=>{
+      finishWorker=resolve;worker.onmessage=e=>resolve(e.data);worker.onerror=()=>resolve(null);
+      worker.postMessage({bytes,file:k,pass:password.value},[bytes.buffer]);password.value='';key.value='';
+     });
+     if(g!==generation||!valid())return;
+     clearTimeout(expire);worker.terminate();worker=null;finishWorker=null;
+     if(!result)throw Error('unlock');
+     raw=new TextDecoder().decode(result);result.fill(0);
+     const doc=JSON.parse(raw);
+     active=false;message.textContent='';
+     selectArea(doc,sha,found,g);
+     expire=setTimeout(()=>{if(g===generation&&!locked){start();message.textContent='Zeit abgelaufen. Bitte erneut öffnen.';}},600000);
+    }catch(e){
+     if(g!==generation)return;
+     start();message.textContent=({unlock:'Schlüssel, Passwort oder Datei konnte nicht gelesen werden.',invalid:'Prüfsumme stimmt nicht. Bitte lade die Datei erneut.',unknown:'Keine bekannte Ferilo-Kopie. Verwende die unveränderte .gpg-Datei.'})[e.message]||'Sicherung nicht geladen. Bitte Verbindung und Anmeldung prüfen.';
+    }
+   });
+   pane.replaceChildren(el('h3','1 · Sicherung öffnen'),field('Sicherungsstand',source),localBox,field('Privater Schlüssel (.asc oder .zip)',key),pwBox,el('small','Schlüssel und ZIP-Passwort bleiben auf diesem Gerät. Die App prüft die Sicherung anhand ihrer Prüfsumme.'),open,btn('Abbrechen',()=>root.open=false,true));
+  }
+  function selectArea(doc,sha,found,g){
+   const t=doc.tables,scope=control('Bereich wiederherstellen'),choice=control('Eintrag'),preview=el('div',undefined,'fr-pane'),choiceBox=field('Eintrag',choice);
+   const titles=new Map(t['public.chapters'].map(x=>[x.id,x.title]));
+   const options={
+    profile:()=>t['public.account_roles'].map(x=>[x.user_id,(x.role==='admin'?'Michael · Admin':x.role==='learner'?'Marcela · Lernprofil':'Profil')+' · '+x.user_id.slice(0,8)]),
+    chapter:()=>Array.from(titles),
+    word:()=>t['public.vocabulary'].map(x=>[JSON.stringify([x.chapter_id,x.id]),[x.german,x.czech,titles.get(x.chapter_id)||x.chapter_id,x.id].filter(Boolean).join(' · ')]).sort((a,b)=>a[1].localeCompare(b[1],'de')),
+    sheet:()=>['worksheets','ferilo_exams'].flatMap(n=>t['app_private.'+n].map(x=>[x.code,x.code+' · '+labels[n]+' · '+stamp(x.issued_at)])),
+    all:()=>[['','Alle']]
+   };
+   for(const [v,label] of Object.entries(sections))scope.add(new Option(label,v));
+   function invalidate(){preview.replaceChildren();message.textContent='';compare.disabled=!choice.length;}
+   scope.onchange=()=>{choice.replaceChildren();for(const [v,label] of options[scope.value]())choice.add(new Option(label,v));choiceBox.hidden=scope.value==='all';invalidate();};
+   choice.onchange=invalidate;
+   const compare=btn('Mit aktuellem Stand vergleichen',async()=>{
+    if(!valid()||active||g!==generation)return;
+    const query={scope:scope.value,target:choice.value,sha};
+    active=true;scope.disabled=choice.disabled=compare.disabled=true;preview.replaceChildren();message.textContent='Vergleich läuft …';
+    try{
+     const r=await send({...query,action:'compare'},raw);
+     if(!valid()||g!==generation)return;
+     if(!r.ticket){message.textContent='Keine Unterschiede bei den ausgewählten Datensätzen.';return;}
+     message.textContent='';
+     const confirm=control('Bestätigung','text');confirm.placeholder='WIEDERHERSTELLEN';confirm.autocomplete='off';
+     const apply=btn('Sichern und wiederherstellen',async()=>{
+      if(active||!valid()||g!==generation||confirm.value.trim()!=='WIEDERHERSTELLEN'||query.scope!==scope.value||query.target!==choice.value)return;
+      active=locked=true;clearTimeout(expire);scope.disabled=choice.disabled=compare.disabled=cancel.disabled=apply.disabled=confirm.disabled=true;
+      message.textContent='Sicherheitskopie und Rückübernahme laufen. Bitte geöffnet lassen.';
+      try{
+       const done=await send({...query,action:'apply',ticket:r.ticket},raw);
+       if(!valid()||g!==generation)return;
+       if(!done.safety)throw Error();
+       pane.replaceChildren(el('h3','Wiederherstellung geprüft'),el('p',done.total+' Datensätze übernommen. Sicherheitskopie #'+done.safety+' ist verschlüsselt in der Datenbank. Die Übertragung nach Drive erfolgt separat.'),btn('Ferilo neu laden',()=>location.reload()));
+       message.textContent='Bitte alle geöffneten Ferilo-Ansichten neu laden.';
+       log.open=false;
+      }catch(e){
+       if(g!==generation)return;
+       pane.replaceChildren(btn('Erneut öffnen',start,true));
+       message.textContent=['stale','expired','busy'].includes(e.message)?'Keine Übernahme. Der Stand hat sich geändert oder die Vorschau ist abgelaufen. Bitte erneut vergleichen.':'Ergebnis nicht bestätigt. Bitte zuerst das Wiederherstellungsprotokoll prüfen, bevor du es erneut versuchst.';
+      }finally{locked=false;active=false;raw=null;}
+     });
+     apply.disabled=true;confirm.oninput=()=>apply.disabled=confirm.value.trim()!=='WIEDERHERSTELLEN';
+     const names={german:'Deutsch',czech:'Tschechisch',example:'Beispiel',title:'Titel',description:'Beschreibung',redeemed_at:'Bewertet',discarded_at:'Verworfen'};
+     const examples=(r.examples||[]).map(x=>el('small',x.item+' · '+names[x.field]+' · '+(x.old_value||'–')+' → '+(x.new_value||'–')));
+     if(examples.length)examples.unshift(el('strong','Beispiele · aktuell → gesichert'));
+     preview.append(el('h3','3 · '+r.total+(r.total===1?' Änderung prüfen':' Änderungen prüfen')),el('strong',choice.selectedOptions[0].textContent),...lines(r.report),...examples,el('p','Bestehende Einträge werden auf diesen Stand zurückgesetzt. Neuere Änderungen darin gehen verloren. Zusätzliche Datensätze bleiben erhalten. Bitte das Lernen auf allen Geräten pausieren.'),el('small','Vor der Übernahme legt Ferilo eine verschlüsselte Sicherheitskopie an. Bei einem Fehler wird die gesamte Änderung zurückgerollt.'),field('Zum Bestätigen WIEDERHERSTELLEN eingeben',confirm),apply);
+     preview.scrollIntoView({block:'nearest'});
+    }catch{if(g===generation)message.textContent='Vergleich fehlgeschlagen. Keine Daten geändert. Bitte Sicherung und Verbindung prüfen.';}
+    finally{if(g===generation){active=false;scope.disabled=choice.disabled=compare.disabled=false;}}
+   });
+   const cancel=btn('Auswahl verwerfen',start,true);
+   pane.replaceChildren(el('h3','2 · Bereich auswählen'),el('p','Kopie #'+found.id+' · '+stamp(found.made)+' · '+doc.rowCount+' Datensätze'),field('Bereich',scope),choiceBox,el('small','Zum Vergleich wird die entschlüsselte Sicherung an die eigene Ferilo-Datenbank übertragen. Nur der ausgewählte Bereich kann übernommen werden. Konten, Rollen und Systemkonfiguration bleiben unverändert.'),compare,preview,cancel);
+   scope.onchange();
+  }
+  root.ontoggle=()=>{if(locked)return;if(root.open)start();else resetLocal();};
+ }
+
  function backupPanel(host,id,token){
   if(!adminUser()||!guard(id,token))return;
   const panel=el('details',undefined,'fl-card'),head=el('summary','Datensicherung'),body=el('div');
@@ -618,7 +781,7 @@
   let busy=false;
   async function refresh(request=false){
    if(busy||!guard(id,token)||!adminUser())return;
-   busy=true;body.replaceChildren(el('p','Sicherungsstatus wird geladen …'));
+   closeRecovery();busy=true;body.replaceChildren(el('p','Sicherungsstatus wird geladen …'));
    try{
     const r=await rpc('ferilo_backup_status',{p_request:request},id);
     if(!guard(id,token)||!adminUser())return;
@@ -635,8 +798,9 @@
     const list=el('details');list.append(el('summary','Sicherungsverlauf · letzte '+r.history.length));
     for(const entry of r.history)list.append(el('p','#'+entry.id+' · '+stamp(entry.made)+' · '+size(entry.size)+' · '+(entry.uploaded?'Drive ✓':'lokal in der Datenbank')));
     body.append(list);
+    recoveryPanel(body,id,token,r.history,stamp);
     const restore=el('details'),copies=el('select'),area=el('select'),target=el('input'),note=el('p');
-    restore.append(el('summary','Wiederherstellung vorbereiten'),el('p','Erstellt eine Auswahl für die getrennte Prüfung. Die App verändert keine Lerndaten. Den privaten Schlüssel nur lokal verwenden.'));
+    restore.append(el('summary','Auswahl für das Mac-Hilfsprogramm'),el('p','Erstellt eine Auswahl für die getrennte Prüfung. Die App verändert keine Lerndaten. Den privaten Schlüssel nur lokal verwenden.'));
     copies.setAttribute('aria-label','Gesicherte Kopie');
     for(const entry of r.history.filter(x=>x.uploaded))copies.add(new Option('#'+entry.id+' · '+stamp(entry.made),entry.id));
     area.setAttribute('aria-label','Bereich');
@@ -658,7 +822,7 @@
    }catch{if(guard(id,token))body.replaceChildren(el('p','Sicherungsstatus nicht erreichbar. Bitte online erneut versuchen.'),btn('Erneut versuchen',()=>refresh()));}
    finally{busy=false;}
   }
-  panel.ontoggle=()=>{if(panel.open)void refresh();};
+  panel.ontoggle=()=>{if(panel.open)void refresh();else closeRecovery();};
  }
  async function archivePage(open,filters={},offset=0){
   const home=()=>{reset();window.showView('splash');};

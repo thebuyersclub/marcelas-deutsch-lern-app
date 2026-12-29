@@ -51,9 +51,9 @@
  }));
  const dialogues={
   7:'Die Canforas haben schon einen Herd. Ein Regal und eine Spülmaschine fehlen noch.',
-  14:'Irina sagt „Der Sessel gefällt mir, der Schrank nicht. Zuerst hängen wir das Bild auf, dann bauen wir die Regale auf.“',
+  14:'Irina sagt: „Den Sessel finde ich schön, das Bild langweilig. Die Regale sind schön, aber der Schrank ist hässlich.“',
   19:'Die Müllers leben in Hannover in einem Haus mit zwei Wohnungen. Sie frühstücken auf ihrem Balkon.',
-  25:'Jan kauft eine Lampe. Einen Schrank hat er schon. Herr Weber sagt „Das Bett für 350 Euro gefällt mir.“'
+  25:'Jan kauft eine Lampe. Einen Schrank hat er schon. Herr Weber sagt: „Das Bett für 350 Euro gefällt mir.“'
  };
  const roleHints=new Map(Object.entries({
   'Mein Bauch tut weh.':'Bolí mě břicho.', 'Seit ungefähr einer Stunde.':'Asi hodinu.', 'Alle fünf Minuten.':'Každých pět minut.',
@@ -66,23 +66,27 @@
  function qaPrompt(item){
   const base=s(item.base||item.question),answer=s(item.solution||item.correct);
   if(!base||!answer)return '';
+  if(/^Welche Farbe ist gemeint/.test(base))return base.split('\n')[0]+'\nNapiš německý název barvy.';
   if(/^(Buch S\. 26–27|S\. 28, Foto)/.test(base)){
    const words=answer.split(', ').map(w=>pictureWords.get(w));
    if(words.every(Boolean))return 'Schreibe auf Deutsch mit bestimmtem Artikel. · Napiš německy s určitým členem.\n'+words.join(' · ');
   }
   const photo=base.match(/^S\. 32, 15a\/([1-5]) · (.+)\n/);
-  if(photo)return photo[2]+'\nNápověda: '+['','lednice','mikrovlnná trouba','fotografie','židle','psací potřeby (Stifte)'][photo[1]]+'.';
+  if(photo)return photo[2]+'\nNápověda: '+['','lednice','mikrovlnná trouba','fotografie','židle',answer.endsWith('Bleistifte.')?'tužky':'psací potřeby (Stifte)'][photo[1]]+'.';
   if(base.startsWith('S. 33, Klingelschilder'))return 'Klingelschilder\nDachgeschoss – Anke und Hans Jansen\n2. Stock rechts – Giesbertz\n1. Stock links – Zafón\nErdgeschoss links – Reinfeldt · rechts – Palisch\n'+base.split('\n')[0].split(' · ')[1];
   if(base.startsWith('S. 35 ·'))return 'Angebote: 1) Wallenhorst, 90 m² · 2) 1050 € inkl. NK · 3) fünf Zimmer · 4) drei Zimmer in Osnabrück · 5) Wohnung im 3. OG\nGesuche: 6) bis 1200 € warm · 7) fünf Zimmer bei Osnabrück\n'+base.slice(8).split('\n')[0];
   const dialog=base.match(/^Übungsdialog (\d+) · /);
-  if(dialog&&dialogues[dialog[1]])return dialogues[dialog[1]]+'\n'+base.slice(dialog[0].length).split('\n')[0];
+  if(dialog&&dialogues[dialog[1]]){
+   const claim=base.slice(dialog[0].length).split('\n')[0].replace('Das Bild kommt vor den Regalen.', 'Irina nennt das Bild vor den Regalen.');
+   return dialogues[dialog[1]]+'\n'+claim;
+  }
   if(roleHints.has(answer)&&base.split('\n').length===2)return base+'\nAntworte auf Deutsch · Odpověz německy: '+roleHints.get(answer);
   if(/^Bilde die passende Frage/.test(base)){
    const name=answer.match(/(?:Herr|Frau) \S+?(?=\?)/);
    if(name)return base+'\nVerwende · Použij: '+name[0];
   }
   if(['Das ist Goran.','Ich heiße Marija Petrovic.','Ich komme aus Berlin.'].includes(base))return 'Stelle die passende Frage'+(answer.includes(' Sie')?' (Sie)':'')+' · Polož vhodnou otázku.\n'+base;
-  return base.replace(/^(3|20|22) · /,'');
+  return base.replace(/^(3|20|22) · /gm,'');
  }
  function fillPrompt(item){
   if(/^(Ich|Du|Ihr|Wir|Sie) ___$/.test(item.sentence)&&['bin','bist','sind','seid'].includes(item.correct))return item.sentence+' (sein · být)';
@@ -128,25 +132,38 @@
  const equivalents=[
   ['der Kugelschreiber','der Kuli'],['die Kugelschreiber','die Kulis'],
   ['die Balkone','die Balkons'],['gern','gerne'],
-  ['das Krankenhaus / Spital','das Krankenhaus','das Spital'],
+  ['das Krankenhaus / Spital','das Krankenhaus / das Spital','das Krankenhaus','das Spital'],
+  ['das Handy','das Mobiltelefon'],['mobil','mobilní telefon'],['mobily','mobilní telefony'],
+  ['rád / ráda','rád','ráda'],['Česko','Česká republika'],['Tschechien','die Tschechische Republik'],
+  ['hundert','einhundert'],['einhundertachtundzwanzig','hundertachtundzwanzig'],
+  ['eintausendvierundzwanzig','tausendvierundzwanzig'],['die Pizzen','die Pizzas'],['die Handys','die Mobiltelefone'],['lila','violett'],
+  ['die Portemonnaies','die Portmonees'],['das Portemonnaie','das Portmonee'],
+  ['das Café','das Kaffeehaus'],['die Cafés','die Kaffeehäuser'],
+  ['stát (o ceně)','stát'],
   ['die Plazenta / der Mutterkuchen','die Plazenta','der Mutterkuchen'],
   ['das CTG / der Wehenschreiber','das CTG','der Wehenschreiber'],
   ['die Vormilch / das Kolostrum','die Vormilch','das Kolostrum'],
   ['die Periduralanästhesie (PDA)','die Periduralanästhesie','die PDA'],
   ['der Kreuzstich (umgangssprachlich)','der Kreuzstich']
  ];
+ const equivalentKeys=equivalents.map(group=>new Set(group.map(normalize)));
  function vocabularyMatch(expected,input){
   const value=normalize(input),key=normalize(expected);
   if(!value||!key)return false;
-  if(value===key)return true;
-  if(equivalents.some(group=>group.includes(expected)&&group.some(x=>normalize(x)===value)))return true;
+  if(textMatch(expected,input))return true;
+  if(equivalentKeys.some(group=>group.has(key)&&group.has(value)))return true;
   return !/^(der|die|das) /i.test(expected)&&expected.includes(' / ')&&expected.split(' / ').some(x=>normalize(x)===value);
  }
  const singular=new Set('die Schere|die Tafel|der Stuhl|die CD|die Uhr|die Brille|das Restaurant|die Tür|die Straße|der Beruf|das Land|der Fernseher|das Schlafzimmer|die Küche|der Kühlschrank|das Foto|das Erdgeschoss|das Dachgeschoss|die Zentralheizung|die Cousine'.split('|'));
  const plural=new Set('die Scheren|die Tafeln|die Stühle|die CDs|die Uhren|die Brillen|die Restaurants|die Türen|die Straßen|die Berufe|die Länder|die Fernseher|die Schlafzimmer|die Küchen|die Kühlschränke|die Fotos|die Erdgeschosse|die Dachgeschosse|die Zentralheizungen|die Cousinen'.split('|'));
  const meanings=new Map([['die Sprache','jazyk jako řeč'],['die Zunge','část těla'],['die Registrierkasse','registrační pokladna'],['die Registrierkassen','registrační pokladny'],['die Kasse','pokladna obecně'],['die Kassen','pokladny obecně']]);
- function vocabPrompt(item){
-  const hint=singular.has(item.de)?'Singular · jednotné číslo':plural.has(item.de)?'Plural · množné číslo':meanings.get(item.de);
+ function germanPrompt(item){
+  const hint=item.de==='die Anzeige'?(item.cz==='inzerát'?'Wohnungssuche':item.cz?.includes('displej')?'am Bahnhof':''):
+   item.de==='der Platz'?(item.cz==='náměstí'?'in der Stadt':item.cz==='místo'?'in der Kita':''):'';
+  return hint?item.de+' ('+hint+')':item.de;
+ }
+ function vocabPrompt(item,numberShown=false){
+  const hint=numberShown?meanings.get(item.de):singular.has(item.de)?'Singular · jednotné číslo':plural.has(item.de)?'Plural · množné číslo':meanings.get(item.de);
   return hint?item.cz+' ('+hint+')':item.cz;
  }
  function catalog(ch,{includeClock=false}={}){
@@ -160,7 +177,7 @@
     add('reading',{id:'reading-a1-'+i+'-'+j,lesson:'Leseverständnis'},'',text+'\n'+question,answer,{choices:shuffled([answer,...others],()=>.41)});
    }
   }
-  for(const item of arr(ch.vocab)){if(s(item.cz)&&s(item.de))add('vocab',item,'','Übersetze ins Deutsche: '+vocabPrompt(item),item.de,{reverse:'Übersetze ins Tschechische: '+item.de,reverseAnswer:item.cz,table:'vocabulary'});}
+  for(const item of arr(ch.vocab)){if(s(item.cz)&&s(item.de))add('vocab',item,'','Übersetze ins Deutsche: '+vocabPrompt(item),item.de,{reverse:'Übersetze ins Tschechische: '+germanPrompt(item),reverseAnswer:item.cz,table:'vocabulary'});}
   for(const item of arr(ch.sentences)){if(s(item.cz)&&s(item.de)){add('sentences',item,'','Schreibe auf Deutsch: '+item.cz,item.de,{table:'sentences',reverse:'Übersetze ins Tschechische: '+item.de,reverseAnswer:item.cz});const w=item.de.split(/\s+/).filter(Boolean);if(w.length>2)add('order',item,'sentence','Ordne die Wörter zu einem Satz: '+shuffled(w,()=>.42).join(' / '),item.de,{table:'sentences',tokens:w,orderLabel:'Ordne die Wörter · Seřaď slova'+(item.cz||item.czech_sentence?' ('+(item.cz||item.czech_sentence)+')':'')+': '});}}
   for(const item of arr(ch.lessons)){
    if(item.type==='fill'&&validFill(item)){
@@ -476,9 +493,58 @@
   return shuffled(blocks,rand).flat();
  }
  function resolve(codes,chapters){const tokens=String(codes).trim().toUpperCase().split(/[\s,+;]+/).filter(Boolean);if(!tokens.length||tokens.length>50||tokens.some(x=>!/^F2-[A-F0-9]{16}$/.test(x)))throw Error('Ungültiger Lerncode.');const map=new Map();for(const ch of arr(chapters)){for(const t of catalog(ch,{includeClock:true})){if(map.has(t.code))throw Error('Doppelte Lernkennung.');map.set(t.code,t);}}return [...new Set(tokens)].flatMap(c=>{const t=map.get(c);if(!t)throw Error('Lerncode nicht mehr verfügbar: '+c);return [0,1].map(round=>{const v=variant(t,Math.random,round===1);return {...v,round,mode:t.self?'self':'text',example:v.answer};});});}
- function normalize(v){return s(v).normalize('NFC').toLocaleLowerCase('de').replace(/[.!?;,:]/g,'').replace(/\s+/g,' ');}
- function answer(task,value){const ok=task.kind==='vocab'?vocabularyMatch(task.answer,value):normalize(value)===normalize(task.answer)&&!!normalize(value);return{correct:ok,example:task.answer,feedback:ok?(s(value)===s(task.answer)?'Richtig!':'Richtig! Tipp: '+task.answer):'Noch nicht. Schau dir die Lösung an.'};}
+ function normalize(v){
+  return s(v).normalize('NFC').toLocaleLowerCase('de')
+   .replace(/[„“”«»…!?;]+/g,' ').replace(/(?<!\d)[.,:]|[.,:](?!\d)/g,' ')
+   .replace(/\s+/g,' ').trim();
+ }
+ function textMatch(expected,input){
+  const key=normalize(expected),value=normalize(input);
+  if(!value||!key)return false;
+  if(value===key)return true;
+  return key.includes('ß')&&s(input)===s(input).toUpperCase()&&value===key.replaceAll('ß','ss');
+ }
+ const variants=new Map([
+  ['wickle',['wickele']],['wechsle',['wechsele']],['ändere mich',['ändre mich']],
+  ['gebierst',['gebärst']],['gebiert',['gebärt']]
+ ]);
+ function verbMatch(expected,input){
+  return textMatch(expected,input)||!!variants.get(normalize(expected))?.includes(normalize(input));
+ }
+ const expressions=[
+  ['Ich blute','Ich habe eine Blutung'],['Das Stillen tut weh','Das Stillen tut mir weh'],
+  ['Woher kommst du','Woher bist du'],['Ich komme aus Tschechien','Ich bin aus Tschechien'],
+  ['Ich wohne in St. Pölten','Ich wohne in Sankt Pölten'],
+  ['Ich heiße Marcela Koch','Mein Name ist Marcela Koch'],
+  ['Ich habe alle fünf Minuten Wehen','Die Wehen kommen alle fünf Minuten'],
+  ['Jsem z Česka','Pocházím z Česka'],['Jmenuji se Marcela Koch','Jmenuju se Marcela Koch'],
+  ['Wie ist Ihre Adresse','Wie lautet Ihre Adresse'],['Wie lautet Ihre Telefonnummer','Wie ist Ihre Telefonnummer'],
+  ['Wie ist Ihre Postleitzahl','Wie lautet Ihre Postleitzahl'],
+  ['Ich brauche eine Dolmetscherin','Ich benötige eine Dolmetscherin'],
+  ['Wie viele Zimmer hat Ihre Wohnung','Wie viele Zimmer haben Sie'],
+  ['Sie ist Altenpflegerin von Beruf','Sie ist von Beruf Altenpflegerin','Sie ist Altenpflegerin','Frau Schmidt ist Altenpflegerin'],
+  ['Er ist Programmierer von Beruf','Er ist von Beruf Programmierer','Er ist Programmierer','Herr Walter ist Programmierer'],
+  ['Sie ist 25 Jahre alt','Frau Schmidt ist 25 Jahre alt'],
+  ['Neutrum','neutral','sächlich'],['maskulin','männlich'],['feminin','weiblich'],
+  ['Telefon','Telefonnummer'],['lila','violett']
+ ];
+ const expressionKeys=expressions.map(group=>new Set(group.map(normalize)));
+ const numberWords=new Map([1,2,3,4,5,8,12,17,18,20,25,32,50].map(n=>[String(n),number(n)]));
+ function writingMatch(expected,input){
+  if(textMatch(expected,input))return true;
+  const key=normalize(expected),value=normalize(input);
+  if(!value||!key)return false;
+  if(expressionKeys.some(group=>group.has(key)&&group.has(value)))return true;
+  // Accept digits and written numbers only in specific sentence patterns.
+  const numeric=x=>x.replace(/\b(\d+) (?=euro|cent|jahre alt)/g,(_,n)=>n==='1'?'ein ': (numberWords.get(n)||n)+' ');
+  if(numeric(key)===numeric(value))return true;
+  if(key.startsWith('das sind ')&&value.startsWith('das sind '))return key===value.replace(/^das sind ([2-5]) /,(_,n)=>'das sind '+numberWords.get(n)+' ');
+  return false;
+ }
+ function answer(task,value){const ok=task.kind==='vocab'?vocabularyMatch(task.answer,value):
+  task.printGrid||task.conjugation||task.kind==='verbs'?verbMatch(task.answer,value):
+  ['qa','sentences'].includes(task.kind)&&!task.choices?.length?writingMatch(task.answer,value):textMatch(task.answer,value);return{correct:ok,example:task.answer,feedback:ok?(s(value)===s(task.answer)?'Richtig!':'Richtig! Tipp: '+task.answer):'Noch nicht. Schau dir die Lösung an.'};}
  function cellObservation(state,task,correct,ts=Date.now()){const evidence=root.marcelaEvidence;if(!evidence||!task||task.table!=='grammar_tables')return false;const key=JSON.stringify([task.chapterId,'grammar_cells',task.code,'grammar_cell','cz-de']);const fp=evidence.fingerprint({de:task.answer,cz:task.prompt});const old=state.studyMemory?.[key];const failures=correct?0:Math.min(5,(old?.[1]===fp?Number(old[3])||0:0)+1);state.studyMemory=evidence.mergeStudyMemory(state.studyMemory,{[key]:[ts,fp,Number(correct),failures]});return true;}
- const api={orderHint,shuffled,validFill,fillChoices,choiceOrder,restoreChoices,qaPrompt,fillPrompt,vocabularyMatch,vocabPrompt,labels,code,catalog,rank,select,resolve,answer,variant,cellObservation,questionIdentity,printCatalog,printLabels,printLessonNames,printSelection,mixedSelection,examQuestionKey,examRound,examCount};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
+ const api={germanPrompt,normalize,textMatch,writingMatch,verbMatch,orderHint,shuffled,validFill,fillChoices,choiceOrder,restoreChoices,qaPrompt,fillPrompt,vocabularyMatch,vocabPrompt,labels,code,catalog,rank,select,resolve,answer,variant,cellObservation,questionIdentity,printCatalog,printLabels,printLessonNames,printSelection,mixedSelection,examQuestionKey,examRound,examCount};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
 })(typeof window==='object'?window:globalThis);
 

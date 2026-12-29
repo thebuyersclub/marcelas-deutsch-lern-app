@@ -6,7 +6,13 @@
  const bi=(de,cz)=>de+' · '+cz;
  const focusCz={reading:'Čtení s porozuměním',vocab:'Kartičky',grammar:'Gramatika',verbs:'Časování sloves',order:'Stavba věty',sentences:'Psaní / Věty',sentorder:'Řazení vět',fill:'Doplňovačka',qa:'Otázka a odpověď',clock:'Čas'};
  const lessonCz={'Leseverständnis':'Čtení s porozuměním','Ich stelle mich vor':'Představuji se','Standard':'Standardní lekce','Wir lernen Zahlen':'Učíme se čísla'};
- function lessonCaption(name){const value=String(name||'Standard');return Object.prototype.hasOwnProperty.call(lessonCz,value)?bi(value,lessonCz[value]):value;}
+ const lessonCorrections=new Map([
+  ['Am Bahnhof (nádraží)','Am Bahnhof · Na nádraží'],
+  ['Ergänzen sie die Verben (Doplňte slovesa)','Ergänzen Sie die Verben · Doplňte slovesa'],
+  ['Das Verb sein. Ergänze bitte.(Sloveso být. Doplň prosím.)','Das Verb „sein“ · Sloveso „být“'],
+  ['Schreiben Sie die Fragen und Antworten (Napiš prosím otázky a odpovědi)','Schreiben Sie die Fragen und Antworten · Napište otázky a odpovědi']
+ ]);
+ function lessonCaption(name){const value=String(name||'Standard');if(lessonCorrections.has(value))return lessonCorrections.get(value);return Object.prototype.hasOwnProperty.call(lessonCz,value)?bi(value,lessonCz[value]):value;}
  function chapterCaption(ch){const value=String(ch?.name||'Kapitel');if(value==='A1 - Kapitel 1 - Willkommen!')return bi(value,'A1 - Kapitola 1 - Vítej!');if(/[/(]/.test(value))return value;const cz=ch?.czech_title||ch?.czechTitle;return cz?bi(value,cz):value;}
  const focusCaption=(key,label)=>bi(label,focusCz[key]||'Oblast procvičování');
  const countCaption=n=>n?bi(n+' offene '+(n===1?'Frage':'Fragen'),n+' '+(n===1?'otázka k procvičení':n>=2&&n<=4?'otázky k procvičení':'otázek k procvičení')):bi('Keine offenen Fehler','Žádné chyby k procvičení');

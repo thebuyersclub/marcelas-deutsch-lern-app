@@ -569,6 +569,15 @@ textarea.fc{resize:vertical;min-height:68px}
 }
 [data-theme="dark"] #marcela-login form input:not([type="checkbox"]) { background: var(--sur2); color: var(--text); }
 
+#marcela-signout:not([hidden]) {
+  display: grid;
+  box-sizing: border-box;
+  min-height: 67px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+}
+#marcela-signout > strong { grid-column: 2; text-align: center; }
+#marcela-signout > img { grid-column: 3; justify-self: end; max-width: 100%; height: auto; margin-block: -5px; }
 [data-theme="dark"] #marcela-signout { border-color: var(--sep) !important; }
 [data-theme="dark"] #marcela-save-status { border: 1px solid var(--sep); }
 [data-theme="dark"] #toast.ok { background: #345443; }
@@ -861,7 +870,8 @@ textarea.fc{resize:vertical;min-height:68px}
       </section>
 
       <button type="button" class="foxly-weak foxly-signout" id="marcela-signout" hidden>
-        <span aria-hidden="true"><img src="ferilo-abschied.webp" alt="" width="50" height="50" style="display:block;margin-block:-5px"></span><span><strong>Abmelden</strong><small>Odhlásit se</small></span><span aria-hidden="true">›</span>
+        <strong>Abmelden</strong>
+        <img src="ferilo-abschied.webp" alt="" width="58" height="58">
       </button>
     </main>
   </div>

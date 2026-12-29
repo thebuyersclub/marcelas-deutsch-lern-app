@@ -2140,6 +2140,7 @@ function addGrammar() {
   if (!title || !text) { showToast('Titel und Erklärung ausfüllen!', 'err'); return; }
   const ch = getCh();
   if (!ch.grammar) ch.grammar = [];
+  if(!selfContainedEntry(title,text))return;
   ch.grammar.push({ id: uid(), title, text });
   save(_cache);
   clear('g-title', 'g-text');
@@ -2341,6 +2342,7 @@ function addLesson() {
   } else if (_lessonType === 'qa') {
     const base = val('qa-base'), solution = val('qa-solution');
     if (!base || !solution) { showToast('Basissatz und Lösung ausfüllen!', 'err'); return; }
+    if(!selfContainedEntry(base))return;
     ch.lessons.push({ id: uid(), type: 'qa', base, solution });
     save(_cache); clear('qa-base', 'qa-solution');
   } else {
@@ -3161,7 +3163,13 @@ function renderSentOrder(item, c) {
 }
 
 // FILL
+function selfContainedEntry(...values){
+  if(!values.some(v=>window.foxlyWorksheet.needsSource(v)))return true;
+  showToast('Bitte füge alle Angaben direkt ein und entferne den Verweis. · Vlož celé zadání bez odkazu.','err');
+  return false;
+}
 function checkFillEntry(sentence,correct,options){
+  if(!selfContainedEntry(sentence))return false;
   if(window.foxlyWorksheet.validFill({sentence,correct,options}))return true;
   showToast('Genau eine Lücke (___), die Lösung und mindestens eine andere Antwort eingeben.','err');
   return false;
@@ -3224,9 +3232,9 @@ function checkTyping(corr) {
 // QUESTION-ANSWER
 function renderQA(item, c) {
   const base = window.foxlyWorksheet.qaPrompt(item);
-  const solution = item.solution || '';
+  if(!base){c.innerHTML='<button class="btn-skip" onclick="nextCard()">Unvollständige Aufgabe auslassen · Přeskočit neúplnou úlohu</button>';return;}
   c.innerHTML =
-    '<div class="typing-q"><div class="tq-badge">Frage-Antwortspiel</div><div class="tq-word">' + esc(base) + '</div><div class="p-hint">Schreibe auf Deutsch · Piš německy.</div></div>'
+    '<div class="typing-q"><div class="tq-badge">Frage-Antwortspiel</div><div class="tq-word" style="white-space:pre-line;overflow-wrap:anywhere;'+(base.length>130?'font-size:16px;line-height:1.5;text-align:left;font-weight:650':'')+'">' + esc(base) + '</div><div class="p-hint">Schreibe auf Deutsch · Piš německy.</div></div>'
     + '<div class="in-area"><input class="big-in" id="qa-in" placeholder="Lösung eingeben…" autocomplete="off" autocorrect="off"/></div>'
     + '<button class="btn-check" onclick="checkQA()">Prüfen</button>'
     + '<button class="btn-skip" onclick="skipCard()">Überspringen →</button>';
@@ -6648,7 +6656,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
   const oldSwitchTab=window.switchTab; window.switchTab=function(t){ if(oldSwitchTab)oldSwitchTab.apply(this,arguments); setTimeout(renderAllAdminLists,0); };
 
   window.addVocab=function(){ const de=val('v-de'),cz=val('v-cz'),ex=val('v-ex'),lesson=val('v-lesson')||STANDARD_LESSON; if(!de||!cz){toast('DE und CZ ausfüllen!','err');return;} const ch=getCurrentChapter(); if(!ch)return; ch.vocab=arr(ch.vocab); ch.vocab.push({id:typeof uid==='function'?uid():Date.now().toString(),chapterId:ch.id,lessonName:lesson,type:'vocab',de,cz,example:ex}); saveDb(); ['v-de','v-cz','v-ex'].forEach(id=>setVal(id)); setVal('v-lesson',lesson); renderAllAdminLists(); if(typeof updCount==='function')updCount(); toast('Vokabel hinzugefügt','ok'); };
-  window.addGrammar=function(){ const title=val('g-title'),text=val('g-text'),lesson=val('g-lesson')||STANDARD_LESSON; if(!title||!text){toast('Titel und Erklärung ausfüllen!','err');return;} const ch=getCurrentChapter(); if(!ch)return; ch.grammar=arr(ch.grammar); ch.grammar.push({id:typeof uid==='function'?uid():Date.now().toString(),chapterId:ch.id,lessonName:lesson,type:'grammar',title,text}); saveDb(); ['g-title','g-text'].forEach(id=>setVal(id)); setVal('g-lesson',lesson); renderAllAdminLists(); toast('Grammatikregel hinzugefügt','ok'); };
+  window.addGrammar=function(){ const title=val('g-title'),text=val('g-text'),lesson=val('g-lesson')||STANDARD_LESSON; if(!title||!text){toast('Titel und Erklärung ausfüllen!','err');return;} const ch=getCurrentChapter(); if(!ch)return; if(!selfContainedEntry(title,text))return; ch.grammar=arr(ch.grammar); ch.grammar.push({id:typeof uid==='function'?uid():Date.now().toString(),chapterId:ch.id,lessonName:lesson,type:'grammar',title,text}); saveDb(); ['g-title','g-text'].forEach(id=>setVal(id)); setVal('g-lesson',lesson); renderAllAdminLists(); toast('Grammatikregel hinzugefügt','ok'); };
   window.addSentence=function(){ const de=val('s-de'),cz=val('s-cz'),lesson=val('s-lesson')||STANDARD_LESSON; if(!de||!cz){toast('DE und CZ ausfüllen!','err');return;} const ch=getCurrentChapter(); if(!ch)return; ch.sentences=arr(ch.sentences); ch.sentences.push({id:typeof uid==='function'?uid():Date.now().toString(),chapterId:ch.id,lessonName:lesson,type:'sentence',de,cz}); saveDb(); ['s-de','s-cz'].forEach(id=>setVal(id)); setVal('s-lesson',lesson); renderAllAdminLists(); if(typeof updCount==='function')updCount(); toast('Satz hinzugefügt','ok'); };
   const oldAddLesson=window.addLesson; window.addLesson=function(){ const ch=getCurrentChapter(); if(!ch)return; const before=arr(ch.lessons).length, lesson=val('lesson-lesson')||STANDARD_LESSON; const r=oldAddLesson?oldAddLesson.apply(this,arguments):undefined; arr(ch.lessons).slice(before).forEach(l=>{l.chapterId=ch.id;setLessonName(l,lesson);l.type=normalizeType(l.type);}); saveDb(); setVal('lesson-lesson',lesson); renderAllAdminLists(); return r; };
 
@@ -6878,6 +6886,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
       ch.lessons.push({id:uidSafe(),chapterId:ch.id,lessonName:lesson,type:'fill',sentence:fs,correct:corr,options:opts}); setVal('sa-fill-sentence',''); setVal('sa-fill-correct',''); setVal('sa-fill-options','');
     } else if(cat==='qa'){
       var base=val('sa-qa-base'), sol=val('sa-qa-solution'); if(!base||!sol){toast('Anzeige und Lösung ausfüllen','err');return;}
+      if(!selfContainedEntry(base))return;
       ch.lessons.push({id:uidSafe(),chapterId:ch.id,lessonName:lesson,type:'qa',base:base,solution:sol}); setVal('sa-qa-base',''); setVal('sa-qa-solution','');
     }
     saveDb(); if(typeof updCount==='function')updCount(); renderSentenceAdmin(); toast(labelFor(cat)+' gespeichert','ok');
@@ -6903,7 +6912,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
     } else if(cat==='fill'){
       var fs=prompt('Satz mit ___:', item.sentence||''); if(fs===null)return; var corr=prompt('Richtiges Wort:', item.correct||''); if(corr===null)return; var opts=prompt('Optionen mit Komma:', arr(item.options).join(', ')); if(opts===null)return; if(!checkFillEntry(fs,corr,opts.split(',')))return; item.sentence=fs.trim(); item.correct=corr.trim(); item.options=opts.split(',').map(function(x){return x.trim();}).filter(Boolean); if(item.options.indexOf(item.correct)<0)item.options.push(item.correct); item.type='fill';
     } else if(cat==='qa'){
-      var base=prompt('Basissatz / Anzeige:', item.base||''); if(base===null)return; var sol=prompt('Lösungssatz:', item.solution||''); if(sol===null)return; item.base=base.trim(); item.solution=sol.trim(); item.type='qa';
+      var base=prompt('Basissatz / Anzeige:', item.base||''); if(base===null)return; var sol=prompt('Lösungssatz:', item.solution||''); if(sol===null)return; if(!selfContainedEntry(base))return; item.base=base.trim(); item.solution=sol.trim(); item.type='qa';
     }
     sentenceAdminLesson[cat]=lessonNameOf(item); saveDb(); renderSentenceAdmin(); toast('Änderung gespeichert','ok');
   };
@@ -6986,6 +6995,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
     if(pendingLesson === null) return;
     var title=prompt('Titel:', item.title || ''); if(title===null) return;
     var text=prompt('Erklärung:', item.text || ''); if(text===null) return;
+    if(!selfContainedEntry(title,text))return;
     item.title=title.trim(); item.text=text.trim();
     setLesson(item, pendingLesson);
     saveDb(); rerender(); toast('Grammatik bearbeitet','ok');
@@ -7026,7 +7036,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
     } else if(item.type === 'qa'){
       var base=prompt('Basissatz / Anzeige:', item.base || ''); if(base===null) return;
       var sol=prompt('Lösungssatz:', item.solution || ''); if(sol===null) return;
-      item.base=base.trim(); item.solution=sol.trim();
+      if(!selfContainedEntry(base))return; item.base=base.trim(); item.solution=sol.trim();
     } else {
       var raw=prompt('Inhalt:', item.title || item.sentence || item.base || ''); if(raw===null) return;
       if('title' in item) item.title=raw.trim();
@@ -7317,10 +7327,10 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 </script>
 
 <link rel="stylesheet" href="worksheet.css?v=20261228-restore1">
-<script src="worksheet-engine.js?v=20261229-language1"></script>
+<script src="worksheet-engine.js?v=20261229-course1"></script>
 <script src="worksheet-pdf.js?v=20261229-choices1"></script>
 <script src="worksheet-weak.js?v=20261229-choices1"></script>
 <script src="ferilo-learning.js?v=20261227-learn5"></script>
-<script src="worksheet-ui.js?v=20261229-language1"></script>
+<script src="worksheet-ui.js?v=20261229-course1"></script>
 </body>
 </html>

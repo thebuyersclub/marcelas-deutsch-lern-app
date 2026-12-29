@@ -23,8 +23,24 @@
   const hints=words(item.czech_sentences);
   return hints.length&&hints.length===item.sentences?.length?'Ordne die Sätze nach dieser Vorlage · Seřaď věty podle vzoru:\n'+hints.join(' → '):'Ordne den Dialog · Seřaď rozhovor:';
  }
+ // Match instructions pointing outside the course, not vocabulary like "das Buch".
+ function needsSource(value){
+  const text=s(value);
+  return /(?:^|\s)(?:S\.|Str\.|Seiten?|stran[ayě]|stránk[ayě]|Übungsdialog|Cvičný rozhovor|Abbildung|Abb\.|Foto|Bild|obrázek|Track|Aufgabe|cvičení)\s*\d/iu.test(text)||
+   /(?:im (?:Lehr|Kurs|Arbeits|Schul)buch|auf (?:dem|den) (?:Bild(?:ern)?|Foto(?:s)?)\b|sieh dir (?:das Bild|die Bilder|das Foto) an|hör(?:e|en Sie)? (?:dir |sich )?(?:den Text|den Dialog|die Aufnahme) an|v učebnici|na obrázku|podle obrázku|poslechni si (?:nahrávku|rozhovor))/iu.test(text);
+ }
+ function restoreContext(task,lookup){
+  if(task.kind!=='qa'||!needsSource(task.prompt))return task;
+  const source=lookup(task.code);
+  if(source?.kind==='qa'&&source.answer===task.answer&&source.prompt&&!needsSource(source.prompt))
+   return {...task,prompt:source.prompt};
+  const base=task.prompt.replace(/^Schreibe eine passende Antwort \/ Frage: /,'');
+  const prompt=qaPrompt({base,solution:task.answer});
+  if(!prompt||needsSource(prompt))throw Error('Die Vorlage fehlt. Bitte aktualisiere die Kursdaten. · Chybí zadání. Aktualizuj učivo.');
+  return {...task,prompt};
+ }
  function validFill(item){
-  return typeof item.sentence==='string' && (item.sentence.match(/_{3,}/g)||[]).length===1 &&
+  return typeof item.sentence==='string' && !needsSource(item.sentence) && (item.sentence.match(/_{3,}/g)||[]).length===1 &&
    !!item.sentence.replace(/_+/g,'').trim() && typeof item.correct==='string' && !!normalize(item.correct) && fillChoices(item).length>1;
  }
  function choiceOrder(list,rand=Math.random){
@@ -80,6 +96,7 @@
    const claim=base.slice(dialog[0].length).split('\n')[0].replace('Das Bild kommt vor den Regalen.', 'Irina nennt das Bild vor den Regalen.');
    return dialogues[dialog[1]]+'\n'+claim;
   }
+  if(needsSource(base))return '';
   if(roleHints.has(answer)&&base.split('\n').length===2)return base+'\nAntworte auf Deutsch · Odpověz německy: '+roleHints.get(answer);
   if(/^Bilde die passende Frage/.test(base)){
    const name=answer.match(/(?:Herr|Frau) \S+?(?=\?)/);
@@ -169,7 +186,7 @@
  function catalog(ch,{includeClock=false}={}){
   if(!ch?.id)return [];const out=[],seen=new Set();
   function add(kind,item,part,prompt,answer,more={}){
-   if(!item.id||!s(prompt)||!s(answer))return;const c=code(ch.id,kind,item.id,part);if(seen.has(c))return;seen.add(c);
+   if(!item.id||!s(prompt)||!s(answer)||needsSource(prompt))return;const c=code(ch.id,kind,item.id,part);if(seen.has(c))return;seen.add(c);
    out.push({code:c,chapterId:ch.id,id:String(item.id),kind,lesson:lesson(item),topic:labels[kind],prompt:s(prompt),answer:s(answer),...more});
   }
   for(const [i,[text,...questions]] of (passages[ch.id]||[]).entries()){
@@ -186,7 +203,7 @@
    }
    else if(item.type==='qa'){
     const prompt=qaPrompt(item),answer=s(item.solution||item.correct);
-    const choices=/^Übungsdialog /.test(item.base)&&['Richtig','Falsch'].includes(answer)?['Richtig','Falsch']:undefined;
+    const choices=/Richtig oder falsch\?/i.test(prompt)&&['Richtig','Falsch'].includes(answer)?['Richtig','Falsch']:undefined;
     add('qa',item,'',prompt,answer,{table:'exercises',self:!choices,choices,identityPrompt:'Schreibe eine passende Antwort / Frage: '+s(item.base||item.question)});
    }
    else if(item.type==='order'){const w=words(item.correct);if(w.length>1)add('order',item,'','Ordne die Wörter zu einem Satz: '+shuffled(w,()=>.42).join(' / '),w.join(' '),{table:'exercises',tokens:w,orderLabel:'Ordne die Wörter · Seřaď slova'+(item.cz||item.czech_sentence?' ('+(item.cz||item.czech_sentence)+')':'')+': '});}
@@ -545,6 +562,6 @@
   task.printGrid||task.conjugation||task.kind==='verbs'?verbMatch(task.answer,value):
   ['qa','sentences'].includes(task.kind)&&!task.choices?.length?writingMatch(task.answer,value):textMatch(task.answer,value);return{correct:ok,example:task.answer,feedback:ok?(s(value)===s(task.answer)?'Richtig!':'Richtig! Tipp: '+task.answer):'Noch nicht. Schau dir die Lösung an.'};}
  function cellObservation(state,task,correct,ts=Date.now()){const evidence=root.marcelaEvidence;if(!evidence||!task||task.table!=='grammar_tables')return false;const key=JSON.stringify([task.chapterId,'grammar_cells',task.code,'grammar_cell','cz-de']);const fp=evidence.fingerprint({de:task.answer,cz:task.prompt});const old=state.studyMemory?.[key];const failures=correct?0:Math.min(5,(old?.[1]===fp?Number(old[3])||0:0)+1);state.studyMemory=evidence.mergeStudyMemory(state.studyMemory,{[key]:[ts,fp,Number(correct),failures]});return true;}
- const api={germanPrompt,normalize,textMatch,writingMatch,verbMatch,orderHint,shuffled,validFill,fillChoices,choiceOrder,restoreChoices,qaPrompt,fillPrompt,vocabularyMatch,vocabPrompt,labels,code,catalog,rank,select,resolve,answer,variant,cellObservation,questionIdentity,printCatalog,printLabels,printLessonNames,printSelection,mixedSelection,examQuestionKey,examRound,examCount};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
+ const api={needsSource,restoreContext,germanPrompt,normalize,textMatch,writingMatch,verbMatch,orderHint,shuffled,validFill,fillChoices,choiceOrder,restoreChoices,qaPrompt,fillPrompt,vocabularyMatch,vocabPrompt,labels,code,catalog,rank,select,resolve,answer,variant,cellObservation,questionIdentity,printCatalog,printLabels,printLessonNames,printSelection,mixedSelection,examQuestionKey,examRound,examCount};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
 })(typeof window==='object'?window:globalThis);
 

@@ -1187,7 +1187,7 @@
   if(snapshot?.version!==1||!Array.isArray(snapshot.tasks)||!snapshot.tasks.length||!snapshot.grids||typeof snapshot.chapter!=='string'||snapshot.tasks.some(t=>t.gridId&&!Object.hasOwn(snapshot.grids,t.gridId)))throw Error('Ungültige Druckdaten');
   let sources;
   const lookup=code=>(sources??=new Map((state().chapters||[]).flatMap(ch=>api.catalog(ch)).map(t=>[t.code,t]))).get(code);
-  return snapshot.tasks.map(t=>t.gridId?{...t,printGrid:snapshot.grids[t.gridId]}:api.restoreChoices({...t},lookup));
+  return snapshot.tasks.map(t=>t.gridId?{...t,printGrid:snapshot.grids[t.gridId]}:api.restoreContext(api.restoreChoices({...t},lookup),lookup));
  }
  function mobileTasks(r){
   const tasks=r.status==='ready'?restorePrint(r.snapshot):r.codes.map(code=>({code}));
@@ -1460,7 +1460,9 @@
     fields.push(()=>chosen.length===tokens.length?read():'');options.append(...buttons);draw();
     area.append(el('h3',t.orderLabel),out,options,btn('Letztes zurücknehmen · Zpět',()=>{chosen.pop();draw();saveTokens();},true));
    }else{
-    area.append(el('h3',t.prompt));const input=field('Antwort · Odpověď');input.placeholder='Antwort · Odpověď';
+    const question=el('h3',t.prompt);
+    if(t.prompt.length>130){question.style.fontSize='1rem';question.style.lineHeight='1.5';question.style.textAlign='left';question.style.whiteSpace='pre-line';}
+    area.append(question);const input=field('Antwort · Odpověď');input.placeholder='Antwort · Odpověď';
     input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();next.click();}};
     if(t.choices?.length){
      const options=el('div',undefined,'ferilo-mix-tokens');

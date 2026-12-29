@@ -19,11 +19,73 @@
  const printVerbKey=t=>JSON.stringify([t.chapterId,t.conjugation.tense,questionText(t.conjugation.de)]);
  const verbCohort=t=>JSON.stringify([t.chapterId,t.conjugation.tense]);
  const globalVerbKey=t=>JSON.stringify([t.conjugation.tense,questionText(t.conjugation.de)]);
- // Use the curated cloze options from the app. Keep the actual answer's
- // spelling, and remove equivalent duplicates (the app's checker ignores
- // case/punctuation). A legacy item with no distractors remains free recall;
- // never expose a lone correct answer as a supposed choice bank.
+ function orderHint(item){
+  const hints=words(item.czech_sentences);
+  return hints.length&&hints.length===item.sentences?.length?'Ordne die Sätze nach dieser Vorlage · Seřaď věty podle vzoru:\n'+hints.join(' → '):'Ordne den Dialog · Seřaď rozhovor:';
+ }
+ function validFill(item){
+  return typeof item.sentence==='string' && (item.sentence.match(/_{3,}/g)||[]).length===1 &&
+   !!item.sentence.replace(/_+/g,'').trim() && typeof item.correct==='string' && !!normalize(item.correct) && fillChoices(item).length>1;
+ }
+ function choiceOrder(list,rand=Math.random){
+  const a=list.slice();
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+  return a;
+ }
+ // Recover a missing bank only from the same question. Do not mix in random vocabulary.
+ function restoreChoices(task,lookup){
+  if(task.kind!=='fill')return task;
+  const item={sentence:task.prompt,correct:task.answer,options:task.choices};
+  if(validFill(item)&&task.choices.includes(task.answer)&&fillChoices(item).length===task.choices.length)return task;
+  const source=lookup(task.code);
+  if(source?.kind==='fill'&&(source.prompt===task.prompt||source.identityPrompt===task.prompt)&&source.answer===task.answer)item.options=source.choices;
+  if(!validFill(item))throw Error('Wortauswahl unvollständig. Bitte neu laden. · Chybí výběr slov. Načtěte stránku znovu.');
+  return {...task,choices:choiceOrder(fillChoices(item))};
+ }
+ const pictureWords=new Map(Object.entries({
+  'der Bleistift':'tužka','das Buch':'kniha','das Fenster':'okno','die Flasche':'láhev','das Handy':'mobil',
+  'das Heft':'sešit','der Kugelschreiber':'propiska','das Lineal':'pravítko','der Radiergummi':'guma na mazání',
+  'der Schlüssel':'klíč','der Stuhl':'židle','die Tasse':'šálek','der Tisch':'stůl','die Tür':'dveře (jedny)',
+  'die Uhr':'hodiny','der USB-Stick':'USB flash disk','das Wörterbuch':'slovník','das Sofa':'pohovka',
+  'das Regal':'regál','die Bilder':'obrazy','der Teppich':'koberec','die Lampe':'lampa','der Fernseher':'televize'
+ }));
+ const dialogues={
+  7:'Die Canforas haben schon einen Herd. Ein Regal und eine Spülmaschine fehlen noch.',
+  14:'Irina sagt „Der Sessel gefällt mir, der Schrank nicht. Zuerst hängen wir das Bild auf, dann bauen wir die Regale auf.“',
+  19:'Die Müllers leben in Hannover in einem Haus mit zwei Wohnungen. Sie frühstücken auf ihrem Balkon.',
+  25:'Jan kauft eine Lampe. Einen Schrank hat er schon. Herr Weber sagt „Das Bett für 350 Euro gefällt mir.“'
+ };
+ const roleHints=new Map(Object.entries({
+  'Mein Bauch tut weh.':'Bolí mě břicho.', 'Seit ungefähr einer Stunde.':'Asi hodinu.', 'Alle fünf Minuten.':'Každých pět minut.',
+  'Ich glaube ja.':'Myslím, že ano.', 'Nein, keine bekannten.':'Ne, o žádných nevím.',
+  'Ja, bitte erklären Sie mir die Risiken.':'Ano, vysvětlete mi prosím rizika.', 'Ja, ich versuche es.':'Ano, zkusím to.',
+  'Ja, bitte.':'Ano, prosím.', 'Ja, ich brauche dabei Hilfe.':'Ano, potřebuji s tím pomoct.',
+  'Nein, bitte langsamer.':'Ne, prosím pomaleji.', 'Ja, ich habe schon Kinder.':'Ano, už mám děti.',
+  'Ja, aber heute weniger als sonst.':'Ano, ale dnes méně než obvykle.'
+ }));
+ function qaPrompt(item){
+  const base=s(item.base||item.question),answer=s(item.solution||item.correct);
+  if(!base||!answer)return '';
+  if(/^(Buch S\. 26–27|S\. 28, Foto)/.test(base)){
+   const words=answer.split(', ').map(w=>pictureWords.get(w));
+   if(words.every(Boolean))return 'Schreibe auf Deutsch mit bestimmtem Artikel. · Napiš německy s určitým členem.\n'+words.join(' · ');
+  }
+  const photo=base.match(/^S\. 32, 15a\/([1-5]) · (.+)\n/);
+  if(photo)return photo[2]+'\nNápověda: '+['','lednice','mikrovlnná trouba','fotografie','židle','psací potřeby (Stifte)'][photo[1]]+'.';
+  if(base.startsWith('S. 33, Klingelschilder'))return 'Klingelschilder\nDachgeschoss – Anke und Hans Jansen\n2. Stock rechts – Giesbertz\n1. Stock links – Zafón\nErdgeschoss links – Reinfeldt · rechts – Palisch\n'+base.split('\n')[0].split(' · ')[1];
+  if(base.startsWith('S. 35 ·'))return 'Angebote: 1) Wallenhorst, 90 m² · 2) 1050 € inkl. NK · 3) fünf Zimmer · 4) drei Zimmer in Osnabrück · 5) Wohnung im 3. OG\nGesuche: 6) bis 1200 € warm · 7) fünf Zimmer bei Osnabrück\n'+base.slice(8).split('\n')[0];
+  const dialog=base.match(/^Übungsdialog (\d+) · /);
+  if(dialog&&dialogues[dialog[1]])return dialogues[dialog[1]]+'\n'+base.slice(dialog[0].length).split('\n')[0];
+  if(roleHints.has(answer)&&base.split('\n').length===2)return base+'\nAntworte auf Deutsch · Odpověz německy: '+roleHints.get(answer);
+  if(/^Bilde die passende Frage/.test(base)){
+   const name=answer.match(/(?:Herr|Frau) \S+?(?=\?)/);
+   if(name)return base+'\nVerwende · Použij: '+name[0];
+  }
+  if(['Das ist Goran.','Ich heiße Marija Petrovic.','Ich komme aus Berlin.'].includes(base))return 'Stelle die passende Frage'+(answer.includes(' Sie')?' (Sie)':'')+' · Polož vhodnou otázku.\n'+base;
+  return base.replace(/^(3|20|22) · /,'');
+ }
  function fillPrompt(item){
+  if(/^(Ich|Du|Ihr|Wir|Sie) ___$/.test(item.sentence)&&['bin','bist','sind','seid'].includes(item.correct))return item.sentence+' (sein · být)';
   if(item.sentence==='Was ___ ihr?'){
    if(item.correct==='macht')return item.sentence+' (machen · dělat)';
    if(item.correct==='lernt')return item.sentence+' (lernen · učit se)';
@@ -99,12 +161,19 @@
    }
   }
   for(const item of arr(ch.vocab)){if(s(item.cz)&&s(item.de))add('vocab',item,'','Übersetze ins Deutsche: '+vocabPrompt(item),item.de,{reverse:'Übersetze ins Tschechische: '+item.de,reverseAnswer:item.cz,table:'vocabulary'});}
-  for(const item of arr(ch.sentences)){if(s(item.cz)&&s(item.de)){add('sentences',item,'','Schreibe auf Deutsch: '+item.cz,item.de,{table:'sentences',reverse:'Übersetze ins Tschechische: '+item.de,reverseAnswer:item.cz});const w=item.de.split(/\s+/).filter(Boolean);if(w.length>2)add('order',item,'sentence','Ordne die Wörter zu einem Satz: '+shuffled(w,()=>.42).join(' / '),item.de,{table:'sentences',tokens:w,orderLabel:'Ordne die Wörter zu einem Satz: '});}}
+  for(const item of arr(ch.sentences)){if(s(item.cz)&&s(item.de)){add('sentences',item,'','Schreibe auf Deutsch: '+item.cz,item.de,{table:'sentences',reverse:'Übersetze ins Tschechische: '+item.de,reverseAnswer:item.cz});const w=item.de.split(/\s+/).filter(Boolean);if(w.length>2)add('order',item,'sentence','Ordne die Wörter zu einem Satz: '+shuffled(w,()=>.42).join(' / '),item.de,{table:'sentences',tokens:w,orderLabel:'Ordne die Wörter · Seřaď slova'+(item.cz||item.czech_sentence?' ('+(item.cz||item.czech_sentence)+')':'')+': '});}}
   for(const item of arr(ch.lessons)){
-   if(item.type==='fill')add('fill',item,'','Ergänze: '+s(fillPrompt(item)),s(item.correct),{table:'exercises',choices:fillChoices(item)});
-   else if(item.type==='qa')add('qa',item,'','Schreibe eine passende Antwort / Frage: '+s(item.base||item.question),s(item.solution||item.correct),{table:'exercises',self:true});
-   else if(item.type==='order'){const w=words(item.correct);if(w.length>1)add('order',item,'','Ordne die Wörter zu einem Satz: '+shuffled(w,()=>.42).join(' / '),w.join(' '),{table:'exercises',tokens:w,orderLabel:'Ordne die Wörter zu einem Satz: '});}
-   else if(['sentence-order','sentorder','sentence_order'].includes(item.type)){const w=arr(item.sentences).map(x=>Array.isArray(x)?x.join(' '):s(x)).filter(Boolean);if(w.length>1)add('sentorder',item,'','Ordne die Sätze: '+shuffled(w,()=>.42).map((v,i)=>String.fromCharCode(65+i)+') '+v).join('\n'),w.join('\n'),{table:'exercises',tokens:w,orderLabel:'Ordne die Sätze: ',sentenceOrder:true});}
+   if(item.type==='fill'&&validFill(item)){
+    const prompt='Ergänze: '+s(fillPrompt(item));
+    add('fill',item,'',prompt,s(item.correct),{table:'exercises',choices:fillChoices(item),identityPrompt:prompt.replace(' (sein · být)','')});
+   }
+   else if(item.type==='qa'){
+    const prompt=qaPrompt(item),answer=s(item.solution||item.correct);
+    const choices=/^Übungsdialog /.test(item.base)&&['Richtig','Falsch'].includes(answer)?['Richtig','Falsch']:undefined;
+    add('qa',item,'',prompt,answer,{table:'exercises',self:!choices,choices,identityPrompt:'Schreibe eine passende Antwort / Frage: '+s(item.base||item.question)});
+   }
+   else if(item.type==='order'){const w=words(item.correct);if(w.length>1)add('order',item,'','Ordne die Wörter zu einem Satz: '+shuffled(w,()=>.42).join(' / '),w.join(' '),{table:'exercises',tokens:w,orderLabel:'Ordne die Wörter · Seřaď slova'+(item.cz||item.czech_sentence?' ('+(item.cz||item.czech_sentence)+')':'')+': '});}
+   else if(['sentence-order','sentorder','sentence_order'].includes(item.type)){const w=arr(item.sentences).map(x=>Array.isArray(x)?x.join(' '):s(x)).filter(Boolean);if(w.length>1)add('sentorder',item,'',orderHint(item)+'\n'+shuffled(w,()=>.42).map((v,i)=>String.fromCharCode(65+i)+') '+v).join('\n'),w.join('\n'),{table:'exercises',tokens:w,orderLabel:orderHint(item),sentenceOrder:true});}
   }
   for(const t of arr(ch.grammarTables)){
    const rows=Number(t.rows),cols=Number(t.cols),cells=arr(t.cells);if(rows<2||cols<2||cells.length!==rows*cols)continue;
@@ -120,7 +189,7 @@
   }
   // Topic-specific notes only when a clear, verifiable question can be extracted from the note.
   for(const g of arr(ch.grammar)){const pairs=s(g.text).split(/\n/).map(x=>x.match(/^([^=]{1,60})\s*=\s*([^=]{1,60})$/)).filter(Boolean);for(const [i,p] of pairs.entries()){const a=s(p[1]),b=s(p[2]);if(a&&b)add('grammar',g,'pair:'+a+'='+b,`${g.title}: Ergänze ${a} =`,b,{table:'grammar_notes'});}}
-  if(includeClock){for(let h=0;h<24;h++)for(let m=0;m<60;m++){let n=h===1?'ein':number(h);const answer=n+' Uhr'+(m?' '+number(m):'');const time=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');add('clock',{id:h+':'+m},'',`Schreibe die Uhrzeit: ${time}`,answer,{table:'clock'});}}
+  if(includeClock){for(let h=0;h<24;h++)for(let m=0;m<60;m++){let n=h===1?'ein':number(h);const answer=n+' Uhr'+(m?' '+number(m):'');const time=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');add('clock',{id:h+':'+m},'',`Schreibe die Uhrzeit in Worten (24 Stunden) · Napiš čas slovy: ${time}`,answer,{table:'clock',identityPrompt:'Schreibe die Uhrzeit: '+time});}}
   return out;
  }
  function printCatalog(ch,options={}){
@@ -139,14 +208,14 @@
   }
   return tasks.map(t=>{const open=weak.filter(w=>w.ptype==='paper'?w.code===t.code:t.kind==='clock'?String(w.hours)+':'+String(w.minutes)===t.id:w.id===t.id||w.source_sentence_id===t.id).length;if(weak.some(w=>w.ptype==='paper'&&w.code===t.code))return {...t,priority:35+open};const e=exact.get(t.code);const fp=evidence?.fingerprint({de:t.answer,cz:t.prompt});if(e&&e.fingerprint===fp)return {...t,priority:e.correct?0:20+(e.recentErrors||1)};return {...t,priority:(open?10+open:0)+(recent.get(t.table+'|'+t.id)||0)};});
  }
- function variant(t,rand=Math.random,reverse=false){if(t.tokens){const ordered=shuffled(t.tokens,rand);return{...t,prompt:t.orderLabel+(t.sentenceOrder?'\n'+ordered.map((v,i)=>String.fromCharCode(65+i)+') '+v).join('\n'):ordered.join(' / '))};}if(reverse&&t.reverse)return {...t,prompt:t.reverse,answer:t.reverseAnswer};if(t.choices?.length>1)return {...t,choices:shuffled(t.choices,rand)};return {...t};}
+ function variant(t,rand=Math.random,reverse=false){if(t.tokens){const ordered=shuffled(t.tokens,rand);return{...t,prompt:t.orderLabel+(t.sentenceOrder?'\n'+ordered.map((v,i)=>String.fromCharCode(65+i)+') '+v).join('\n'):ordered.join(' / '))};}if(reverse&&t.reverse)return {...t,prompt:t.reverse,answer:t.reverseAnswer};if(t.choices?.length>1)return {...t,choices:choiceOrder(t.choices,rand)};return {...t};}
  // Worksheet uniqueness is about what a learner actually has to answer,
  // not database IDs, lesson membership, answer-option order, or punctuation.
  const questionText=value=>s(value).normalize('NFC').toLocaleLowerCase('de')
    .replace(/_+/g,' ___ ').replace(/[.!?;,:]+/g,' ').replace(/\s+/g,' ').trim();
  function questionIdentity(t){
   if(t.tokens?.length){return JSON.stringify([t.sentenceOrder?'sentence-order':'word-order',t.tokens.map(questionText).filter(Boolean).sort()]);}
-  const prompt=s(t.prompt);
+  const prompt=s(t.identityPrompt||t.prompt);
   const translation=prompt.match(/^(?:übersetze ins deutsche|schreibe auf deutsch):\s*(.+)$/is);
   if(translation)return JSON.stringify(['cz-de',questionText(translation[1])]);
   // One cloze question with differently ordered distractors or multiple
@@ -410,6 +479,6 @@
  function normalize(v){return s(v).normalize('NFC').toLocaleLowerCase('de').replace(/[.!?;,:]/g,'').replace(/\s+/g,' ');}
  function answer(task,value){const ok=task.kind==='vocab'?vocabularyMatch(task.answer,value):normalize(value)===normalize(task.answer)&&!!normalize(value);return{correct:ok,example:task.answer,feedback:ok?(s(value)===s(task.answer)?'Richtig!':'Richtig! Tipp: '+task.answer):'Noch nicht. Schau dir die Lösung an.'};}
  function cellObservation(state,task,correct,ts=Date.now()){const evidence=root.marcelaEvidence;if(!evidence||!task||task.table!=='grammar_tables')return false;const key=JSON.stringify([task.chapterId,'grammar_cells',task.code,'grammar_cell','cz-de']);const fp=evidence.fingerprint({de:task.answer,cz:task.prompt});const old=state.studyMemory?.[key];const failures=correct?0:Math.min(5,(old?.[1]===fp?Number(old[3])||0:0)+1);state.studyMemory=evidence.mergeStudyMemory(state.studyMemory,{[key]:[ts,fp,Number(correct),failures]});return true;}
- const api={fillPrompt,vocabularyMatch,vocabPrompt,labels,code,catalog,rank,select,resolve,answer,variant,cellObservation,questionIdentity,printCatalog,printLabels,printLessonNames,printSelection,mixedSelection,examQuestionKey,examRound,examCount};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
+ const api={orderHint,shuffled,validFill,fillChoices,choiceOrder,restoreChoices,qaPrompt,fillPrompt,vocabularyMatch,vocabPrompt,labels,code,catalog,rank,select,resolve,answer,variant,cellObservation,questionIdentity,printCatalog,printLabels,printLessonNames,printSelection,mixedSelection,examQuestionKey,examRound,examCount};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
 })(typeof window==='object'?window:globalThis);
 

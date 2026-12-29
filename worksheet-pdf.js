@@ -123,7 +123,8 @@
    const taskCode=alias(i);const lead=(solutions?'[  ] ':'')+(i+1)+'. '+task.topic+(legacy?'':' · '+taskCode);
    const choices=Array.isArray(task.choices)&&task.choices.length>1?task.choices:[];
    const answerIndex=choices.indexOf(task.answer);
-   const text=solutions?(answerIndex>=0?choiceLabel(answerIndex)+' '+task.answer:task.answer):task.kind==='fill'&&!choices.length?task.prompt+'\nFreie Antwort / Volná odpověď.':task.prompt;
+   if(task.kind==='fill'&&answerIndex<0)throw Error('Aufgabe '+(i+1)+': Wortauswahl unvollständig. Bitte neu erstellen.');
+   const text=solutions?(answerIndex>=0?choiceLabel(answerIndex)+' '+task.answer:task.answer):task.prompt;
    font(10,true);let heading=wrap(ctx,lead,W-2*M).length*13;font(11);let body=wrap(ctx,text,W-2*M-12).length*14;
    font(10);const bank=!solutions&&choices.length?choiceLines(ctx,choices,W-2*M-12):[];
    const bankHeight=bank.length?bank.length*13+4:0;

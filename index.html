@@ -2349,6 +2349,7 @@ function addLesson() {
     if (!corr) { showToast('Richtiges Wort eingeben!', 'err'); return; }
     if (_opts.length < 1) { showToast('Mindestens 1 Option hinzufügen!', 'err'); return; }
     const opts = Array.from(new Set([..._opts, corr]));
+    if(!checkFillEntry(sent,corr,opts))return;
     ch.lessons.push({ id: uid(), type: 'fill', sentence: sent, correct: corr, options: opts });
     save(_cache); clear('l-fill-sent', 'l-fill-corr');
     _opts = []; renderOpts();
@@ -3052,7 +3053,7 @@ function mcPick(btn, chosen, corr) {
 // ORDER
 function renderOrder(item, c, groupLabel) {
   _orderSel = [];
-  _orderWords = item.correct.slice().sort(() => Math.random() - 0.5);
+  _orderWords = window.foxlyWorksheet.shuffled(item.correct);
   const corrStr = escJ(item.correct.join(' '));
   c.innerHTML =
     (groupLabel ? '<div class="p-group-prog">' + groupLabel + '</div>' : '')
@@ -3147,9 +3148,9 @@ function renderSentOrder(item, c) {
     renderCard();
     return;
   }
-  const shuffled = correct.slice().sort(() => Math.random() - 0.5);
+  const shuffled = window.foxlyWorksheet.shuffled(correct);
   c.innerHTML =
-    '<div class="p-card"><div class="p-badge">Satz-Reihenfolge</div><div class="p-hint">Ordne die Sätze zum richtigen Absatz:</div></div>'
+    '<div class="p-card"><div class="p-badge">Satz-Reihenfolge</div><div class="p-hint">'+esc(window.foxlyWorksheet.orderHint(item))+'</div></div>'
     + '<div class="order-preview empty" id="order-prev">Sätze antippen…</div>'
     + '<button class="btn-undo" onclick="sentOrderUndo()">↩ Letzten Satz entfernen</button>'
     + '<div class="chips-wrap" id="order-chips" style="align-items:stretch">'
@@ -3160,16 +3161,21 @@ function renderSentOrder(item, c) {
 }
 
 // FILL
+function checkFillEntry(sentence,correct,options){
+  if(window.foxlyWorksheet.validFill({sentence,correct,options}))return true;
+  showToast('Genau eine Lücke (___), die Lösung und mindestens eine andere Antwort eingeben.','err');
+  return false;
+}
 function renderFill(item, c) {
   _fillChosen = '';
   const disp = esc(window.foxlyWorksheet.fillPrompt(item)).replace('___', '<span class="fitb-blank">___</span>');
-  const shuffled = item.options.slice().sort(() => Math.random() - 0.5);
+  const shuffled = window.foxlyWorksheet.choiceOrder(window.foxlyWorksheet.fillChoices(item));
   c.innerHTML =
     '<div class="fitb-sent">' + disp + '</div>'
     + '<div class="fill-chips" id="fill-chips">'
     + shuffled.map(o => '<button class="chip-btn" onclick="fillPick(this,\'' + escJ(o) + '\')">' + esc(o) + '</button>').join('')
     + '</div>'
-    + '<div class="fill-chosen-lbl" id="fill-lbl">Wähle ein Wort oben aus</div>'
+    + '<div class="fill-chosen-lbl" id="fill-lbl">Wähle eine Antwort · Vyber odpověď</div>'
     + '<button class="btn-check" onclick="checkFill(\'' + escJ(item.correct) + '\')">Prüfen</button>'
     + '<button class="btn-skip" onclick="skipCard()">Überspringen →</button>';
 }
@@ -3216,10 +3222,10 @@ function checkTyping(corr) {
 
 // QUESTION-ANSWER
 function renderQA(item, c) {
-  const base = item.base || '';
+  const base = window.foxlyWorksheet.qaPrompt(item);
   const solution = item.solution || '';
   c.innerHTML =
-    '<div class="typing-q"><div class="tq-badge">Frage-Antwortspiel</div><div class="tq-word">' + esc(base) + '</div><div class="p-hint">Schreibe die passende Frage oder Antwort.</div></div>'
+    '<div class="typing-q"><div class="tq-badge">Frage-Antwortspiel</div><div class="tq-word">' + esc(base) + '</div><div class="p-hint">Schreibe auf Deutsch · Piš německy.</div></div>'
     + '<div class="in-area"><input class="big-in" id="qa-in" placeholder="Lösung eingeben…" autocomplete="off" autocorrect="off"/></div>'
     + '<button class="btn-check" onclick="checkQA()">Prüfen</button>'
     + '<button class="btn-skip" onclick="skipCard()">Überspringen →</button>';
@@ -6652,7 +6658,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
   const oldAddLesson=window.addLesson; window.addLesson=function(){ const ch=getCurrentChapter(); if(!ch)return; const before=arr(ch.lessons).length, lesson=val('lesson-lesson')||STANDARD_LESSON; const r=oldAddLesson?oldAddLesson.apply(this,arguments):undefined; arr(ch.lessons).slice(before).forEach(l=>{l.chapterId=ch.id;setLessonName(l,lesson);l.type=normalizeType(l.type);}); saveDb(); setVal('lesson-lesson',lesson); renderAllAdminLists(); return r; };
 
   /* Übungsmodus: Inhalte bleiben kapitelgebunden, Prüfungssimulation sammelt alle Kapitel. */
-  function itemsForMode(ch,mode){ let out=[]; if(!ch)return out; if(mode==='flashcard'||mode==='typing'){ arr(ch.vocab).forEach(v=>out.push(Object.assign({ptype:'vocab',_chapterId:ch.id,_chapterName:ch.name},normalizePair(v)))); if(mode==='typing') arr(ch.sentences).forEach(s=>out.push(Object.assign({ptype:'sentence',_chapterId:ch.id,_chapterName:ch.name},normalizePair(s)))); } else if(mode==='sentences')arr(ch.sentences).forEach(s=>out.push(Object.assign({ptype:'sentence',_chapterId:ch.id,_chapterName:ch.name},normalizePair(s)))); else if(mode==='mc')arr(ch.vocab).forEach(v=>out.push(Object.assign({ptype:'vocab',_chapterId:ch.id,_chapterName:ch.name},normalizePair(v)))); else if(mode==='grammar'){ arr(ch.grammar).forEach(g=>out.push(Object.assign({ptype:'grammar',_chapterId:ch.id,_chapterName:ch.name},g))); arr(ch.grammarTables).forEach(g=>out.push(Object.assign({ptype:'gtable',_chapterId:ch.id,_chapterName:ch.name},g))); } else if(mode==='clock'){ for(let i=0;i<20;i++)out.push({ptype:'clock',_lcMode:'clock',lessonName:STANDARD_LESSON,hours:Math.floor(Math.random()*24),minutes:Math.floor(Math.random()*60)}); } else { const want=LESSON_TYPE_MAP[mode]; arr(ch.lessons).forEach(l=>{ if(normalizeType(l.type)===want)out.push(Object.assign({ptype:mode,_chapterId:ch.id,_chapterName:ch.name},l)); }); } return out.map(x=>setLessonName(x,lessonNameOf(x))).filter(x=>mode==='clock'||['grammar','gtable','order','sentorder','fill','qa'].indexOf(x.ptype)>=0||(x.de&&x.cz)); }
+  function itemsForMode(ch,mode){ let out=[]; if(!ch)return out; if(mode==='flashcard'||mode==='typing'){ arr(ch.vocab).forEach(v=>out.push(Object.assign({ptype:'vocab',_chapterId:ch.id,_chapterName:ch.name},normalizePair(v)))); if(mode==='typing') arr(ch.sentences).forEach(s=>out.push(Object.assign({ptype:'sentence',_chapterId:ch.id,_chapterName:ch.name},normalizePair(s)))); } else if(mode==='sentences')arr(ch.sentences).forEach(s=>out.push(Object.assign({ptype:'sentence',_chapterId:ch.id,_chapterName:ch.name},normalizePair(s)))); else if(mode==='mc')arr(ch.vocab).forEach(v=>out.push(Object.assign({ptype:'vocab',_chapterId:ch.id,_chapterName:ch.name},normalizePair(v)))); else if(mode==='grammar'){ arr(ch.grammar).forEach(g=>out.push(Object.assign({ptype:'grammar',_chapterId:ch.id,_chapterName:ch.name},g))); arr(ch.grammarTables).forEach(g=>out.push(Object.assign({ptype:'gtable',_chapterId:ch.id,_chapterName:ch.name},g))); } else if(mode==='clock'){ for(let i=0;i<20;i++)out.push({ptype:'clock',_lcMode:'clock',lessonName:STANDARD_LESSON,hours:Math.floor(Math.random()*24),minutes:Math.floor(Math.random()*60)}); } else { const want=LESSON_TYPE_MAP[mode]; arr(ch.lessons).forEach(l=>{ if(normalizeType(l.type)===want&&(mode!=='fill'||window.foxlyWorksheet.validFill(l))&&(mode!=='qa'||window.foxlyWorksheet.qaPrompt(l)))out.push(Object.assign({ptype:mode,_chapterId:ch.id,_chapterName:ch.name},l)); }); } return out.map(x=>setLessonName(x,lessonNameOf(x))).filter(x=>mode==='clock'||['grammar','gtable','order','sentorder','fill','qa'].indexOf(x.ptype)>=0||(x.de&&x.cz)); }
   window.__targetFixBuildModeItems=itemsForMode; window.__seniorItemsForMode=itemsForMode;
   function ensureLessonSelectView(){ if(byId('lesson-select'))return; const mode=byId('mode-select'); if(!mode)return; const v=document.createElement('div'); v.className='view'; v.id='lesson-select'; v.innerHTML='<div class="navbar"><button class="btn-back" type="button" onclick="startModeSelect()">‹ Zurück</button><span class="navbar-title" id="lesson-select-title">Lektion wählen</span><span></span></div><div class="scroll"><div style="padding:16px 16px 90px" id="lesson-select-list"></div></div>'; mode.insertAdjacentElement('afterend',v); }
   window.openLessonSelect=function(mode){ normalizeApp(); const ch=getCurrentChapter(); if(!ch){toast('Bitte zuerst ein Kapitel auswählen.');return;} ensureLessonSelectView(); const all=itemsForMode(ch,mode); if(!all.length){toast('Keine Inhalte für diesen Modus.','err');return;} const names=[STANDARD_LESSON]; all.forEach(i=>{const n=lessonNameOf(i); if(n!==STANDARD_LESSON&&names.indexOf(n)<0)names.push(n);}); const title=byId('lesson-select-title'); if(title)title.textContent=(MODE_LABELS[mode]||mode)+' · Lektion wählen'; const list=byId('lesson-select-list'); if(!list)return; list.innerHTML='<div class="ch-card" data-senior-final-start="1" data-mode="'+html(mode)+'" data-lesson=""><div class="ch-body"><div class="ch-name">Alle gemeinsam</div><div class="ch-meta">'+all.length+' passende Einträge</div></div><div class="ch-arr">›</div></div>'+names.map(n=>{const cnt=all.filter(i=>lessonNameOf(i)===n).length; return '<div class="ch-card" data-senior-final-start="1" data-mode="'+html(mode)+'" data-lesson="'+html(n)+'"><div class="ch-body"><div class="ch-name">'+html(n)+'</div><div class="ch-meta">'+cnt+' Einträge</div></div><div class="ch-arr">›</div></div>';}).join(''); show('lesson-select'); };
@@ -6873,6 +6879,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
       ch.lessons.push({id:uidSafe(),chapterId:ch.id,lessonName:lesson,type:'sentence-order',sentences:sentOrderDraft.slice()}); sentOrderDraft=[]; setVal('sa-sentorder-line','');
     } else if(cat==='fill'){
       var fs=val('sa-fill-sentence'), corr=val('sa-fill-correct'), opts=val('sa-fill-options').split(',').map(function(x){return x.trim();}).filter(Boolean); if(!fs||fs.indexOf('___')===-1){toast('Satz mit ___ eingeben','err');return;} if(!corr){toast('Richtiges Wort eingeben','err');return;} if(opts.indexOf(corr)<0)opts.push(corr);
+      if(!checkFillEntry(fs,corr,opts))return;
       ch.lessons.push({id:uidSafe(),chapterId:ch.id,lessonName:lesson,type:'fill',sentence:fs,correct:corr,options:opts}); setVal('sa-fill-sentence',''); setVal('sa-fill-correct',''); setVal('sa-fill-options','');
     } else if(cat==='qa'){
       var base=val('sa-qa-base'), sol=val('sa-qa-solution'); if(!base||!sol){toast('Anzeige und Lösung ausfüllen','err');return;}
@@ -6899,7 +6906,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
     } else if(cat==='sentorder'){
       var joined=prompt('Sätze mit | trennen:', arr(item.sentences).join(' | ')); if(joined===null)return; item.sentences=joined.split('|').map(function(x){return x.trim();}).filter(Boolean); item.type='sentence-order';
     } else if(cat==='fill'){
-      var fs=prompt('Satz mit ___:', item.sentence||''); if(fs===null)return; var corr=prompt('Richtiges Wort:', item.correct||''); if(corr===null)return; var opts=prompt('Optionen mit Komma:', arr(item.options).join(', ')); if(opts===null)return; item.sentence=fs.trim(); item.correct=corr.trim(); item.options=opts.split(',').map(function(x){return x.trim();}).filter(Boolean); if(item.options.indexOf(item.correct)<0)item.options.push(item.correct); item.type='fill';
+      var fs=prompt('Satz mit ___:', item.sentence||''); if(fs===null)return; var corr=prompt('Richtiges Wort:', item.correct||''); if(corr===null)return; var opts=prompt('Optionen mit Komma:', arr(item.options).join(', ')); if(opts===null)return; if(!checkFillEntry(fs,corr,opts.split(',')))return; item.sentence=fs.trim(); item.correct=corr.trim(); item.options=opts.split(',').map(function(x){return x.trim();}).filter(Boolean); if(item.options.indexOf(item.correct)<0)item.options.push(item.correct); item.type='fill';
     } else if(cat==='qa'){
       var base=prompt('Basissatz / Anzeige:', item.base||''); if(base===null)return; var sol=prompt('Lösungssatz:', item.solution||''); if(sol===null)return; item.base=base.trim(); item.solution=sol.trim(); item.type='qa';
     }
@@ -7018,7 +7025,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
       var fs=prompt('Satz mit ___:', item.sentence || ''); if(fs===null) return;
       var corr=prompt('Richtiges Wort:', item.correct || ''); if(corr===null) return;
       var opts=prompt('Antwortoptionen mit Komma:', arr(item.options).join(', ')); if(opts===null) return;
-      item.sentence=fs.trim(); item.correct=corr.trim();
+      if(!checkFillEntry(fs,corr,opts.split(',')))return; item.sentence=fs.trim(); item.correct=corr.trim();
       item.options=opts.split(',').map(function(x){return x.trim();}).filter(Boolean);
       if(item.options.indexOf(item.correct)<0) item.options.push(item.correct);
     } else if(item.type === 'qa'){
@@ -7315,10 +7322,10 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 </script>
 
 <link rel="stylesheet" href="worksheet.css?v=20261228-restore1">
-<script src="worksheet-engine.js?v=20261228-offline2"></script>
-<script src="worksheet-pdf.js?v=20261227-learn5"></script>
-<script src="worksheet-weak.js?v=20261228-offline2"></script>
+<script src="worksheet-engine.js?v=20261229-choices1"></script>
+<script src="worksheet-pdf.js?v=20261229-choices1"></script>
+<script src="worksheet-weak.js?v=20261229-choices1"></script>
 <script src="ferilo-learning.js?v=20261227-learn5"></script>
-<script src="worksheet-ui.js?v=20261228-guide7"></script>
+<script src="worksheet-ui.js?v=20261229-choices1"></script>
 </body>
 </html>

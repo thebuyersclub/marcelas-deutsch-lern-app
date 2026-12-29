@@ -1179,7 +1179,9 @@
  }
  function restorePrint(snapshot){
   if(snapshot?.version!==1||!Array.isArray(snapshot.tasks)||!snapshot.tasks.length||!snapshot.grids||typeof snapshot.chapter!=='string'||snapshot.tasks.some(t=>t.gridId&&!Object.hasOwn(snapshot.grids,t.gridId)))throw Error('Ungültige Druckdaten');
-  return snapshot.tasks.map(t=>t.gridId?{...t,printGrid:snapshot.grids[t.gridId]}:{...t});
+  let sources;
+  const lookup=code=>(sources??=new Map((state().chapters||[]).flatMap(ch=>api.catalog(ch)).map(t=>[t.code,t]))).get(code);
+  return snapshot.tasks.map(t=>t.gridId?{...t,printGrid:snapshot.grids[t.gridId]}:api.restoreChoices({...t},lookup));
  }
  function mobileTasks(r){
   const tasks=r.status==='ready'?restorePrint(r.snapshot):r.codes.map(code=>({code}));
@@ -1454,7 +1456,17 @@
    }else{
     area.append(el('h3',t.prompt));const input=field('Antwort · Odpověď');input.placeholder='Antwort · Odpověď';
     input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();next.click();}};
-    if(t.choices?.length){const options=el('div',undefined,'ferilo-mix-tokens');for(const v of t.choices)options.append(btn(v,()=>{input.value=v;input.oninput();},true));area.append(options);}
+    if(t.choices?.length){
+     const options=el('div',undefined,'ferilo-mix-tokens');
+     const buttons=t.choices.map(v=>btn(v,()=>{input.value=v;input.oninput();},true));
+     const update=()=>buttons.forEach((b,i)=>{
+      const active=input.value===t.choices[i];
+      b.setAttribute('aria-pressed',String(active));b.style.outline=active?'3px solid #399c91':'';
+      b.style.whiteSpace='normal';
+     });
+     input.addEventListener('input',update);buttons.forEach(b=>b.addEventListener('click',update));update();
+     options.append(...buttons);area.append(el('strong','Wähle eine Antwort · Vyber odpověď'),options);
+    }
     area.append(input);fields.push(()=>input.value);
    }
    body.append(area,notice,next,btn('Überspringen · Přeskočit',()=>advance(unit.map(()=>false)),true));

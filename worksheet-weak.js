@@ -97,6 +97,25 @@
    root.showFeedback?.(!!ok,esc(answer));
    if(ok&&tip){const out=root.document.getElementById('fb-answer');if(out)out.append(el('br'),root.document.createTextNode(tip));}
   };
+  if(task.choices?.length>1){
+   const bank=el('div',undefined,'fill-chips'),label=el('p','Wähle eine Antwort · Vyber odpověď','p-hint');
+   let selected='';
+   const check=button('Prüfen · Zkontrolovat',()=>{
+    if(!selected)return;
+    const result=api().answer(task,selected);
+    feedback(result.correct,result.example,'',[...buttons,check]);
+   });
+   check.disabled=true;
+   const buttons=task.choices.map(value=>{
+    const b=button(value,()=>{
+     if(finished||!isCurrent())return;
+     selected=value;check.disabled=false;label.textContent='Gewählt · Vybráno: '+value;
+     buttons.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+    },'chip-btn');
+    b.setAttribute('aria-pressed','false');b.style.whiteSpace='normal';return b;
+   });
+   bank.append(...buttons);c.append(label,bank,check);return true;
+  }
   if(task.self){
    // Open questions may have many valid answers: an explicit self-check is better
    // than treating a reference answer as the only possible correct answer.

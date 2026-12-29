@@ -26,7 +26,7 @@
     next.searchParams.set('foxly_reload',String(Date.now())+'-'+(window.crypto?.randomUUID?.()||Math.random().toString(36).slice(2)));
     return next.href;
   }
-  async function signOut(broadcast = true, fresh = false) {
+  async function signOut(broadcast = true, fresh = false, farewellReady = null) {
     const previous=session;
     session=null;
     document.body.style.visibility='hidden';
@@ -34,12 +34,14 @@
     try {
       await store.clear();
       if(broadcast)channel?.postMessage('logout');
+      if(farewellReady)await farewellReady;
       if(fresh){
         try{window.location.replace(freshLoginUrl());}catch(_){window.location.reload();}
       }else window.location.reload();
       return true;
     } catch (_) {
       window.marcelaData?.cancelSignOut?.();
+      if(farewellReady)await farewellReady;
       document.body.style.visibility='visible';
       document.body.replaceChildren();
       const notice=document.createElement('p');
@@ -53,17 +55,20 @@
   function requestSignOut(){
     if(signOutDialog)return;
     const owner=session;
-    if(owner?.offline){if(confirm('Offline abmelden? Für die nächste Anmeldung brauchst du Internet. Ungesendete Änderungen bleiben für dieses Profil gesichert.'))void signOut();return;}
-    if(!owner?.verified){void signOut();return;}
+    if(owner?.offline){if(!confirm('Offline abmelden? Für die nächste Anmeldung brauchst du Internet. Ungesendete Änderungen bleiben für dieses Profil gesichert.'))return;}
+    else if(!owner?.verified){void signOut();return;}
     const source=document.getElementById('marcela-signout');
     if(source){source.disabled=true;source.setAttribute('aria-busy','true');}
-    const dialog=document.createElement('dialog');dialog.className='foxly-exam-history';dialog.setAttribute('aria-labelledby','foxly-signout-title');signOutDialog=dialog;
-    const title=document.createElement('h2');title.id='foxly-signout-title';title.textContent='Lernstand sichern / Uložit pokrok';
+    const dialog=document.createElement('dialog');dialog.id='ferilo-farewell';dialog.setAttribute('aria-labelledby','foxly-signout-title');signOutDialog=dialog;
+    const panel=document.createElement('div');panel.className='foxly-loading-panel';
+    panel.innerHTML=`<div class="l-ico" aria-hidden="true"><span class="foxly-loading-mascot"></span></div>
+      <h2 id="foxly-signout-title">Bis zum nächsten Mal!<span lang="cs">Tak zase příště!</span></h2>`;
+    dialog.append(panel);
     const status=document.createElement('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
     const actions=document.createElement('div');actions.style.cssText='display:grid;gap:8px;margin-top:12px';
     const retry=document.createElement('button');retry.type='button';retry.className='teacher-button';retry.textContent='Erneut versuchen / Zkusit znovu';retry.hidden=true;
     const cancel=document.createElement('button');cancel.type='button';cancel.className='teacher-button secondary';cancel.textContent='Abbrechen / Zrušit';cancel.hidden=true;
-    actions.append(retry,cancel);dialog.append(title,status,actions);document.body.append(dialog);
+    actions.append(retry,cancel);panel.append(status,actions);document.body.append(dialog);
     let running=false,locked=[];
     function dismiss(){
       if(running)return;
@@ -75,7 +80,7 @@
     }
     cancel.onclick=dismiss;dialog.addEventListener('cancel',e=>{e.preventDefault();if(!running)dismiss();});
     try{if(typeof dialog.showModal!=='function')throw Error('Modal unavailable');dialog.showModal();}
-    catch(_){dialog.setAttribute('open','');dialog.style.cssText+=';position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:25000;';for(const node of Array.from(document.body.children||[])){if(node!==dialog&&!node.inert){node.inert=true;locked.push(node);}}}
+    catch(_){dialog.setAttribute('open','');dialog.style.cssText+=';position:fixed;inset:0;z-index:25000;';for(const node of Array.from(document.body.children||[])){if(node!==dialog&&!node.inert){node.inert=true;locked.push(node);}}}
     const reasons=new Map([
       ['Bitte erneut anmelden.','Přihlas se prosím znovu.'],
       ['Abmeldung wird bereits vorbereitet.','Odhlášení už probíhá.'],
@@ -96,6 +101,13 @@
     async function run(){
       if(running||signOutDialog!==dialog)return;
       running=true;retry.hidden=true;cancel.hidden=true;
+      dialog.classList.remove('save-error');
+      const minimum=new Promise(resolve=>{
+        const start=()=>setTimeout(resolve,3000);
+        if(document.hidden||!window.requestAnimationFrame)start();
+        else window.requestAnimationFrame(start);
+      });
+      if(owner.offline){await signOut(true,false,minimum);return;}
       status.textContent='Lernstand wird mit dem Server abgeglichen … / Pokrok se synchronizuje se serverem …';
       try{
         if(session!==owner)throw Error('Konto gewechselt.');
@@ -112,11 +124,13 @@
         const cleared=window.marcelaData.clearSignOutCache();
         if(session!==owner||!cleared?.ok)throw Error(cleared?.reason);
         status.textContent='Lernstand gesichert. Ferilo wird aktuell neu geladen. / Pokrok uložen. Ferilo se načte znovu.';
-        await signOut(true,true);
+        await signOut(true,true,minimum);
       }catch(error){
         window.marcelaData?.cancelSignOut?.();
         const reason=reasons.has(error?.message)?error.message:null;
         status.textContent=(reason||'Die Abmeldung konnte nicht abgeschlossen werden.')+' Du bleibst angemeldet. Bitte lösche keine App-Daten. / '+(reasons.get(reason)||'Odhlášení se nezdařilo.')+' Zůstáváš přihlášený. Nemaž data aplikace.';
+        await minimum;
+        dialog.classList.add('save-error');
         retry.hidden=false;cancel.hidden=false;
       }finally{running=false;}
     }

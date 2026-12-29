@@ -576,7 +576,7 @@ textarea.fc{resize:vertical;min-height:68px}
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
 }
-#marcela-signout > strong { grid-column: 2; text-align: center; }
+#marcela-signout > .signout-label { grid-column: 2; display: grid; gap: 1px; line-height: 1.12; text-align: center; }
 #marcela-signout > img { grid-column: 3; justify-self: end; max-width: 100%; height: auto; margin-block: -5px; }
 [data-theme="dark"] #marcela-signout { border-color: var(--sep) !important; }
 [data-theme="dark"] #marcela-save-status { border: 1px solid var(--sep); }
@@ -870,7 +870,7 @@ textarea.fc{resize:vertical;min-height:68px}
       </section>
 
       <button type="button" class="foxly-weak foxly-signout" id="marcela-signout" hidden>
-        <strong>Abmelden</strong>
+        <span class="signout-label"><strong>Abmelden</strong><small lang="cs">Odhlásit se</small></span>
         <img src="ferilo-abschied.webp" alt="" width="58" height="58">
       </button>
     </main>

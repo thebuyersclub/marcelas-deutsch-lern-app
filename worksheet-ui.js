@@ -380,8 +380,8 @@
    const check=btn('Prüfen · Zkontrolovat',async()=>{
     if(!guard(id,token)||!input.value.trim()||check.disabled)return;
     let ok=api.answer(t,input.value).correct;check.disabled=input.disabled=true;
-    if(!ok&&needsReview(t,input.value)&&navigator.onLine){
-     try{ok=await alternative(t,input.value,id);}catch{if(!confirm('KI nicht verfügbar. Nur anhand der Musterlösung prüfen?')){check.disabled=input.disabled=false;return;}}
+    if(!ok&&needsReview(t,input.value)){
+     try{ok=await alternative(t,input.value,id);}catch{if(!guard(id,token)||!confirm(bi('Die KI kann deine Antwort gerade nicht prüfen. Nur mit der Musterlösung vergleichen?','Teď není možné ověřit odpověď pomocí AI. Porovnat ji jen se vzorovým řešením?'))){check.disabled=input.disabled=false;return;}}
      if(!guard(id,token))return;
     }
     const item={event_id:crypto.randomUUID(),code:t.code,correct:ok},key='ferilo:drill:'+id+':'+Date.now()+item.event_id;
@@ -395,10 +395,12 @@
      window.save?.(data);
     }
     if(q.streak===2)done++;else queue.push(q);
-    panel.append(el('strong',ok?'✓ Richtig':'✗ '+t.answer),btn('Weiter · Další',next));
+    const feedback=el('strong',ok?'✓ Richtig · Správně':bi('Musterlösung','Vzorové řešení')+' — '+t.answer);
+    feedback.style.whiteSpace='pre-line';feedback.setAttribute('role','status');
+    panel.append(feedback,btn('Weiter · Další',next));
    });
    input.onkeydown=e=>{if(e.key==='Enter')check.click();};
-   panel.append(el('p',t.prompt));
+   const prompt=el('p',t.prompt);prompt.style.whiteSpace='pre-line';panel.append(prompt);
    if(t.choices?.length)for(const option of t.choices)panel.append(btn(option,()=>{if(!check.disabled)input.value=option;},true));
    panel.append(input,check);body.append(panel);input.focus();
   }
@@ -1102,7 +1104,20 @@
   const number=el('output','20'),range=el('input');range.type='range';range.min='10';range.max='50';range.step='1';range.value='20';const slider=el('label','Anzahl Aufgaben / Počet úloh: ','foxly-print-slider');slider.append(number,range);body.append(slider,el('p',bi('30 Sekunden je Aufgabe auf dem Arbeitsblatt, am Handy und auf Papier. In einer Grammatiktabelle zählt jedes freie Feld als eine Aufgabe. Das PDF-Erstellen selbst zählt nicht.','Za každou skutečně vyřešenou úlohu se započítá 30 sekund. V gramatické tabulce je každé prázdné pole jedna úloha. Samotné vytvoření PDF se nepočítá.')));
   const result=el('div',undefined,'foxly-print-result'),status=el('p');status.setAttribute('role','status');let busy=false;
   const clearDraft=()=>{draft=null;for(const url of urls)URL.revokeObjectURL(url);urls=[];result.replaceChildren();mobile.hidden=false;create.textContent=bi('PDF erstellen','Vytvořit PDF');};
-  const changed=()=>{if(busy)return;clearDraft();number.textContent=range.value;status.textContent='';};body.append(status);
+  const changed=()=>{
+   if(busy)return;
+   clearDraft();
+   const selected=getChecked(kinds),grammar=selected.includes('grammar');
+   const onlyGrid=grammar&&selected.length===1&&!getChecked(lessons).length&&
+     (!weak.checked||!t.some(x=>!x.conjugation&&x.priority>0));
+   const wanted=Number(range.value);
+   range.min=onlyGrid?'18':grammar?String(18+Math.max(1,selected.length-1)):'10';
+   range.max=onlyGrid?'36':'50';
+   range.step=onlyGrid?'18':'1';
+   range.value=String(onlyGrid?Math.max(18,Math.min(36,Math.round(wanted/18)*18)):wanted);
+   number.textContent=range.value;
+   status.textContent=grammar?bi('Eine Tabelle enthält 18 Aufgaben und je eine Vorgabe pro Verb.','Tabulka obsahuje 18 úloh a jeden vzorový tvar u každého slovesa.'):'';
+  };body.append(status);
   [lessons,kinds,weak,range].forEach(x=>x.addEventListener('change',changed));range.addEventListener('input',()=>{number.textContent=range.value;if(!busy)clearDraft();});
   const mobile=btn(bi('Am Handy starten','Spustit v mobilu'),()=>build(true));
   const create=btn(bi('PDF erstellen','Vytvořit PDF'),()=>build(false),true);
@@ -1430,7 +1445,7 @@
    }
    const next=btn(at+unit.length===tasks.length?(exam?'Prüfung abschließen · Dokončit':'Arbeitsblatt abschließen · Dokončit'):'Weiter · Další',()=>{
     const values=fields.map(read=>read());
-    if(values.some(v=>!v.trim())){notice.textContent='Bitte alle Felder ausfüllen oder überspringen.';return;}
+    if(values.some(v=>!v.trim())){notice.textContent=bi('Bitte vervollständige die Aufgabe oder überspringe sie.','Dokonči úlohu, nebo ji přeskoč.');return;}
     if(deadline&&Date.now()>=deadline){tick();return;}
     advance(unit.map((q,i)=>{answers[at+i]=values[i];const ok=api.answer(q,values[i]).correct;if(!ok&&needsReview(q,values[i]))review.push(at+i);return ok;}));
    });
@@ -1462,7 +1477,7 @@
    }else{
     const question=el('h3',t.prompt);
     if(t.prompt.length>130){question.style.fontSize='1rem';question.style.lineHeight='1.5';question.style.textAlign='left';question.style.whiteSpace='pre-line';}
-    area.append(question);const input=field('Antwort · Odpověď');input.placeholder='Antwort · Odpověď';
+    question.style.whiteSpace='pre-line';area.append(question);const input=field('Antwort · Odpověď');input.placeholder='Antwort · Odpověď';
     input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();next.click();}};
     if(t.choices?.length){
      const options=el('div',undefined,'ferilo-mix-tokens');

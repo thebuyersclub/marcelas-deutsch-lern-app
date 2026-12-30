@@ -94,7 +94,7 @@
    if(finished||!isCurrent()||!stored())return;
    finished=true;for(const node of controls)node.disabled=true;
    if(ok&&typeof _pScore==='number')_pScore++;
-   root.showFeedback?.(!!ok,esc(answer));
+   root.showFeedback?.(!!ok,answer);
    if(ok&&tip){const out=root.document.getElementById('fb-answer');if(out)out.append(el('br'),root.document.createTextNode(tip));}
   };
   if(task.choices?.length>1){

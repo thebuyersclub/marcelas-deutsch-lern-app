@@ -750,12 +750,12 @@ textarea.fc{resize:vertical;min-height:68px}
 <div id="toast"></div>
 
 <!-- Feedback Overlay -->
-<div id="fb-overlay">
-  <div class="fb-card">
+<div id="fb-overlay" aria-live="polite">
+  <div class="fb-card" style="max-height:85dvh;overflow:auto;overflow-wrap:anywhere">
     <div class="fb-emoji" id="fb-emoji"></div>
     <div class="fb-title" id="fb-title">Richtig!</div>
     <div class="fb-answer" id="fb-answer"></div>
-    <button class="fb-btn" onclick="nextCard()">Weiter →</button>
+    <button class="fb-btn" onclick="nextCard()">Weiter · Další →</button>
   </div>
 </div>
 
@@ -835,17 +835,17 @@ textarea.fc{resize:vertical;min-height:68px}
       </div>
 
       <button type="button" id="study-card" class="foxly-mode foxly-mode-solo" onclick="marcelaTeacher.study()">
-        <span class="foxly-mode-copy"><strong>Lernen!</strong><span>Učit se samostatně</span><small>Kapitel, Vokabeln und Übungen</small></span>
+        <span class="foxly-mode-copy"><strong>Selbst lernen</strong><span lang="cs">Učit se samostatně</span><small>Kapitel, Vokabeln und Übungen</small></span>
         <span class="foxly-home-art" aria-hidden="true"></span>
       </button>
 
       <button type="button" id="btn-learn" class="foxly-mode foxly-mode-ai" onclick="_sqLearn()">
         <span class="foxly-mascot foxly-hero-mascot foxly-home-art" aria-hidden="true"></span>
-        <span class="foxly-mode-copy"><strong>Lernen mit Ferilo!</strong><span lang="cs">Uč se s Ferilem!</span><small>Dein KI-Deutschlehrer</small></span>
+        <span class="foxly-mode-copy"><strong>Lernen mit Ferilo!</strong><span lang="cs">Uč se s Ferilem!</span><small>Dein KI-Sprachtrainer</small></span>
       </button>
 
       <button id="foxly-errors" class="foxly-mode foxly-mode-errors" type="button" onclick="foxlyOpenWeakChapters()">
-        <span class="foxly-mode-copy"><strong>Meine Fehler üben</strong><span lang="cs">Procvičit chyby</span><small lang="cs">pro každou kapitolu</small></span>
+        <span class="foxly-mode-copy"><strong>Meine Fehler üben</strong><span lang="cs">Procvičit chyby</span><small lang="cs">podle kapitol</small></span>
         <span class="foxly-home-art" aria-hidden="true"></span>
       </button>
 
@@ -2468,6 +2468,11 @@ function reloadWeakQueue() {
     showResult();
     return;
   }
+  // Each completed round contributes both its hits and its attempts.
+  _pTotalScore += _pScore;
+  _pTotalCards += _pQ.length;
+  _pRound++;
+  _pScore = 0;
   // Rebuild queue from remaining weak items, shuffle
   const items = keys.map(k => {
     const w = weak[k];
@@ -3046,6 +3051,7 @@ function renderMC(item, c) {
     + '</div>';
 }
 function mcPick(btn, chosen, corr) {
+  if (document.getElementById('fb-overlay').classList.contains('show')) return;
   document.querySelectorAll('.mc-opt').forEach(b => b.onclick = null);
   const ok = chosen === corr;
   if (ok) { btn.classList.add('correct'); _pScore++; showFeedback(true, corr); }
@@ -3070,6 +3076,7 @@ function renderOrder(item, c, groupLabel) {
 }
 
 function orderPick(i, w) {
+  if (_orderSel.some(x=>x.i===i)) return;
   _orderSel.push({ i, w });
   document.getElementById('chip-' + i).classList.add('used');
   const prev = document.getElementById('order-prev');
@@ -3085,8 +3092,9 @@ function orderUndo() {
   else { prev.textContent = 'Wörter antippen…'; prev.classList.add('empty'); }
 }
 function checkOrder(corr) {
+  if (document.getElementById('fb-overlay').classList.contains('show')) return;
   const ans = _orderSel.map(x => x.w).join(' ');
-  if (!ans.trim()) { showToast('Erst Wörter auswählen!', 'err'); return; }
+  if (!ans.trim() || _orderSel.length!==_orderWords.length) { showToast('Wähle alle Wörter aus. · Vyber všechna slova.', 'err'); return; }
   const ok = norm(ans) === norm(corr);
   const item = _pQ[_pI];
   if (ok) {
@@ -3110,6 +3118,7 @@ function normalizeSentenceOrder(sentences) {
 }
 
 function sentOrderPick(i, sentence) {
+  if (_orderSel.some(x=>x.i===i)) return;
   _orderSel.push({ i, w: sentence });
   document.getElementById('chip-' + i).classList.add('used');
   const prev = document.getElementById('order-prev');
@@ -3131,10 +3140,11 @@ function sentOrderUndo() {
 }
 
 function checkSentOrder() {
+  if (document.getElementById('fb-overlay').classList.contains('show')) return;
   const item = _pQ[_pI];
   const correct = normalizeSentenceOrder(item.sentences);
   const ans = _orderSel.map(x => x.w);
-  if (!ans.length) { showToast('Erst Sätze auswählen!', 'err'); return; }
+  if (!ans.length || ans.length!==correct.length) { showToast('Wähle alle Sätze aus. · Vyber všechny věty.', 'err'); return; }
   const ok = ans.length === correct.length && ans.every((s, i) => norm(s) === norm(correct[i]));
   if (ok) _pScore++;
   showFeedback(ok, correct.map((s, i) => (i + 1) + '. ' + s).join('\n'));
@@ -3176,7 +3186,10 @@ function checkFillEntry(sentence,correct,options){
 }
 function renderFill(item, c) {
   _fillChosen = '';
-  const disp = esc(window.foxlyWorksheet.fillPrompt(item)).replace('___', '<span class="fitb-blank">___</span>');
+  if (!window.foxlyWorksheet.validFill(item)) {
+    c.innerHTML='<button class="btn-skip" onclick="nextCard()">Unvollständige Aufgabe auslassen · Přeskočit neúplnou úlohu</button>';return;
+  }
+  const disp = esc(window.foxlyWorksheet.fillPrompt(item)).replace(/_{3,}/, '<span class="fitb-blank">___</span>');
   const shuffled = window.foxlyWorksheet.choiceOrder(window.foxlyWorksheet.fillChoices(item));
   c.innerHTML =
     '<div class="fitb-sent">' + disp + '</div>'
@@ -3189,11 +3202,14 @@ function renderFill(item, c) {
 }
 function fillPick(btn, v) {
   _fillChosen = v;
-  document.querySelectorAll('#fill-chips .chip-btn').forEach(b => b.style.opacity = '1');
-  btn.style.opacity = '.4';
-  document.getElementById('fill-lbl').textContent = 'Gewählt: ' + v;
+  document.querySelectorAll('#fill-chips .chip-btn').forEach(b => {
+    b.setAttribute('aria-pressed',String(b===btn));
+    b.style.outline=b===btn?'3px solid #399c91':'';
+  });
+  document.getElementById('fill-lbl').textContent = 'Gewählt · Vybráno: ' + v;
 }
 function checkFill(corr) {
+  if (document.getElementById('fb-overlay').classList.contains('show')) return;
   if (!_fillChosen) { showToast('Erst ein Wort auswählen!', 'err'); return; }
   const ok = norm(_fillChosen) === norm(corr);
   if (ok) _pScore++;
@@ -3220,7 +3236,7 @@ function renderTyping(item, c) {
 }
 function checkTyping(corr) {
   const el = document.getElementById('typing-in');
-  if (!el || !el.value.trim()) return;
+  if (!el || el.disabled || !el.value.trim()) return;
   const task=_pQ[_pI];
   const ok = (task?.ptype==='sentence'||task?._sentenceMode)?window.foxlyWorksheet.writingMatch(corr,el.value):window.foxlyWorksheet.vocabularyMatch(corr,el.value);
   el.classList.add(ok ? 'ok' : 'bad');
@@ -3247,8 +3263,8 @@ function renderQA(item, c) {
 function checkQA() {
   const item = _pQ[_pI];
   const el = document.getElementById('qa-in');
-  if (!item || !el || !el.value.trim()) return;
-  const corr = item.solution || '';
+  if (!item || !el || el.disabled || !el.value.trim()) return;
+  const corr = item.solution || item.correct || '';
   const ok = window.foxlyWorksheet.writingMatch(corr,el.value);
   el.classList.add(ok ? 'ok' : 'bad');
   el.disabled = true;
@@ -3323,7 +3339,10 @@ function renderClock(item, c) {
 function checkClock() {
   const inH = document.getElementById('clock-h');
   const inM = document.getElementById('clock-m');
-  if (!inH) return;
+  if (!inH || inH.disabled) return;
+  if (!inH.value.trim() || (_clockMins && !inM?.value.trim())) {
+    showToast('Bitte ergänze die Uhrzeit. · Doplň celý čas.', 'err'); return;
+  }
 
   const valH = norm(inH.value);
   const okH = valH === norm(_clockH);
@@ -3342,10 +3361,21 @@ function checkClock() {
 // WEAK SPOTS RENDER — uses original mode per item
 function renderWeak(item, c) {
   if(item?.ptype==='paper'&&window.foxlyWorksheetWeak?.render(item,c))return;
-  // Render exactly like the original mode
+  // Use current prompts and choices on review, without modifying saved exam snapshots.
+  if(['fill','qa','order','sentorder'].includes(item.ptype)){
+    const type=item.ptype==='sentorder'?'sentence-order':item.ptype;
+    const source=_cache.chapters?.find(ch=>ch.id===_curChId)?.lessons?.find(t=>t.id===item.id&&t.type===type);
+    if(source){
+      for(const field of ['sentence','correct','options','base','solution','sentences','czech_sentences','cz','czech_sentence']){
+        if(Object.hasOwn(source,field))item[field]=source[field];
+      }
+    }
+  }
   const mode = item.mode || 'typing';
-  if (mode === 'flashcard') {
+  if (mode === 'flashcard' || mode === 'sentences') {
     renderFlashcard(item, c);
+  } else if (mode === 'sentorder' || item.ptype === 'sentorder') {
+    renderSentOrder(item, c);
   } else if (mode === 'mc') {
     renderMC(item, c);
   } else if (mode === 'order') {
@@ -3394,15 +3424,17 @@ function showFeedback(ok, answer) {
   const checkSVG = '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="light-dark(#34C759,#79a98a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>';
   const crossSVG = '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="light-dark(#FF3B30,#ce827e)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>';
   document.getElementById('fb-emoji').innerHTML = ok ? checkSVG : crossSVG;
-  document.getElementById('fb-title').textContent = ok ? 'Richtig!' : 'Nicht ganz…';
+  document.getElementById('fb-title').textContent = ok ? 'Richtig! · Správně!' : 'Noch nicht ganz · Ještě ne úplně';
   const fbAns = document.getElementById('fb-answer');
   if (!ok) {
     const motiv = _motivTexts[_motivIdx % _motivTexts.length];
     _motivIdx++;
-    fbAns.innerHTML = 'Richtige Antwort: ' + answer
+    const task=_pQ[_pI];
+    const example=task?.ptype==='fill'&&task.sentence ? task.sentence.replace(/_{3,}/,()=>answer) : answer;
+    fbAns.innerHTML = 'Musterlösung · Vzorové řešení<br>' + esc(example)
       + '<br><span style="color:light-dark(#5c7185,#bdbdbd);font-style:italic;font-size:13px;margin-top:6px;display:block">' + motiv + '</span>';
   } else {
-    fbAns.textContent = 'Weiter so, Marcela!';
+    fbAns.textContent = 'Weiter so! · Jen tak dál!';
   }
   document.getElementById('fb-overlay').classList.add('show');
   // Track for weak spots — capture item NOW before _pI changes
@@ -3432,7 +3464,11 @@ function trackWeakItem(item, ok, answer) {
     };
   } else if (item.ptype === 'order') {
     key = (chapterId||'') + '_order_' + (item.id||'');
-    weakEntry = { mode: 'order', ptype: 'order', id: item.id, chId: chapterId, correct: item.correct };
+    weakEntry = { mode: 'order', ptype: 'order', id: item.id, chId: chapterId, correct: item.correct, cz:item.cz||item.czech_sentence||'' };
+  } else if (item.ptype === 'sentorder') {
+    key = chapterId + '_sentorder_' + item.id;
+    weakEntry = { mode:'sentorder', ptype:'sentorder', id:item.id, chId:chapterId,
+      sentences:item.sentences, czech_sentences:item.czech_sentences||[] };
   } else if (item.ptype === 'fill') {
     key = (chapterId||'') + '_fill_' + (item.id||'');
     weakEntry = { mode: 'fill', ptype: 'fill', id: item.id, chId: chapterId,
@@ -3440,7 +3476,7 @@ function trackWeakItem(item, ok, answer) {
   } else if (item.ptype === 'qa') {
     key = (chapterId||'') + '_qa_' + (item.id||'');
     weakEntry = { mode: 'qa', ptype: 'qa', id: item.id, chId: chapterId,
-      base: item.base, solution: item.solution };
+      base: item.base||item.question, solution: item.solution||item.correct };
   } else if (item.ptype === 'clock') {
     key = chapterId + '_clock_' + item.hours + '_' + item.minutes;
     weakEntry = { mode: 'clock', ptype: 'clock', chId: chapterId, hours: item.hours, minutes: item.minutes };
@@ -3490,13 +3526,13 @@ function showResult() {
   const totalScore = _pTotalScore + _pScore;
   const totalCards = _pTotalCards + _pQ.length;
   const rounds = _pRound;
-  const pct = totalCards ? Math.round(totalScore / totalCards * 100) : 0;
+  const pct = totalCards ? Math.floor(totalScore / totalCards * 100) : 0;
   const col = pct >= 80 ? 'light-dark(#34C759,#79a98a)' : pct >= 50 ? 'light-dark(#FF9500,#c4a17a)' : 'light-dark(#FF3B30,#ce827e)';
   const trophySVG = '<svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="' + col + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg>';
   const starSVG = '<svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="' + col + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
   const muscSVG = '<svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="' + col + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
   const emoji = pct >= 80 ? trophySVG : pct >= 50 ? starSVG : muscSVG;
-  const msg = pct >= 80 ? 'Ausgezeichnet!' : pct >= 50 ? 'Gut gemacht!' : 'Weiter so, Marcela!';
+  const msg = pct >= 80 ? 'Ausgezeichnet!' : pct >= 50 ? 'Gut gemacht!' : 'Übe die offenen Aufgaben in deinem Tempo. · Procvičuj si zbývající úlohy vlastním tempem.';
   const c2 = Math.PI * 2 * 54, off = c2 * (1 - pct / 100);
   // Reset round counters
   _pTotalScore = 0; _pTotalCards = 0; _pRound = 1;
@@ -4117,9 +4153,12 @@ function lessonCheckTake(arr, n) {
 }
 
 function lessonCheckBuildClockItems(n) {
-  const out = [];
-  for (let i = 0; i < n; i++) {
-    out.push({ ptype:'clock', _lcMode:'clock', hours:Math.floor(Math.random()*24), minutes:Math.floor(Math.random()*60) });
+  const pool=Array.from({length:1440},(_,i)=>i), out=[];
+  for(let i=0;i<n&&pool.length;i++){
+    const slot=Math.floor(Math.random()*pool.length);
+    const minute=pool[slot];
+    pool[slot]=pool[pool.length-1];pool.pop();
+    out.push({ptype:'clock',_lcMode:'clock',hours:Math.floor(minute/60),minutes:minute%60});
   }
   return out;
 }
@@ -4227,7 +4266,7 @@ function showLessonCheckResult() {
   const duration = fmtLessonCheckDuration(Date.now() - _lessonCheckStartMs);
   const score = _lessonCheckScore;
   const total = _lessonCheckTotal || _pQ.length || 0;
-  const pct = total ? Math.round(score / total * 100) : 0;
+  const pct = total ? Math.floor(score / total * 100) : 0;
   const col = pct >= 80 ? 'light-dark(#34C759,#79a98a)' : pct >= 50 ? 'light-dark(#FF9500,#c4a17a)' : 'light-dark(#FF3B30,#ce827e)';
   const c2 = Math.PI * 2 * 54;
   const off = c2 * (1 - pct / 100);
@@ -4237,7 +4276,7 @@ function showLessonCheckResult() {
   pContent.innerHTML =
     '<div class="result-wrap">'
     + '<div class="r-emoji" style="display:flex;justify-content:center;margin-bottom:8px">' + trophySVG + '</div>'
-    + '<div class="r-title">Gratulation!</div>'
+    + '<div class="r-title">' + (pct>=80?'Sehr gut! · Výborně!':'Runde beendet · Kolo dokončeno') + '</div>'
     + '<div class="r-sub">Du hast ' + score + ' Punkte erreicht und dafür ' + duration + ' gebraucht.</div>'
     + '<div class="r-ring"><svg width="130" height="130" viewBox="0 0 130 130">'
     + '<circle cx="65" cy="65" r="54" fill="none" stroke="light-dark(#E5E5EA,#555759)" stroke-width="10" transform="rotate(-90 65 65)"/>'
@@ -4289,7 +4328,10 @@ window.nextCard = function nextCardLessonCheckPatched() {
 const __origFcResultLessonCheck = window.fcResult;
 window.fcResult = function fcResultLessonCheckPatched(ok) {
   if (_pMode !== 'lessoncheck') return __origFcResultLessonCheck(ok);
+  const item=_pQ[_pI];
+  if (!item) return;
   if (ok) { _pScore++; _lessonCheckScore++; }
+  trackWeakItem(item,ok,item._dir==='de-cz'?item.cz:item.de);
   _pI++;
   renderCard();
 };
@@ -4426,7 +4468,7 @@ window.showLessonCheckResult = function showLessonCheckResultGlobalExamPatched()
   const duration = fmtLessonCheckDuration(Date.now() - _lessonCheckStartMs);
   const score = _lessonCheckScore;
   const total = _lessonCheckTotal || _pQ.length || 0;
-  const pct = total ? Math.round(score / total * 100) : 0;
+  const pct = total ? Math.floor(score / total * 100) : 0;
   const col = pct >= 80 ? 'light-dark(#34C759,#79a98a)' : pct >= 50 ? 'light-dark(#FF9500,#c4a17a)' : 'light-dark(#FF3B30,#ce827e)';
   const c2 = Math.PI * 2 * 54;
   const off = c2 * (1 - pct / 100);
@@ -4436,7 +4478,7 @@ window.showLessonCheckResult = function showLessonCheckResultGlobalExamPatched()
   pContent.innerHTML =
     '<div class="result-wrap">'
     + '<div class="r-emoji" style="display:flex;justify-content:center;margin-bottom:8px">' + trophySVG + '</div>'
-    + '<div class="r-title">Gratulation!</div>'
+    + '<div class="r-title">' + (pct>=80?'Sehr gut! · Výborně!':'Runde beendet · Kolo dokončeno') + '</div>'
     + '<div class="r-sub">Du hast ' + score + ' Punkte erreicht und dafür ' + duration + ' gebraucht.</div>'
     + '<div class="r-ring"><svg width="130" height="130" viewBox="0 0 130 130">'
     + '<circle cx="65" cy="65" r="54" fill="none" stroke="light-dark(#E5E5EA,#555759)" stroke-width="10" transform="rotate(-90 65 65)"/>'
@@ -6661,18 +6703,43 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
   const oldAddLesson=window.addLesson; window.addLesson=function(){ const ch=getCurrentChapter(); if(!ch)return; const before=arr(ch.lessons).length, lesson=val('lesson-lesson')||STANDARD_LESSON; const r=oldAddLesson?oldAddLesson.apply(this,arguments):undefined; arr(ch.lessons).slice(before).forEach(l=>{l.chapterId=ch.id;setLessonName(l,lesson);l.type=normalizeType(l.type);}); saveDb(); setVal('lesson-lesson',lesson); renderAllAdminLists(); return r; };
 
   /* Übungsmodus: Inhalte bleiben kapitelgebunden, Prüfungssimulation sammelt alle Kapitel. */
-  function itemsForMode(ch,mode){ let out=[]; if(!ch)return out; if(mode==='flashcard'||mode==='typing'){ arr(ch.vocab).forEach(v=>out.push(Object.assign({ptype:'vocab',_chapterId:ch.id,_chapterName:ch.name},normalizePair(v)))); if(mode==='typing') arr(ch.sentences).forEach(s=>out.push(Object.assign({ptype:'sentence',_chapterId:ch.id,_chapterName:ch.name},normalizePair(s)))); } else if(mode==='sentences')arr(ch.sentences).forEach(s=>out.push(Object.assign({ptype:'sentence',_chapterId:ch.id,_chapterName:ch.name},normalizePair(s)))); else if(mode==='mc')arr(ch.vocab).forEach(v=>out.push(Object.assign({ptype:'vocab',_chapterId:ch.id,_chapterName:ch.name},normalizePair(v)))); else if(mode==='grammar'){ arr(ch.grammar).forEach(g=>out.push(Object.assign({ptype:'grammar',_chapterId:ch.id,_chapterName:ch.name},g))); arr(ch.grammarTables).forEach(g=>out.push(Object.assign({ptype:'gtable',_chapterId:ch.id,_chapterName:ch.name},g))); } else if(mode==='clock'){ for(let i=0;i<20;i++)out.push({ptype:'clock',_lcMode:'clock',lessonName:STANDARD_LESSON,hours:Math.floor(Math.random()*24),minutes:Math.floor(Math.random()*60)}); } else { const want=LESSON_TYPE_MAP[mode]; arr(ch.lessons).forEach(l=>{ if(normalizeType(l.type)===want&&(mode!=='fill'||window.foxlyWorksheet.validFill(l))&&(mode!=='qa'||window.foxlyWorksheet.qaPrompt(l)))out.push(Object.assign({ptype:mode,_chapterId:ch.id,_chapterName:ch.name},l)); }); } return out.map(x=>setLessonName(x,lessonNameOf(x))).filter(x=>mode==='clock'||['grammar','gtable','order','sentorder','fill','qa'].indexOf(x.ptype)>=0||(x.de&&x.cz)); }
+  function itemsForMode(ch,mode){ let out=[]; if(!ch)return out; if(mode==='flashcard'||mode==='typing'){ arr(ch.vocab).forEach(v=>out.push(Object.assign({ptype:'vocab',_chapterId:ch.id,_chapterName:ch.name},normalizePair(v)))); if(mode==='typing') arr(ch.sentences).forEach(s=>out.push(Object.assign({ptype:'sentence',_chapterId:ch.id,_chapterName:ch.name},normalizePair(s)))); } else if(mode==='sentences')arr(ch.sentences).forEach(s=>out.push(Object.assign({ptype:'sentence',_chapterId:ch.id,_chapterName:ch.name},normalizePair(s)))); else if(mode==='mc')arr(ch.vocab).forEach(v=>out.push(Object.assign({ptype:'vocab',_chapterId:ch.id,_chapterName:ch.name},normalizePair(v)))); else if(mode==='grammar'){ arr(ch.grammar).forEach(g=>out.push(Object.assign({ptype:'grammar',_chapterId:ch.id,_chapterName:ch.name},g))); arr(ch.grammarTables).forEach(g=>out.push(Object.assign({ptype:'gtable',_chapterId:ch.id,_chapterName:ch.name},g))); } else if(mode==='clock'){ out=lessonCheckBuildClockItems(20); } else { const want=LESSON_TYPE_MAP[mode]; arr(ch.lessons).forEach(l=>{ if(normalizeType(l.type)===want&&(mode!=='fill'||window.foxlyWorksheet.validFill(l))&&(mode!=='qa'||window.foxlyWorksheet.qaPrompt(l)))out.push(Object.assign({ptype:mode,_chapterId:ch.id,_chapterName:ch.name},l)); }); } return out.map(x=>setLessonName(x,lessonNameOf(x))).filter(x=>mode==='clock'||['grammar','gtable','order','sentorder','fill','qa'].indexOf(x.ptype)>=0||(x.de&&x.cz)); }
   window.__targetFixBuildModeItems=itemsForMode; window.__seniorItemsForMode=itemsForMode;
   function ensureLessonSelectView(){ if(byId('lesson-select'))return; const mode=byId('mode-select'); if(!mode)return; const v=document.createElement('div'); v.className='view'; v.id='lesson-select'; v.innerHTML='<div class="navbar"><button class="btn-back" type="button" onclick="startModeSelect()">‹ Zurück</button><span class="navbar-title" id="lesson-select-title">Lektion wählen</span><span></span></div><div class="scroll"><div style="padding:16px 16px 90px" id="lesson-select-list"></div></div>'; mode.insertAdjacentElement('afterend',v); }
   window.openLessonSelect=function(mode){ normalizeApp(); const ch=getCurrentChapter(); if(!ch){toast('Bitte zuerst ein Kapitel auswählen.');return;} ensureLessonSelectView(); const all=itemsForMode(ch,mode); if(!all.length){toast('Keine Inhalte für diesen Modus.','err');return;} const names=[STANDARD_LESSON]; all.forEach(i=>{const n=lessonNameOf(i); if(n!==STANDARD_LESSON&&names.indexOf(n)<0)names.push(n);}); const title=byId('lesson-select-title'); if(title)title.textContent=(MODE_LABELS[mode]||mode)+' · Lektion wählen'; const list=byId('lesson-select-list'); if(!list)return; list.innerHTML='<div class="ch-card" data-senior-final-start="1" data-mode="'+html(mode)+'" data-lesson=""><div class="ch-body"><div class="ch-name">Alle gemeinsam</div><div class="ch-meta">'+all.length+' passende Einträge</div></div><div class="ch-arr">›</div></div>'+names.filter(n=>all.some(i=>lessonNameOf(i)===n)).map(n=>{const cnt=all.filter(i=>lessonNameOf(i)===n).length; return '<div class="ch-card" data-senior-final-start="1" data-mode="'+html(mode)+'" data-lesson="'+html(n)+'"><div class="ch-body"><div class="ch-name">'+html(window.foxlyWorksheetLabels.lessonCaption(n))+'</div><div class="ch-meta">'+cnt+' Einträge</div></div><div class="ch-arr">›</div></div>';}).join(''); show('lesson-select'); };
   function applyDirection(items){ return arr(items).map(item=>{ if(item.ptype!=='vocab'&&item.ptype!=='sentence')return item; let d=(typeof _dir!=='undefined')?_dir:'cz-de'; if(d==='mixed')d=Math.random()<0.5?'cz-de':'de-cz'; return Object.assign({},item,{_dir:d}); }); }
   window.startPractice=function(mode,lesson){ normalizeApp(); const ch=getCurrentChapter(); if(!ch){toast('Bitte zuerst ein Kapitel auswählen.');return;} let items=itemsForMode(ch,mode); if(lesson)items=items.filter(i=>lessonNameOf(i)===lesson); if(!items.length){toast('Keine Inhalte für diese Auswahl.','err');return;} items=applyDirection(items); const strict=['order','sentorder','fill'].indexOf(mode)>=0; try{_strictLessonSequenceActive=strict;}catch(e){} const shuffled=strict?items.slice():items.slice().sort(()=>Math.random()-.5); const deck=mode==='flashcard'?fcSingularFirst(shuffled):shuffled; _pAllItems=deck;_pChunkStart=0;_pQ=strict?deck.slice():deck.slice(0,20);_pI=0;_pScore=0;_pFlipped=false;_pRound=1;_pOrigItems=_pQ.slice();_pTotalScore=0;_pTotalCards=0;_pMode=mode; try{_mistakeCount=0;_motivIdx=0;}catch(e){} const dirLabel=(typeof _dir!=='undefined')?(_dir==='cz-de'?'🇨🇿→🇦🇹':_dir==='de-cz'?'🇦🇹→🇨🇿':'↔'):''; if(typeof setPracticeModeTitle==='function')setPracticeModeTitle((MODE_LABELS[mode]||mode)+(lesson?' · '+window.foxlyWorksheetLabels.lessonCaption(lesson):' · alle Lektionen')+(dirLabel?' · '+dirLabel:''),typeof practiceModeCzLabel==='function'?practiceModeCzLabel(mode):''); if(typeof startTimer==='function')startTimer(); show('practice'); if(typeof refreshTimers==='function')refreshTimers(); if(typeof renderCard==='function')renderCard(); };
-  function lessonCheckItems(ch){ let out=[]; ['flashcard','mc','sentences','order','sentorder','fill','typing','qa'].forEach(m=>itemsForMode(ch,m).forEach(i=>out.push(Object.assign({_lcMode:m},i)))); return out.sort(()=>Math.random()-.5); }
-  window.lessonCheckItemsForChapter=ch=>lessonCheckItems(ch); window.lessonCheckItemsForAllChapters=function(){ let out=[]; chapters().forEach(ch=>lessonCheckItems(ch).forEach(i=>out.push(Object.assign({_chapterId:ch.id,_chapterName:ch.name||'Kapitel'},i)))); return out.sort(()=>Math.random()-.5); };
+  function lessonCheckItems(ch,seen=new Set()){
+    const api=window.foxlyWorksheet, out=[];
+    const modes=['flashcard','mc','typing'];
+    const offset=Math.floor(Math.random()*modes.length);
+    let vocabularyIndex=0;
+    for(const mode of ['typing','order','sentorder','fill','qa']){
+      for(const item of itemsForMode(ch,mode)){
+        let key,kind=mode;
+        if(item.ptype==='vocab'){
+          key=['translation',api.vocabPrompt(item)];
+          kind=modes[(offset+vocabularyIndex++)%modes.length];
+        }else if(item.ptype==='sentence'){
+          key=['translation',item.cz];
+          kind=out.length%2?'typing':'sentences';
+        }else if(mode==='order'||mode==='sentorder'){
+          const parts=mode==='order'?item.correct:normalizeSentenceOrder(item.sentences);
+          if(!Array.isArray(parts)||parts.length<2)continue;
+          key=[mode,...parts.map(api.normalize).sort()];
+        }else key=[mode,mode==='fill'?api.fillPrompt(item):api.qaPrompt(item)];
+        const id=JSON.stringify(key.map(api.normalize));
+        if(seen.has(id))continue;
+        seen.add(id);out.push({...item,_lcMode:kind,_dir:'cz-de'});
+      }
+    }
+    return api.choiceOrder(out);
+  }
+  window.lessonCheckItemsForChapter=ch=>lessonCheckItems(ch); window.lessonCheckItemsForAllChapters=function(){ let out=[],seen=new Set(); chapters().forEach(ch=>lessonCheckItems(ch,seen).forEach(i=>out.push(Object.assign({_chapterId:ch.id,_chapterName:ch.name||'Kapitel'},i)))); return out.sort(()=>Math.random()-.5); };
   function fmtDuration(ms){ const total=Math.max(0,Math.round((Number(ms)||0)/1000)),m=Math.floor(total/60),s=total%60; return m+':'+String(s).padStart(2,'0')+' min'; }
   function saveLastExam(record){ const d=db(); if(!d.examRecords||typeof d.examRecords!=='object')d.examRecords={lessonChecks:{},globalExam:null,lastExam:null}; d.examRecords.lastExam=record; if(record.examKind==='global')d.examRecords.globalExam=record; else d.examRecords.lessonChecks[record.chapterId||'unknown']=record; saveDb(); renderLastExamFinal(); }
   function startCheck(items,global){ if(!items.length){toast(global?'Keine Inhalte für die Prüfungs-Simulation!':'Keine Inhalte für die Lektionsüberprüfung!','err');return;} try{_globalLessonCheckActive=!!global;_lessonCheckActive=true;_lessonCheckStartMs=Date.now();_lessonCheckScore=0;_lessonCheckTotal=items.length;_strictLessonSequenceActive=false;}catch(e){} _pQ=items;_pI=0;_pScore=0;_pMode='lessoncheck';_pFlipped=false;_pAllItems=items.slice();_pChunkStart=0;_pTotalScore=0;_pTotalCards=0;_pRound=1; if(typeof setPracticeModeTitle==='function')setPracticeModeTitle(global?'Prüfungs-Simulation · alle Kapitel':'Lektionsüberprüfung · gemischter Test',typeof practiceModeCzLabel==='function'?practiceModeCzLabel(global?'globalcheck':'lessoncheck'):''); if(typeof startTimer==='function')startTimer(); show('practice'); if(typeof refreshTimers==='function')refreshTimers(); if(typeof renderCard==='function')renderCard(); }
-  window.startLessonCheck=function(){ normalizeApp(); const ch=getCurrentChapter(); if(!ch)return; startCheck(lessonCheckItems(ch),false); };
+  window.startLessonCheck=function(){ normalizeApp(); const ch=getCurrentChapter(); if(!ch)return; window.__lastLessonCheckLesson='Alle Lektionen'; startCheck(lessonCheckItems(ch),false); };
   window.startGlobalLessonCheck=function(){ normalizeApp(); startCheck(window.lessonCheckItemsForAllChapters(),true); };
   const oldShowLessonCheckResult=window.showLessonCheckResult; window.showLessonCheckResult=function(){ const global=!!(typeof _globalLessonCheckActive!=='undefined'&&_globalLessonCheckActive), ch=getCurrentChapter(), started=Number(_lessonCheckStartMs)||Date.now(); const record={id:'exam_'+Date.now(),examKind:global?'global':'lesson',type:global?'Prüfungssimulation':'Lektionsüberprüfung',chapterId:global?'all':(ch&&ch.id),chapterName:global?'Alle Kapitel':(ch&&ch.name||'Kapitel'),lessonName:global?'Alle Lektionen':(window.__lastLessonCheckLesson||'Alle Lektionen'),durationMs:Date.now()-started,duration:fmtDuration(Date.now()-started),ts:Date.now(),score:Number(_lessonCheckScore)||0,total:Number(_lessonCheckTotal)||0}; saveLastExam(record); return oldShowLessonCheckResult?oldShowLessonCheckResult.apply(this,arguments):undefined; };
   function renderLastExamFinal(){
@@ -6878,8 +6945,8 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
       var sent=val('sa-order'); if(!sent){toast('Satz eingeben','err');return;} var words=sent.split(/\s+/).filter(Boolean); if(words.length<2){toast('Mindestens 2 Wörter','err');return;}
       ch.lessons.push({id:uidSafe(),chapterId:ch.id,lessonName:lesson,type:'order',correct:words}); setVal('sa-order','');
     } else if(cat==='sentorder'){
-      var pending=val('sa-sentorder-line'); if(pending) sentOrderDraft.push(pending); if(sentOrderDraft.length<2){toast('Mindestens 2 Sätze','err');return;}
-      ch.lessons.push({id:uidSafe(),chapterId:ch.id,lessonName:lesson,type:'sentence-order',sentences:sentOrderDraft.slice()}); sentOrderDraft=[]; setVal('sa-sentorder-line','');
+      var pending=val('sa-sentorder-line'), draft=pending?sentOrderDraft.concat(pending):sentOrderDraft.slice(); if(draft.length<2){toast('Mindestens 2 Sätze','err');return;}
+      ch.lessons.push({id:uidSafe(),chapterId:ch.id,lessonName:lesson,type:'sentence-order',sentences:draft}); sentOrderDraft=[]; setVal('sa-sentorder-line','');
     } else if(cat==='fill'){
       var fs=val('sa-fill-sentence'), corr=val('sa-fill-correct'), opts=val('sa-fill-options').split(',').map(function(x){return x.trim();}).filter(Boolean); if(!fs||fs.indexOf('___')===-1){toast('Satz mit ___ eingeben','err');return;} if(!corr){toast('Richtiges Wort eingeben','err');return;} if(opts.indexOf(corr)<0)opts.push(corr);
       if(!checkFillEntry(fs,corr,opts))return;
@@ -7022,10 +7089,23 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 
     if(item.type === 'order'){
       var sent=prompt('Satzbau-Satz:', arr(item.correct).join(' ')); if(sent===null) return;
-      item.correct=sent.trim().split(/\s+/).filter(Boolean);
+      const parts=sent.trim().split(/\s+/).filter(Boolean);
+      if(parts.length<2){toast('Mindestens zwei Wörter eingeben.','err');return;}
+      if(!selfContainedEntry(sent))return;
+      item.correct=parts;
     } else if(item.type === 'sentence-order'){
       var joined=prompt('Sätze mit | trennen:', arr(item.sentences).join(' | ')); if(joined===null) return;
-      item.sentences=joined.split('|').map(function(x){return x.trim();}).filter(Boolean);
+      const lines=joined.split('|').map(x=>x.trim()).filter(Boolean);
+      if(lines.length<2){toast('Mindestens zwei Sätze eingeben.','err');return;}
+      if(!selfContainedEntry(...lines))return;
+      if(item.czech_sentences?.length && JSON.stringify(lines)!==JSON.stringify(item.sentences)){
+        const hints=prompt('Tschechische Vorlage in gleicher Reihenfolge, mit | trennen:',item.czech_sentences.join(' | '));
+        if(hints===null)return;
+        const translated=hints.split('|').map(x=>x.trim()).filter(Boolean);
+        if(translated.length!==lines.length){toast('Für jeden Satz eine Übersetzung eingeben.','err');return;}
+        item.czech_sentences=translated;
+      }
+      item.sentences=lines;
     } else if(item.type === 'fill'){
       var fs=prompt('Satz mit ___:', item.sentence || ''); if(fs===null) return;
       var corr=prompt('Richtiges Wort:', item.correct || ''); if(corr===null) return;
@@ -7036,6 +7116,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
     } else if(item.type === 'qa'){
       var base=prompt('Basissatz / Anzeige:', item.base || ''); if(base===null) return;
       var sol=prompt('Lösungssatz:', item.solution || ''); if(sol===null) return;
+      if(!base.trim()||!sol.trim()){toast('Bitte Aufgabe und Lösung ausfüllen.','err');return;}
       if(!selfContainedEntry(base))return; item.base=base.trim(); item.solution=sol.trim();
     } else {
       var raw=prompt('Inhalt:', item.title || item.sentence || item.base || ''); if(raw===null) return;
@@ -7327,10 +7408,10 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 </script>
 
 <link rel="stylesheet" href="worksheet.css?v=20261228-restore1">
-<script src="worksheet-engine.js?v=20261229-course1"></script>
+<script src="worksheet-engine.js?v=20261230-review1"></script>
 <script src="worksheet-pdf.js?v=20261229-choices1"></script>
-<script src="worksheet-weak.js?v=20261229-choices1"></script>
+<script src="worksheet-weak.js?v=20261230-review1"></script>
 <script src="ferilo-learning.js?v=20261227-learn5"></script>
-<script src="worksheet-ui.js?v=20261229-course1"></script>
+<script src="worksheet-ui.js?v=20261230-review1"></script>
 </body>
 </html>

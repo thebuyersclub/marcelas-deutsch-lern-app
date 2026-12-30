@@ -157,6 +157,10 @@
   ['die Portemonnaies','die Portmonees'],['das Portemonnaie','das Portmonee'],
   ['das Café','das Kaffeehaus'],['die Cafés','die Kaffeehäuser'],
   ['stát (o ceně)','stát'],
+  ['text s vynechanými slovy (doplňovací text)','text s vynechanými slovy','doplňovací text'],
+  ['třetí doba porodní (fáze porodu placenty)','třetí doba porodní','fáze porodu placenty'],
+  ['kardiotokografie (CTG) / kardiotokograf','kardiotokografie','CTG','kardiotokograf'],
+  ['der Laptop','das Laptop'],
   ['die Plazenta / der Mutterkuchen','die Plazenta','der Mutterkuchen'],
   ['das CTG / der Wehenschreiber','das CTG','der Wehenschreiber'],
   ['die Vormilch / das Kolostrum','die Vormilch','das Kolostrum'],
@@ -312,6 +316,10 @@
  // Other cells simply give examples and receive no task number.
  function printSelection(tasks,options){
   const rand=options.rand||Math.random,all=[...tasks,...(options.previous||[]).flat()];
+  if(!Number.isInteger(options.count)||options.count<10||options.count>50)throw Error('Wähle 10–50 Aufgaben.');
+  if(options.count<18&&!options.kinds?.includes('grammar')){
+   return select(tasks.filter(t=>!t.conjugation),{...options,previous:(options.previous||[]).map(g=>g.filter(t=>!t.conjugation))});
+  }
   if(options.kinds?.length===1&&options.kinds[0]==='grammar'&&!options.lessons?.length&&(!options.weak||!tasks.some(t=>!t.conjugation&&t.priority>0))){
    const plan=grammarPlan([tasks],{},rand),n=Math.min(plan.blocks.length,2,Math.max(1,Math.round(options.count/18)));
    if(n)return plan.blocks.slice(0,n).flatMap((b,i)=>grammarGrid(b,i+1,rand));
@@ -543,6 +551,12 @@
   ['Er ist Programmierer von Beruf','Er ist von Beruf Programmierer','Er ist Programmierer','Herr Walter ist Programmierer'],
   ['Sie ist 25 Jahre alt','Frau Schmidt ist 25 Jahre alt'],
   ['Neutrum','neutral','sächlich'],['maskulin','männlich'],['feminin','weiblich'],
+  ['einhundertachtundzwanzig','hundertachtundzwanzig'],['eintausendvierundzwanzig','tausendvierundzwanzig'],
+  ['der Laptop','das Laptop'],['Das ist sein Handy','Das ist Marvins Handy'],
+  ['Mein Bauch tut weh','Mir tut der Bauch weh','Ich habe Bauchschmerzen'],
+  ['Seit ungefähr einer Stunde','Seit etwa einer Stunde','Seit circa einer Stunde','Seit ca. einer Stunde'],
+  ['Wie heißen Sie','Wie ist Ihr Name','Wie lautet Ihr Name'],
+  ['Woher kommen Sie','Woher sind Sie'],
   ['Telefon','Telefonnummer'],['lila','violett']
  ];
  const expressionKeys=expressions.map(group=>new Set(group.map(normalize)));
@@ -553,7 +567,7 @@
   if(!value||!key)return false;
   if(expressionKeys.some(group=>group.has(key)&&group.has(value)))return true;
   // Accept digits and written numbers only in specific sentence patterns.
-  const numeric=x=>x.replace(/\b(\d+) (?=euro|cent|jahre alt)/g,(_,n)=>n==='1'?'ein ': (numberWords.get(n)||n)+' ');
+  const numeric=x=>x.replace(/(\d)\s*€/g,'$1 euro').replace(/(?<![\d.,:])\b(\d+) (?=euro|cent|jahre alt)/g,(_,n)=>n==='1'?'ein ': (numberWords.get(n)||n)+' ');
   if(numeric(key)===numeric(value))return true;
   if(key.startsWith('das sind ')&&value.startsWith('das sind '))return key===value.replace(/^das sind ([2-5]) /,(_,n)=>'das sind '+numberWords.get(n)+' ');
   return false;

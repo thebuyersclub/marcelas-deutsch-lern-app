@@ -572,10 +572,22 @@
   if(key.startsWith('das sind ')&&value.startsWith('das sind '))return key===value.replace(/^das sind ([2-5]) /,(_,n)=>'das sind '+numberWords.get(n)+' ');
   return false;
  }
+ function grammarMatch(expected,input){
+  const key=normalize(expected),value=normalize(input);
+  if(!value)return false;
+  if(key==='oni / ony / ona'&&['oni','ony','ona'].includes(value))return true;
+  if(key==='vy (vykání)'&&value==='vy')return true;
+  if(key==='-er + umlaut'||key==='-e + umlaut'){
+   const ending=key.split(' ')[0];
+   if(value==='umlaut + '+ending)return true;
+  }
+  return textMatch(expected,input);
+ }
  function answer(task,value){const ok=task.kind==='vocab'?vocabularyMatch(task.answer,value):
   task.printGrid||task.conjugation||task.kind==='verbs'?verbMatch(task.answer,value):
+  task.kind==='grammar'?grammarMatch(task.answer,value):
   ['qa','sentences'].includes(task.kind)&&!task.choices?.length?writingMatch(task.answer,value):textMatch(task.answer,value);return{correct:ok,example:task.answer,feedback:ok?(s(value)===s(task.answer)?'Richtig!':'Richtig! Tipp: '+task.answer):'Noch nicht. Schau dir die Lösung an.'};}
  function cellObservation(state,task,correct,ts=Date.now()){const evidence=root.marcelaEvidence;if(!evidence||!task||task.table!=='grammar_tables')return false;const key=JSON.stringify([task.chapterId,'grammar_cells',task.code,'grammar_cell','cz-de']);const fp=evidence.fingerprint({de:task.answer,cz:task.prompt});const old=state.studyMemory?.[key];const failures=correct?0:Math.min(5,(old?.[1]===fp?Number(old[3])||0:0)+1);state.studyMemory=evidence.mergeStudyMemory(state.studyMemory,{[key]:[ts,fp,Number(correct),failures]});return true;}
- const api={needsSource,restoreContext,germanPrompt,normalize,textMatch,writingMatch,verbMatch,orderHint,shuffled,validFill,fillChoices,choiceOrder,restoreChoices,qaPrompt,fillPrompt,vocabularyMatch,vocabPrompt,labels,code,catalog,rank,select,resolve,answer,variant,cellObservation,questionIdentity,printCatalog,printLabels,printLessonNames,printSelection,mixedSelection,examQuestionKey,examRound,examCount};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
+ const api={grammarMatch,needsSource,restoreContext,germanPrompt,normalize,textMatch,writingMatch,verbMatch,orderHint,shuffled,validFill,fillChoices,choiceOrder,restoreChoices,qaPrompt,fillPrompt,vocabularyMatch,vocabPrompt,labels,code,catalog,rank,select,resolve,answer,variant,cellObservation,questionIdentity,printCatalog,printLabels,printLessonNames,printSelection,mixedSelection,examQuestionKey,examRound,examCount};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
 })(typeof window==='object'?window:globalThis);
 

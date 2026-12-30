@@ -45,3 +45,29 @@ test('Clock sessions draw without replacement even for repeated random values',(
  const times=env.lessonCheckBuildClockItems(20);
  assert.equal(new Set(times.map(t=>t.hours*60+t.minutes)).size,20);
 });
+test('Czech grammar answers can use any valid plural pronoun without accepting the singular male form',()=>{
+ const t={kind:'grammar',answer:'oni / ony / ona'};
+ for(const v of ['oni','ony','ona'])assert(api.answer(t,v).correct);
+ assert(!api.answer(t,'on').correct);
+ assert(api.grammarMatch('vy (vykání)','Vy'));
+ assert(!api.grammarMatch('vy (vykání)','ty'));
+});
+test('Grammar menu opens the full list and blank cells never count as a submission',()=>{
+ const start=html.indexOf('const tableAttempts=new WeakMap();');
+ const cells=[{value:'  ',focus(){this.focused=true;}}];
+ const env={window:{checkGrammarTablePractice(){env.count++;}},document:{querySelectorAll:()=>cells},count:0,showToast(){}};
+ vm.runInNewContext(html.slice(start,html.indexOf('window.checkGrammarTablePractice=function',start)),env);
+ env.window.submitGrammarTable(false);assert.equal(env.count,0);assert(cells[0].focused);
+ cells[0].value='lernen';env.window.submitGrammarTable(true);assert.equal(env.count,1);
+ assert.match(html,/onclick="showGrammarPracticeMenu\(false\)"/);
+ assert.match(html,/onclick="submitGrammarTable\(/);
+});
+test('A repeated click does not reveal the grammar solution before three distinct attempts',()=>{
+ const start=html.indexOf('const tableAttempts=new WeakMap();');
+ const input={value:'der',dataset:{answer:'das'},parentElement:{querySelector(){return null}},classList:{contains:()=>true},after(el){this.feedback=el.textContent;}};
+ const env={window:{checkGrammarTablePractice(){}},document:{querySelectorAll:()=>[input],createElement:()=>({})}};
+ vm.runInNewContext(html.slice(start,html.indexOf('window.checkGrammarTablePractice=function',start)),env);
+ const check=env.window.submitGrammarTable;
+ check(false);check(false);input.value='den';check(false);assert(!input.feedback);
+ input.value='dem';check(false);assert.equal(input.feedback,'→ das');
+});

@@ -18,15 +18,9 @@
     await store.write({offlineVerified:current.verified===true||current.offlineVerified===true,uid:current.uid, email:current.email, refreshToken:current.refreshToken,
       rememberUntil:current.rememberUntil, projectId:config().supabaseProjectId});
   }
-  // Forced/expired-session logout must never erase a local learning journal.
-  // Only the explicit, confirmed button path below may request fresh navigation.
-  function freshLoginUrl(){
-    const next=new URL(window.location.href);
-    next.search='';next.hash='';
-    next.searchParams.set('foxly_reload',String(Date.now())+'-'+(window.crypto?.randomUUID?.()||Math.random().toString(36).slice(2)));
-    return next.href;
-  }
-  async function signOut(broadcast = true, fresh = false, farewellReady = null) {
+  // Only an explicit sign-out navigates away. Background tabs stay in the app.
+  const landingPage = 'https://ferilo.app/';
+  async function signOut(broadcast = true, returnHome = false, farewellReady = null) {
     const previous=session;
     session=null;
     document.body.style.visibility='hidden';
@@ -35,8 +29,8 @@
       await store.clear();
       if(broadcast)channel?.postMessage('logout');
       if(farewellReady)await farewellReady;
-      if(fresh){
-        try{window.location.replace(freshLoginUrl());}catch(_){window.location.reload();}
+      if(returnHome && navigator.onLine !== false){
+        try{window.location.replace(landingPage);}catch(_){window.location.reload();}
       }else window.location.reload();
       return true;
     } catch (_) {
@@ -47,7 +41,7 @@
       document.documentElement.removeAttribute('data-access');
       const notice=document.createElement('p');
       notice.textContent='Abmeldung konnte nicht vollständig gespeichert werden. Bitte erneut versuchen. Lösche keine ungesicherten Lerndaten. / Odhlášení se nepodařilo dokončit. Zkus to znovu; nemaž neuložené údaje.';
-      const retry=document.createElement('button');retry.type='button';retry.textContent='Abmeldung erneut versuchen / Zkusit odhlášení znovu';retry.onclick=()=>void signOut(broadcast,fresh);
+      const retry=document.createElement('button');retry.type='button';retry.textContent='Abmeldung erneut versuchen / Zkusit odhlášení znovu';retry.onclick=()=>void signOut(broadcast,returnHome);
       document.body.append(notice,retry);
       return false;
     }
@@ -108,7 +102,7 @@
         if(document.hidden||!window.requestAnimationFrame)start();
         else window.requestAnimationFrame(start);
       });
-      if(owner.offline){await signOut(true,false,minimum);return;}
+      if(owner.offline){await signOut(true,true,minimum);return;}
       status.textContent='Lernstand wird mit dem Server abgeglichen … / Pokrok se synchronizuje se serverem …';
       try{
         if(session!==owner)throw Error('Konto gewechselt.');
@@ -124,7 +118,7 @@
         // revision, no newer pending journal, and only its confirmed snapshot.
         const cleared=window.marcelaData.clearSignOutCache();
         if(session!==owner||!cleared?.ok)throw Error(cleared?.reason);
-        status.textContent='Lernstand gesichert. Ferilo wird aktuell neu geladen. / Pokrok uložen. Ferilo se načte znovu.';
+        status.textContent='Lernstand gesichert. / Pokrok uložen.';
         await signOut(true,true,minimum);
       }catch(error){
         window.marcelaData?.cancelSignOut?.();

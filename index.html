@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-access="pending">
 <head>
+<meta name="robots" content="noindex">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <script>
@@ -40,7 +41,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('./ferilo-worke
 <script src="config.js?v=20261105-teacher1"></script>
 <script src="test-environment.js"></script>
 <script src="session-store.js"></script>
-<script src="auth-supabase.js?v=20261229-bye1"></script>
+<script src="auth-supabase.js?v=20261230-login3"></script>
 <script src="supabase-content.js?v=20261105-1"></script>
 <script src="learning-evidence.js?v=20261221-adaptive1"></script>
 <script src="progress-merge.js?v=20261221-adaptive1"></script>
@@ -732,6 +733,27 @@ textarea.fc{resize:vertical;min-height:68px}
 }
 </style>
 <link rel="preload" as="image" href="ferilo-goodbye.webp">
+<style>
+/* Never paint the learning UI while restoring or asking for a session. */
+html[data-access],html[data-access] body {
+  overflow:hidden!important;overscroll-behavior:none;
+  height:100%!important;min-height:0!important;
+  background-color:#f7dda4!important;
+}
+html[data-access][data-theme="dark"],html[data-access][data-theme="dark"] body{background-color:#2c261d!important}
+html[data-access] body{position:fixed!important;inset:0!important;margin:0!important}
+html[data-access] body > :not(#loading):not(#marcela-login):not(#ferilo-login-error),
+html[data-access="login"] body > #loading,
+html[data-access] .fn-help,html[data-access] #ferilo-guide {display:none!important}
+html[data-access] #marcela-login {
+  background-color:#f7dda4;overflow-x:hidden!important;overflow-y:auto!important;
+  overscroll-behavior:none;max-height:100dvh;
+  padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));
+}
+html[data-theme="dark"] #marcela-login{background-color:#2c261d}
+#marcela-login #marcela-sign-in .foxly-login-actions{grid-template-columns:48px minmax(0,1fr)}
+#marcela-login #marcela-sign-in .foxly-options[open]~[type=submit]{grid-column:1/-1}
+</style>
 </head>
 <body>
 
@@ -3852,9 +3874,18 @@ function wxError(msg) {
 async function init() {
   if (!window.marcelaTestEnvironment?.ready()) {
     window.marcelaTestEnvironment?.explain();
+    document.querySelector('body > [role="alert"]:last-child')?.setAttribute("id","ferilo-login-error");
     return;
   }
   const signedInUser = await window.marcelaAuth.ensureUser();
+  if (!signedInUser?.uid || (!signedInUser.verified && !signedInUser.offline) ||
+      window.marcelaAuth.user()?.uid !== signedInUser.uid) return;
+  document.documentElement.removeAttribute('data-access');
+  // Load the handbook and navigation only for an accepted session.
+  for (const src of ['handbuch.js?v=7','ferilo-nav.js?v=5']) {
+    const script=document.createElement('script');
+    script.async=false; script.src=src; document.head.append(script);
+  }
   LS_KEY = 'marcela_test_v1_' + PROJECT_ID + '_' + signedInUser.uid;
   // No Firebase SDK needed — using REST API directly
 
@@ -7233,9 +7264,9 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 <script src="account-ui.js?v=20261228-offline2"></script>
 <script src="chapter-groups.js?v=20261221-special"></script>
 <script src="study-evidence.js?v=20261228-offline2"></script>
-<link rel="stylesheet" href="handbuch.css?v=5">
-<script src="handbuch.js?v=7"></script>
-<script src="ferilo-nav.js?v=4" defer></script>
+<link rel="stylesheet" href="handbuch.css?v=6">
+
+
 <script src="teacher-ui.js?v=20261228-guide4"></script>
 <script src="daily-report.js?v=20261226-ferilo1"></script>
 <script src="foxly-home.js?v=20261225-print4"></script>

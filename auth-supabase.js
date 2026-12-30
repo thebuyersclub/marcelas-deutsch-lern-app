@@ -44,6 +44,7 @@
       if(farewellReady)await farewellReady;
       document.body.style.visibility='visible';
       document.body.replaceChildren();
+      document.documentElement.removeAttribute('data-access');
       const notice=document.createElement('p');
       notice.textContent='Abmeldung konnte nicht vollständig gespeichert werden. Bitte erneut versuchen. Lösche keine ungesicherten Lerndaten. / Odhlášení se nepodařilo dokončit. Zkus to znovu; nemaž neuložené údaje.';
       const retry=document.createElement('button');retry.type='button';retry.textContent='Abmeldung erneut versuchen / Zkusit odhlášení znovu';retry.onclick=()=>void signOut(broadcast,fresh);
@@ -421,6 +422,7 @@
         catch(error) {status.textContent=error.message;}
         finally {event.target.disabled=false;}
       });
+      document.documentElement.setAttribute('data-access','login');
       document.body.append(panel);
     }).finally(()=>{pendingLogin=null;});
     return pendingLogin;

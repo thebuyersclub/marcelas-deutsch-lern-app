@@ -101,9 +101,6 @@ html.fh-print,html.fh-print body{height:auto!important;display:block!important;o
 .fh-picker .fh-tabs{position:absolute;right:0;top:calc(100% + 4px);width:155px;padding:6px;border-radius:16px;background:#fff9ed;box-shadow:0 6px 25px #0e262b44;flex-direction:column;z-index:4}
 .fh-tabs[hidden]{display:none}
 @media(max-height:520px){.fh header:has(.fh-tabs:not([hidden])){overflow:visible}}
-#marcela-login #marcela-sign-in .foxly-login-actions{grid-template-columns:48px 46px minmax(0,1fr);gap:10px}
-#marcela-login #marcela-sign-in .foxly-options[open]+.fn-help{grid-column:1}
-#marcela-login #marcela-sign-in .foxly-options[open]~[type=submit]{grid-column:2/-1}
 body .view.active .fn-bar{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:6px!important;flex:0 0 auto!important;box-sizing:border-box!important;width:100%!important;height:calc(76px + env(safe-area-inset-top,0px))!important;min-height:0!important;max-height:none!important;margin:0!important;padding:calc(5px + env(safe-area-inset-top,0px)) 12px 5px!important;background:transparent;border:none}
 body .view.active .fn-bar>:not(.fn-heading,.fn-help,.fn-back){display:none!important}
 .fn-heading{display:grid;gap:2px;flex:1;min-width:0;text-align:left;letter-spacing:normal;color:var(--ink);font:800 clamp(15px,4.1vw,19px)/1.16 system-ui,sans-serif}

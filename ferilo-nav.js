@@ -91,8 +91,6 @@ function heading(v,bar){
  }
 }
 function refresh(){
- const login=one('#marcela-sign-in .foxly-login-actions');
- if(login&&!one('.fn-help',login))one('[type=submit]',login).before(help(()=>one('details[open]',login)?'1.2':'1.1'));
  const home=one('.foxly-home-header');
  if(home&&!one('.fn-help',home))home.append(help(()=> '2.1'));
  for(const d of document.querySelectorAll('dialog[open]:not(.fh),.overlay.open')){

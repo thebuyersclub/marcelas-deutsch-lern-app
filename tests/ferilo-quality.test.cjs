@@ -119,3 +119,28 @@ test('Editing sentence choices keeps lists of languages intact',()=>{
  assert.deepEqual([...env.splitFillOptions(choices.join(' | '))],choices);
  assert.equal(env.splitFillOptions('bin, bist, ist').length,3);
 });
+test('Stopping practice scores only evaluated positions, including across rounds, and repeats the chosen lesson',()=>{
+ const nodes=new Map();
+ function element(){
+  const el={style:{setProperty(){}},dataset:{},append(){},replaceChildren(){},setAttribute(){},classList:{add(){},contains:key=>key==='active'},querySelector:()=>el};
+  return el;
+ }
+ const document={createElement:element,getElementById(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);}};
+ const env={document,MutationObserver:class{observe(){}},stopTimer(){},_pQ:Array(6).fill({}),_pI:1,_pMode:'fill',showFeedback(){},fcResult(){},startPractice(mode,lesson){env.selection=[mode,lesson];env._pQ=[{}];}};
+ env.window=env;vm.createContext(env);
+ vm.runInContext(require('node:fs').readFileSync(require.resolve('../exercise-progress.js'),'utf8'),env);
+ vm.runInContext(html.slice(html.indexOf('let repeatLessonName='),html.indexOf('function openModal(')),env);
+ const result=()=>{env.showResult();return nodes.get('p-content').innerHTML;};
+ assert.match(result(),/Noch keine Antwort bewertet/);
+ assert.doesNotMatch(result(),/0 von 6|r-ring|0%/);
+ assert.equal(nodes.get('p-count').textContent,'—');
+ env.showFeedback(true);env.showFeedback(true);
+ assert.match(result(),/1 von 1 richtig/);
+ env._pI=4;env.showFeedback(false);
+ assert.match(result(),/1 von 2 richtig/);
+ env._pQ=[{}];env._pI=0;env.fcResult(true);
+ assert.match(result(),/2 von 3 richtig/);
+ vm.runInContext("repeatLessonName='Adresse und Beruf';repeatPractice()",env);
+ assert.deepEqual(env.selection,['fill','Adresse und Beruf']);
+ assert.match(result(),/Noch keine Antwort bewertet/);
+});

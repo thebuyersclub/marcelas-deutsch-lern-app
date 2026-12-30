@@ -3529,12 +3529,19 @@ function skipCard() {
 }
 
 // RESULT
+let repeatLessonName=null;
+function repeatPractice(){
+  if(_pMode==='weak')return startWeakPractice();
+  if(_pMode==='gtable')return startGrammarTablePractice(_pQ[0].id);
+  if(_pMode==='lessoncheck')return _globalLessonCheckActive?startGlobalLessonCheck():startLessonCheck();
+  return startPractice(_pMode,repeatLessonName);
+}
 function showResult() {
   stopTimer(); // Stop timer on result screen
-  // Add current round's score to totals
-  const totalScore = _pTotalScore + _pScore;
-  const totalCards = _pTotalCards + _pQ.length;
-  const rounds = _pRound;
+  const summary=window.feriloPracticeResult?.();
+  // Without a reliable count, never present an ungraded deck as a failed test.
+  if(!summary)return exitPractice();
+  const totalScore=summary.right,totalCards=summary.total;
   const pct = totalCards ? Math.floor(totalScore / totalCards * 100) : 0;
   const col = pct >= 80 ? 'light-dark(#34C759,#79a98a)' : pct >= 50 ? 'light-dark(#FF9500,#c4a17a)' : 'light-dark(#FF3B30,#ce827e)';
   const trophySVG = '<svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="' + col + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg>';
@@ -3543,26 +3550,27 @@ function showResult() {
   const emoji = pct >= 80 ? trophySVG : pct >= 50 ? starSVG : muscSVG;
   const msg = pct >= 80 ? 'Ausgezeichnet!' : pct >= 50 ? 'Gut gemacht!' : 'Übe die offenen Aufgaben in deinem Tempo. · Procvičuj si zbývající úlohy vlastním tempem.';
   const c2 = Math.PI * 2 * 54, off = c2 * (1 - pct / 100);
-  // Reset round counters
-  _pTotalScore = 0; _pTotalCards = 0; _pRound = 1;
+  // Starting another practice session resets its counters.
   document.getElementById('p-content').innerHTML =
     '<div class="result-wrap">'
-    + '<div class="r-emoji" style="display:flex;justify-content:center;margin-bottom:8px">' + emoji + '</div>'
+    + (totalCards ? '<div class="r-emoji" style="display:flex;justify-content:center;margin-bottom:8px">' + emoji + '</div>'
     + '<div class="r-title">' + msg + '</div>'
-    + '<div class="r-sub">' + totalScore + ' von ' + totalCards + ' richtig' + (rounds > 1 ? ' · ' + rounds + ' Runden' : '') + '</div>'
+    + '<div class="r-sub">' + totalScore + ' von ' + totalCards + ' richtig · ' + totalScore + ' / ' + totalCards + ' správně' + '</div>'
     + '<div class="r-ring"><svg width="130" height="130" viewBox="0 0 130 130">'
     + '<circle cx="65" cy="65" r="54" fill="none" stroke="light-dark(#E5E5EA,#555759)" stroke-width="10" transform="rotate(-90 65 65)"/>'
     + '<circle cx="65" cy="65" r="54" fill="none" stroke="' + col + '" stroke-width="10" stroke-linecap="round"'
     + ' stroke-dasharray="' + c2.toFixed(2) + '" stroke-dashoffset="' + off.toFixed(2) + '" transform="rotate(-90 65 65)"'
     + ' style="transition:stroke-dashoffset 1s ease"/>'
     + '</svg><div class="r-ring-txt"><div class="r-pct" style="color:' + col + '">' + pct + '%</div><div class="r-frac">' + totalScore + '/' + totalCards + '</div></div></div>'
+    : '<div class="r-title">Noch keine Antwort bewertet<br>Zatím nebyla vyhodnocena žádná odpověď.</div>'
+      + '<div class="r-sub">Übersprungene Aufgaben zählen nicht als Fehler.<br>Přeskočené úlohy se nepočítají jako chyby.</div>')
     + '<div class="r-btns">'
-    + '<button class="r-btn1" onclick="startPractice(\'' + _pMode + '\')"><span style="display:inline-flex;align-items:center;gap:6px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Nochmal üben</span></button>'
+    + '<button class="r-btn1" onclick="repeatPractice()"><span style="display:inline-flex;align-items:center;gap:6px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Nochmal üben</span></button>'
     + '<button class="r-btn2" onclick="startModeSelect()">Anderen Modus</button>'
     + '<button class="r-btn2" onclick="showView(\'splash\')">Zur Startseite <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></button>'
     + '</div></div>';
-  document.getElementById('p-fill').style.width = '100%';
-  document.getElementById('p-count').textContent = _pQ.length + ' / ' + _pQ.length;
+  document.getElementById('p-fill').style.width = totalCards ? pct+'%' : '0%';
+  document.getElementById('p-count').textContent = totalCards ? totalScore+' / '+totalCards : '—';
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -7408,14 +7416,14 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
  updateWeak();
 })();
 </script>
-<script src="exercise-progress.js?v=20261228-offline2"></script>
+<script src="exercise-progress.js?v=20261230-results1"></script>
 <script>
 /* Grammar routing: preserve the dedicated theory and table renderers. */
 (function(){
   const open=window.openLessonSelect, start=window.startPractice;
   function grammar(){ if(typeof window.showGrammar==='function')return window.showGrammar(); }
   window.openLessonSelect=function(mode){if(mode==='grammar')return grammar();return open.apply(this,arguments);};
-  window.startPractice=function(mode){if(mode==='grammar')return grammar();return start.apply(this,arguments);};
+  window.startPractice=function(mode,lesson){if(mode==='grammar')return grammar();repeatLessonName=lesson||null;return start.apply(this,arguments);};
 })();
 </script>
 

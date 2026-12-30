@@ -65,6 +65,8 @@
     const mode=()=>typeof _pMode!=='undefined'?_pMode:'';
     const currentItem=()=>typeof _pQ!=='undefined'&&typeof _pI!=='undefined'?_pQ[_pI]:null;
     let counts=result(),seen=new WeakMap(),wasActive=false;
+    // The summary and the live rate must use the same evaluated answers.
+    root.feriloPracticeResult=()=>({...counts});
     function createStar(){
       const el=doc.createElement('span');
       el.className='foxly-accuracy';

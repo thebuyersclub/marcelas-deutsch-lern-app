@@ -71,3 +71,51 @@ test('A repeated click does not reveal the grammar solution before three distinc
  check(false);check(false);input.value='den';check(false);assert(!input.feedback);
  input.value='dem';check(false);assert.equal(input.feedback,'→ das');
 });
+
+test('Personal facts need a source, language transformations are still allowed',()=>{
+ for(const [prompt,answer] of [
+  ['Was ist Herr Neumann von Beruf?','Er ist Arzt.'],
+  ['Herr Neumann ist 43. Was ist Herr Neumann von Beruf?','Er ist Arzt.'],
+  ['Frau Sommer arbeitet als Ärztin. Was ist Frau Stark von Beruf?', 'Sie ist Ärztin.'],
+  ['Woher kommt Herr Li?','Er kommt aus Italien.'],
+  ['Wo wohnt Frau Freund?','In Wien.'],
+  ['Wie alt sind Sie?', 'Ich bin 22.'],
+  ['Herr Lang spricht Englisch. Welche Sprachen spricht Herr Lang?', 'Er spricht Englisch und Spanisch.'],
+  ['Jaké povolání má pan Novák?','Je učitel.']
+ ]){
+  assert(api.missingProfile(prompt,answer),prompt);
+  assert.equal(api.qaPrompt({base:prompt,solution:answer}),'');
+  assert(!api.validFill({sentence:prompt+' ___',correct:answer,options:[answer,'Andere Antwort']}),prompt);
+ }
+ for(const [base,solution] of [
+  ['Herr Neumann arbeitet als Arzt. Was ist Herr Neumann von Beruf?','Er ist Arzt.'],
+  ['Informell → Sie · Was ist dein Vater von Beruf?', 'Was ist Ihr Vater von Beruf?'],
+  ['Übersetze ins Deutsche: Kde bydlíte?', 'Wo wohnen Sie?'],
+  ['Wo ___ Sie?','wohnen']
+ ])assert(api.qaPrompt({base,solution}));
+});
+test('Recover a role in practice and on archived sheets without changing choices or exam history',()=>{
+ const sentence='Was ist Herr Trautmann von Beruf? ___',correct='Er ist Ingenieur.',options=[correct,'Ich bin Ingenieur.','Sie ist Ingenieurin.'];
+ const old={id:'job',type:'fill',sentence,correct,options};
+ const prompt=api.fillPrompt(old);
+ assert.match(prompt,/arbeitet als Ingenieur[^]*pracuje jako inženýr[^]*Was ist/);
+ assert.equal(api.fillPrompt({...old,sentence:prompt}),prompt);
+ const previous={kind:'fill',prompt:'Ergänze: '+sentence,answer:correct,choices:options,code:'old'};
+ const restored=api.restoreContext(api.restoreChoices(previous,()=>null),()=>null);
+ assert.deepEqual(restored,{...previous,prompt:'Ergänze: '+prompt});
+ const [current]=api.catalog({id:'lesson',lessons:[{...old,sentence:prompt}]});
+ assert.equal(api.examQuestionKey(current),api.examQuestionKey(previous));
+ const fixed=api.restoreChoices({...previous,choices:undefined},()=>current);
+ assert.deepEqual(fixed.choices.sort(),options.slice().sort());
+ const env={window:{foxlyWorksheet:api},esc:x=>x,escJ:x=>x};
+ vm.runInNewContext(source('renderFill','fillPick'),env);
+ const card={};env.renderFill(old,card);
+ assert(card.innerHTML.indexOf('arbeitet als Ingenieur')>=0);
+ assert(card.innerHTML.indexOf('arbeitet als Ingenieur')<card.innerHTML.indexOf('Was ist Herr'));
+});
+test('Editing sentence choices keeps lists of languages intact',()=>{
+ const env={};vm.runInNewContext(source('splitFillOptions','checkFillEntry'),env);
+ const choices=['Er spricht Türkisch, Deutsch und Englisch.','Er spricht Italienisch.'];
+ assert.deepEqual([...env.splitFillOptions(choices.join(' | '))],choices);
+ assert.equal(env.splitFillOptions('bin, bist, ist').length,3);
+});

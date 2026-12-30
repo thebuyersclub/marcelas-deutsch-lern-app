@@ -338,7 +338,7 @@ textarea.fc{resize:vertical;min-height:68px}
 .chip-btn.used{opacity:.25;pointer-events:none}
 
 /* Fill blank */
-.fitb-sent{width:calc(100% - 32px);max-width:360px;background:var(--sur);border-radius:20px;padding:22px;text-align:center;margin:0 auto 12px;font-size:19px;font-weight:700;line-height:1.7;box-shadow:var(--shl);color:var(--text)}
+.fitb-sent{white-space:pre-line;overflow-wrap:anywhere;width:calc(100% - 32px);max-width:360px;background:var(--sur);border-radius:20px;padding:22px;text-align:center;margin:0 auto 12px;font-size:19px;font-weight:700;line-height:1.7;box-shadow:var(--shl);color:var(--text)}
 .fitb-blank{display:inline-block;min-width:70px;border-bottom:2.5px solid var(--terra);color:var(--terra-dk);font-weight:900;padding:0 3px}
 .fill-chips{width:calc(100% - 32px);max-width:360px;margin:0 auto 14px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .fill-chosen-lbl{text-align:center;font-size:13px;font-weight:700;color:var(--muted);min-height:24px;margin-bottom:12px}
@@ -2342,7 +2342,7 @@ function addLesson() {
   } else if (_lessonType === 'qa') {
     const base = val('qa-base'), solution = val('qa-solution');
     if (!base || !solution) { showToast('Basissatz und Lösung ausfüllen!', 'err'); return; }
-    if(!selfContainedEntry(base))return;
+    if(!checkQuestionEntry(base,solution))return;
     ch.lessons.push({ id: uid(), type: 'qa', base, solution });
     save(_cache); clear('qa-base', 'qa-solution');
   } else {
@@ -3178,8 +3178,17 @@ function selfContainedEntry(...values){
   showToast('Bitte füge alle Angaben direkt ein und entferne den Verweis. · Vlož celé zadání bez odkazu.','err');
   return false;
 }
+function checkQuestionEntry(prompt,answer){
+  if(!selfContainedEntry(prompt))return false;
+  if(!window.foxlyWorksheet.missingProfile(prompt,answer))return true;
+  showToast('Ergänze vor der Frage die nötigen Angaben zur Person. · Před otázku doplň potřebné údaje o osobě.','err');
+  return false;
+}
+function splitFillOptions(text){
+  return text.split(text.includes('|')?'|':',').map(x=>x.trim()).filter(Boolean);
+}
 function checkFillEntry(sentence,correct,options){
-  if(!selfContainedEntry(sentence))return false;
+  if(!checkQuestionEntry(sentence,correct))return false;
   if(window.foxlyWorksheet.validFill({sentence,correct,options}))return true;
   showToast('Genau eine Lücke (___), die Lösung und mindestens eine andere Antwort eingeben.','err');
   return false;
@@ -3192,7 +3201,7 @@ function renderFill(item, c) {
   const disp = esc(window.foxlyWorksheet.fillPrompt(item)).replace(/_{3,}/, '<span class="fitb-blank">___</span>');
   const shuffled = window.foxlyWorksheet.choiceOrder(window.foxlyWorksheet.fillChoices(item));
   c.innerHTML =
-    '<div class="fitb-sent">' + disp + '</div>'
+    '<div class="fitb-sent"'+(disp.length>135?' style="font-size:16px;line-height:1.5;text-align:left"':'')+'>' + disp + '</div>'
     + '<div class="fill-chips" id="fill-chips">'
     + shuffled.map(o => '<button class="chip-btn" onclick="fillPick(this,\'' + escJ(o) + '\')">' + esc(o) + '</button>').join('')
     + '</div>'
@@ -6919,7 +6928,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
       out += lessonInputHtml('sa-lesson')
         + '<div class="fg"><label>Satz mit ___ für die Lücke</label><input class="fc" id="sa-fill-sentence" placeholder="Ich ___ nach Hause."/></div>'
         + '<div class="fg"><label>Richtiges Wort</label><input class="fc" id="sa-fill-correct" placeholder="gehe"/></div>'
-        + '<div class="fg"><label>Antwortoptionen, mit Komma getrennt</label><input class="fc" id="sa-fill-options" placeholder="gehe, gehst, gehen"/></div>'
+        + '<div class="fg"><label>Antwortoptionen durch | trennen</label><input class="fc" id="sa-fill-options" placeholder="gehe | gehst | gehen"/></div>'
         + '<button class="btn-add" onclick="addSentenceAdminItem()">Lückentext hinzufügen</button>';
     } else if(cat==='qa'){
       out += lessonInputHtml('sa-lesson')
@@ -6979,12 +6988,12 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
       var pending=val('sa-sentorder-line'), draft=pending?sentOrderDraft.concat(pending):sentOrderDraft.slice(); if(draft.length<2){toast('Mindestens 2 Sätze','err');return;}
       ch.lessons.push({id:uidSafe(),chapterId:ch.id,lessonName:lesson,type:'sentence-order',sentences:draft}); sentOrderDraft=[]; setVal('sa-sentorder-line','');
     } else if(cat==='fill'){
-      var fs=val('sa-fill-sentence'), corr=val('sa-fill-correct'), opts=val('sa-fill-options').split(',').map(function(x){return x.trim();}).filter(Boolean); if(!fs||fs.indexOf('___')===-1){toast('Satz mit ___ eingeben','err');return;} if(!corr){toast('Richtiges Wort eingeben','err');return;} if(opts.indexOf(corr)<0)opts.push(corr);
+      var fs=val('sa-fill-sentence'), corr=val('sa-fill-correct'), opts=splitFillOptions(val('sa-fill-options')); if(!fs||fs.indexOf('___')===-1){toast('Satz mit ___ eingeben','err');return;} if(!corr){toast('Richtiges Wort eingeben','err');return;} if(opts.indexOf(corr)<0)opts.push(corr);
       if(!checkFillEntry(fs,corr,opts))return;
       ch.lessons.push({id:uidSafe(),chapterId:ch.id,lessonName:lesson,type:'fill',sentence:fs,correct:corr,options:opts}); setVal('sa-fill-sentence',''); setVal('sa-fill-correct',''); setVal('sa-fill-options','');
     } else if(cat==='qa'){
       var base=val('sa-qa-base'), sol=val('sa-qa-solution'); if(!base||!sol){toast('Anzeige und Lösung ausfüllen','err');return;}
-      if(!selfContainedEntry(base))return;
+      if(!checkQuestionEntry(base,sol))return;
       ch.lessons.push({id:uidSafe(),chapterId:ch.id,lessonName:lesson,type:'qa',base:base,solution:sol}); setVal('sa-qa-base',''); setVal('sa-qa-solution','');
     }
     saveDb(); if(typeof updCount==='function')updCount(); renderSentenceAdmin(); toast(labelFor(cat)+' gespeichert','ok');
@@ -7008,9 +7017,9 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
     } else if(cat==='sentorder'){
       var joined=prompt('Sätze mit | trennen:', arr(item.sentences).join(' | ')); if(joined===null)return; item.sentences=joined.split('|').map(function(x){return x.trim();}).filter(Boolean); item.type='sentence-order';
     } else if(cat==='fill'){
-      var fs=prompt('Satz mit ___:', item.sentence||''); if(fs===null)return; var corr=prompt('Richtiges Wort:', item.correct||''); if(corr===null)return; var opts=prompt('Optionen mit Komma:', arr(item.options).join(', ')); if(opts===null)return; if(!checkFillEntry(fs,corr,opts.split(',')))return; item.sentence=fs.trim(); item.correct=corr.trim(); item.options=opts.split(',').map(function(x){return x.trim();}).filter(Boolean); if(item.options.indexOf(item.correct)<0)item.options.push(item.correct); item.type='fill';
+      var fs=prompt('Satz mit ___:', item.sentence||''); if(fs===null)return; var corr=prompt('Richtiges Wort:', item.correct||''); if(corr===null)return; var opts=prompt('Optionen durch | trennen:', arr(item.options).join(' | ')); if(opts===null)return; if(!checkFillEntry(fs,corr,splitFillOptions(opts)))return; item.sentence=fs.trim(); item.correct=corr.trim(); item.options=splitFillOptions(opts); if(item.options.indexOf(item.correct)<0)item.options.push(item.correct); item.type='fill';
     } else if(cat==='qa'){
-      var base=prompt('Basissatz / Anzeige:', item.base||''); if(base===null)return; var sol=prompt('Lösungssatz:', item.solution||''); if(sol===null)return; if(!selfContainedEntry(base))return; item.base=base.trim(); item.solution=sol.trim(); item.type='qa';
+      var base=prompt('Basissatz / Anzeige:', item.base||''); if(base===null)return; var sol=prompt('Lösungssatz:', item.solution||''); if(sol===null)return; if(!checkQuestionEntry(base,sol))return; item.base=base.trim(); item.solution=sol.trim(); item.type='qa';
     }
     sentenceAdminLesson[cat]=lessonNameOf(item); saveDb(); renderSentenceAdmin(); toast('Änderung gespeichert','ok');
   };
@@ -7140,15 +7149,15 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
     } else if(item.type === 'fill'){
       var fs=prompt('Satz mit ___:', item.sentence || ''); if(fs===null) return;
       var corr=prompt('Richtiges Wort:', item.correct || ''); if(corr===null) return;
-      var opts=prompt('Antwortoptionen mit Komma:', arr(item.options).join(', ')); if(opts===null) return;
-      if(!checkFillEntry(fs,corr,opts.split(',')))return; item.sentence=fs.trim(); item.correct=corr.trim();
-      item.options=opts.split(',').map(function(x){return x.trim();}).filter(Boolean);
+      var opts=prompt('Antwortoptionen durch | trennen:', arr(item.options).join(' | ')); if(opts===null) return;
+      if(!checkFillEntry(fs,corr,splitFillOptions(opts)))return; item.sentence=fs.trim(); item.correct=corr.trim();
+      item.options=splitFillOptions(opts);
       if(item.options.indexOf(item.correct)<0) item.options.push(item.correct);
     } else if(item.type === 'qa'){
       var base=prompt('Basissatz / Anzeige:', item.base || ''); if(base===null) return;
       var sol=prompt('Lösungssatz:', item.solution || ''); if(sol===null) return;
       if(!base.trim()||!sol.trim()){toast('Bitte Aufgabe und Lösung ausfüllen.','err');return;}
-      if(!selfContainedEntry(base))return; item.base=base.trim(); item.solution=sol.trim();
+      if(!checkQuestionEntry(base,sol))return; item.base=base.trim(); item.solution=sol.trim();
     } else {
       var raw=prompt('Inhalt:', item.title || item.sentence || item.base || ''); if(raw===null) return;
       if('title' in item) item.title=raw.trim();
@@ -7439,7 +7448,7 @@ Keine Datenstrukturänderung; nur Integrationspfade werden überschrieben.
 </script>
 
 <link rel="stylesheet" href="worksheet.css?v=20261228-restore1">
-<script src="worksheet-engine.js?v=20261230-review2"></script>
+<script src="worksheet-engine.js?v=20261230-context1"></script>
 <script src="worksheet-pdf.js?v=20261229-choices1"></script>
 <script src="worksheet-weak.js?v=20261230-review1"></script>
 <script src="ferilo-learning.js?v=20261227-learn5"></script>

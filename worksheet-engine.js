@@ -29,10 +29,54 @@
   return /(?:^|\s)(?:S\.|Str\.|Seiten?|stran[ayě]|stránk[ayě]|Übungsdialog|Cvičný rozhovor|Abbildung|Abb\.|Foto|Bild|obrázek|Track|Aufgabe|cvičení)\s*\d/iu.test(text)||
    /(?:im (?:Lehr|Kurs|Arbeits|Schul)buch|auf (?:dem|den) (?:Bild(?:ern)?|Foto(?:s)?)\b|sieh dir (?:das Bild|die Bilder|das Foto) an|hör(?:e|en Sie)? (?:dir |sich )?(?:den Text|den Dialog|die Aufnahme) an|v učebnici|na obrázku|podle obrázku|poslechni si (?:nahrávku|rozhovor))/iu.test(text);
  }
+ // Exact legacy question + answer pairs only. Never infer a biography from a name.
+ const legacyRoles=[
+  ["Wie heißen Sie? ___","Ich heiße Anna.","Deine Rolle – Vorname Anna · Tvoje role – jméno Anna"],
+  ["Wo wohnt Frau Abiska? ___","Sie wohnt in Düsseldorf.","Frau Abiska – Wohnort Düsseldorf · Paní Abiska – bydliště Düsseldorf"],
+  ["Woher kommt Herr Li? ___","Er kommt aus Hongkong.","Herr Li – Herkunft Hongkong · Pan Li – původem z Hongkongu"],
+  ["Wie ist Ihre Adresse? ___","Rheinstraße 5 in Köln.","Deine Rolle – Köln, Rheinstraße 5 · Tvoje role – Kolín nad Rýnem, Rheinstraße 5"],
+  ["Woher kommen Sie? ___","Wir kommen aus Italien.","Ihr seid zwei Gäste aus Italien. Antwortet zusammen. · Jste dva hosté z Itálie. Odpovězte společně."],
+  ["Welche Sprachen spricht Herr Bora? ___","Er spricht Türkisch, Deutsch und Englisch.","Herr Bora – Türkisch, Deutsch und Englisch · Pan Bora – turečtina, němčina a angličtina"],
+  ["Wo wohnen Sie? ___","In Hamburg.","Deine Rolle – Wohnort Hamburg · Tvoje role – bydliště Hamburk"],
+  ["Wie alt sind Sie? ___","Ich bin 35.","Deine Rolle – Alter 35 Jahre · Tvoje role – věk 35 let"],
+  ["Was ist Herr Trautmann von Beruf? ___","Er ist Ingenieur.","Herr Trautmann arbeitet als Ingenieur. · Pan Trautmann pracuje jako inženýr."]
+ ];
+ function rolePrompt(value,answer){
+  const text=String(value||'').trim(),question=text.replace(/^Ergänze:\s*/i,'');
+  const role=legacyRoles.find(([q,a])=>q===question&&a===answer);
+  return role?text.slice(0,text.length-question.length)+role[2]+'\n'+question:text;
+ }
+ // Applies to fixed-answer questions, not free conversation, translation or word order.
+ function missingProfile(value,answer){
+  const text=String(value||'').trim().replace(/^(?:Ergänze|Schreibe eine passende Antwort \/ Frage|Frage|Otázka):\s*/i,'');
+  if(!text||/^(?:Übersetze|Přelož|Informell →|Formell →|Formuliere die Frage|Bilde die passende Frage)/iu.test(text))return false;
+  const question=/(?:^|[.!?\n]\s*)((?:Was (?:ist|sind) [^?\n]+ von Beruf|Was (?:macht|machen) [^?\n]+ beruflich|Was arbeitet [^?\n]+|Welchen Beruf [^?\n]+|Als was arbeitet [^?\n]+|Wo(?:her)? (?:wohn\w*|leb\w*|arbeit\w*|komm\w*) [^?\n]+|Wie alt [^?\n]+|Wie heiß(?:t|en) (?:du|Sie|er|ihr|Herr \S+|Frau \S+|[A-ZÄÖÜ][\p{L}-]+)|Wie (?:ist|lautet) [^?\n]+ (?:Adresse|Telefonnummer|Name)|Welche Sprachen? [^?\n]+|Jaké povolání [^?\n]+|Čím (?:je|jste) [^?\n]+|Kde (?:bydlí|pracuje|žije)\p{L}*[^?\n]*|Odkud (?:je|pochází)\p{L}*[^?\n]*|Kolik je [^?\n]+ let|Jak se jmenuje[^?\n]*)\s*\?)/iu.exec(text);
+  if(!question||question[1].includes('___'))return false;
+  const before=text.slice(0,question.index).trim(),after=text.slice(question.index+question[0].length).trim();
+  const context=(before+' '+after).replace(/[^.!\n?]*\?/g,' ').replace(/_{3,}/g,'').trim();
+  if(!context)return true;
+  const named=question[1].match(/\b(?:Herr|Frau)\s+([\p{L}-]+)/iu);
+  const tokens=x=>String(x||'').toLocaleLowerCase('de').match(/[\p{L}\d]+/gu)||[];
+  const facts=new Set(tokens(context));
+  if(named&&!facts.has(named[1].toLocaleLowerCase('de')))return true;
+  const skip=new Set(tokens('ich du er sie es ihr wir mein meine ist sind bin wohnen wohne wohnt in am im bei aus komme kommen kommt von beruf als spreche spricht sprechen heiße heißt heißen name jahre alt und der die das ein eine herr frau '+question[1]));
+  const details=tokens(answer).filter(w=>!skip.has(w));
+  if(/Sprachen|Adresse|Telefonnummer/i.test(question[1])&&details.some(w=>!facts.has(w)))return true;
+  return details.length>0&&!details.some(w=>facts.has(w));
+ }
+ function roleIdentity(prompt,answer){
+  const role=legacyRoles.find(([q,a,hint])=>answer===a&&prompt==='Ergänze: '+hint+'\n'+q);
+  return role?'Ergänze: '+role[0]:prompt;
+ }
  function restoreContext(task,lookup){
-  if(task.kind!=='qa'||!needsSource(task.prompt))return task;
+  if(task.kind==='fill'){
+   const prompt=rolePrompt(task.prompt,task.answer);
+   if(missingProfile(prompt,task.answer))throw Error('Die Personenangaben fehlen. · Chybí údaje o osobě.');
+   return prompt===task.prompt?task:{...task,prompt};
+  }
+  if(task.kind!=='qa'||(!needsSource(task.prompt)&&!missingProfile(task.prompt,task.answer)))return task;
   const source=lookup(task.code);
-  if(source?.kind==='qa'&&source.answer===task.answer&&source.prompt&&!needsSource(source.prompt))
+  if(source?.kind==='qa'&&source.answer===task.answer&&source.prompt&&!needsSource(source.prompt)&&!missingProfile(source.prompt,source.answer))
    return {...task,prompt:source.prompt};
   const base=task.prompt.replace(/^Schreibe eine passende Antwort \/ Frage: /,'');
   const prompt=qaPrompt({base,solution:task.answer});
@@ -40,7 +84,7 @@
   return {...task,prompt};
  }
  function validFill(item){
-  return typeof item.sentence==='string' && !needsSource(item.sentence) && (item.sentence.match(/_{3,}/g)||[]).length===1 &&
+  return typeof item.sentence==='string' && !needsSource(item.sentence) && !missingProfile(rolePrompt(item.sentence,item.correct),item.correct) && (item.sentence.match(/_{3,}/g)||[]).length===1 &&
    !!item.sentence.replace(/_+/g,'').trim() && typeof item.correct==='string' && !!normalize(item.correct) && fillChoices(item).length>1;
  }
  function choiceOrder(list,rand=Math.random){
@@ -81,7 +125,7 @@
  }));
  function qaPrompt(item){
   const base=s(item.base||item.question),answer=s(item.solution||item.correct);
-  if(!base||!answer)return '';
+  if(!base||!answer||missingProfile(base,answer))return '';
   if(/^Welche Farbe ist gemeint/.test(base))return base.split('\n')[0]+'\nNapiš německý název barvy.';
   if(/^(Buch S\. 26–27|S\. 28, Foto)/.test(base)){
    const words=answer.split(', ').map(w=>pictureWords.get(w));
@@ -111,7 +155,7 @@
    if(item.correct==='macht')return item.sentence+' (machen · dělat)';
    if(item.correct==='lernt')return item.sentence+' (lernen · učit se)';
   }
-  return item.sentence;
+  return rolePrompt(item.sentence,item.correct);
  }
  function fillChoices(item){
   const correct=s(item.correct);if(!correct)return [];
@@ -203,7 +247,7 @@
   for(const item of arr(ch.lessons)){
    if(item.type==='fill'&&validFill(item)){
     const prompt='Ergänze: '+s(fillPrompt(item));
-    add('fill',item,'',prompt,s(item.correct),{table:'exercises',choices:fillChoices(item),identityPrompt:prompt.replace(' (sein · být)','')});
+    add('fill',item,'',prompt,s(item.correct),{table:'exercises',choices:fillChoices(item),identityPrompt:roleIdentity(prompt,s(item.correct)).replace(' (sein · být)','')});
    }
    else if(item.type==='qa'){
     const prompt=qaPrompt(item),answer=s(item.solution||item.correct);
@@ -552,7 +596,10 @@
   ['Sie ist 25 Jahre alt','Frau Schmidt ist 25 Jahre alt'],
   ['Neutrum','neutral','sächlich'],['maskulin','männlich'],['feminin','weiblich'],
   ['einhundertachtundzwanzig','hundertachtundzwanzig'],['eintausendvierundzwanzig','tausendvierundzwanzig'],
-  ['der Laptop','das Laptop'],['Das ist sein Handy','Das ist Marvins Handy'],
+  ['der Laptop','das Laptop'],['der Stuhl','der Sessel'],['die Stühle','die Sessel'],
+  ['Nein, das ist kein Tisch. Das ist ein Stuhl.','Nein, das ist kein Tisch. Das ist ein Sessel.'],
+  ['Nein, das ist kein Spiegel. Das ist ein Foto.','Nein, das ist kein Spiegel. Das ist eine Fotografie.'],
+  ['Das ist sein Handy','Das ist Marvins Handy'],
   ['Mein Bauch tut weh','Mir tut der Bauch weh','Ich habe Bauchschmerzen'],
   ['Seit ungefähr einer Stunde','Seit etwa einer Stunde','Seit circa einer Stunde','Seit ca. einer Stunde'],
   ['Wie heißen Sie','Wie ist Ihr Name','Wie lautet Ihr Name'],
@@ -588,6 +635,6 @@
   task.kind==='grammar'?grammarMatch(task.answer,value):
   ['qa','sentences'].includes(task.kind)&&!task.choices?.length?writingMatch(task.answer,value):textMatch(task.answer,value);return{correct:ok,example:task.answer,feedback:ok?(s(value)===s(task.answer)?'Richtig!':'Richtig! Tipp: '+task.answer):'Noch nicht. Schau dir die Lösung an.'};}
  function cellObservation(state,task,correct,ts=Date.now()){const evidence=root.marcelaEvidence;if(!evidence||!task||task.table!=='grammar_tables')return false;const key=JSON.stringify([task.chapterId,'grammar_cells',task.code,'grammar_cell','cz-de']);const fp=evidence.fingerprint({de:task.answer,cz:task.prompt});const old=state.studyMemory?.[key];const failures=correct?0:Math.min(5,(old?.[1]===fp?Number(old[3])||0:0)+1);state.studyMemory=evidence.mergeStudyMemory(state.studyMemory,{[key]:[ts,fp,Number(correct),failures]});return true;}
- const api={grammarMatch,needsSource,restoreContext,germanPrompt,normalize,textMatch,writingMatch,verbMatch,orderHint,shuffled,validFill,fillChoices,choiceOrder,restoreChoices,qaPrompt,fillPrompt,vocabularyMatch,vocabPrompt,labels,code,catalog,rank,select,resolve,answer,variant,cellObservation,questionIdentity,printCatalog,printLabels,printLessonNames,printSelection,mixedSelection,examQuestionKey,examRound,examCount};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
+ const api={missingProfile,grammarMatch,needsSource,restoreContext,germanPrompt,normalize,textMatch,writingMatch,verbMatch,orderHint,shuffled,validFill,fillChoices,choiceOrder,restoreChoices,qaPrompt,fillPrompt,vocabularyMatch,vocabPrompt,labels,code,catalog,rank,select,resolve,answer,variant,cellObservation,questionIdentity,printCatalog,printLabels,printLessonNames,printSelection,mixedSelection,examQuestionKey,examRound,examCount};if(typeof module==='object')module.exports=api;else root.foxlyWorksheet=api;
 })(typeof window==='object'?window:globalThis);
 

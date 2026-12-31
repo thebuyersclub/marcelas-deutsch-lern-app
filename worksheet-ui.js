@@ -96,11 +96,16 @@
    const exam=archive?.kind==='exam',title=exam?bi('Prüfung','Test'):bi('Arbeitsblatt','Pracovní list');
    dialog.setAttribute('aria-label',title+' '+code);
    const printUrls=[];
-   const close=btn('×',()=>dialog.close(),true);close.setAttribute('aria-label',bi('Schließen','Zavřít'));
+   const nav=el('div',undefined,'mark-nav'),footer=el('footer',undefined,'sheet-options');
+   const help=btn('',()=>window.feriloHelp.topic('10.2'));
+   help.className='fn-help';help.title=bi('Hilfe','Nápověda');
+   help.setAttribute('aria-label',help.title);help.setAttribute('aria-haspopup','dialog');
+   const close=btn('',()=>dialog.close());
+   close.className='fn-back';close.setAttribute('aria-label',bi('Zurück','Zpět'));
+   nav.append(help,close);
    const total=el('strong');total.setAttribute('role','status');
-   head.append(close,el('b',title+' · '+code),
-    el('p','1× ✓ bestanden · 2× ✗ nicht bestanden · 3× zurücksetzen'),
-    el('small','1× správně · 2× chybně · 3× zrušit výběr'),total);
+   head.className='mark-heading';
+   head.append(nav,el('b',title+' · '+code),total);
    if(ownerName)head.append(el('b',' · '+ownerName));
    if(other)head.append(el('small',bi('Admin · Wertung nur für das zugeordnete Lernprofil','Správce · Hodnocení jen pro přiřazený profil')));
    const marks=archive?.marks?.slice()||archive?.initial?.marks?.slice()||Array(count).fill(0);
@@ -140,14 +145,19 @@
     if(!window.confirm(bi('Arbeitsblatt '+code+' endgültig ohne Wertung verwerfen?','Opravdu zahodit pracovní list '+code+' bez hodnocení?')))return;
     result={positions:[],discard:true};dialog.close();
    },true);
+   function addAction(button,de,cs){
+    button.className='solve-inline';
+    button.replaceChildren(de,el('small',cs));
+    footer.append(button);
+   }
+   function showReview(){dialog.replaceChildren(head,list,footer);}
    if(canSolve){
     const mobile=btn(bi('Am Handy lösen','Vyřešit v mobilu'),()=>{
      if(marks.some(Boolean)&&!confirm('Markierungen löschen und am Handy starten?'))return;
      result={mobile:true};dialog.close();
     });
-    mobile.className='solve-inline';
+    addAction(mobile,'Am Handy lösen','Vyřešit v mobilu');
     if(archive?.status==='ready'){
-     const actions=el('div',undefined,'sheet-options');
      let printView=null;
      const print=btn('Erneut drucken',()=>{
       if(uid()!==id||!card.isConnected)return;
@@ -164,18 +174,21 @@
        }
       }
       const back=btn(bi('Zurück zur Bewertung','Zpět k hodnocení'),()=>{
-       dialog.replaceChildren(head,list,save,drop);
+       showReview();
        list.scrollTop=scroll;print.focus({preventScroll:true});dialog.oncancel=null;
       });
       dialog.oncancel=e=>{e.preventDefault();back.click();};
       dialog.replaceChildren(printView,back);back.focus({preventScroll:true});
      });
-     print.className='solve-inline';print.append(el('small','Znovu vytisknout'));
-     mobile.textContent='Am Handy lösen';mobile.append(el('small','Vyřešit v mobilu'));
-     actions.append(mobile,print);head.append(actions);
-    }else head.append(mobile);
+     addAction(print,'Erneut drucken','Znovu vytisknout');
+    }else mobile.style.gridColumn='1 / -1';
    }
-   dialog.append(head,list,save);if(!archive?.marks)dialog.append(drop);
+   addAction(save,'Bestätigen','Potvrdit');
+   if(!archive?.marks){
+    addAction(drop,exam?'Prüfung verwerfen':'Arbeitsblatt verwerfen',exam?'Zahodit test':'Zahodit pracovní list');
+    drop.classList.add('secondary');
+   }else save.style.gridColumn='1 / -1';
+   showReview();
    const observer=new MutationObserver(()=>{if(uid()!==id||!card.isConnected)dialog.close();});
    dialog.onclose=()=>{observer.disconnect();printUrls.forEach(url=>URL.revokeObjectURL(url));dialog.remove();resolve(uid()===id&&card.isConnected?result:null);};
    document.body.append(dialog);dialog.showModal();

@@ -140,3 +140,36 @@ dialog.ferilo-mark{margin:auto;padding:16px;border:0;border-radius:26px;backgrou
 #foxly-worksheet .fr-pane input::file-selector-button{border:0;border-radius:8px;background:var(--bg);color:inherit;font-weight:bold;padding:8px}
 #foxly-worksheet .fr-pane small{line-height:1.5}
 #foxly-worksheet .fr-pane .fr-pane:not(:empty){border-top:1px solid var(--sep);padding-top:12px}
+
+/* Paper review keeps the task list between a fixed header and action bar. */
+dialog.ferilo-mark:has(>.mark-heading){
+ width:min(440px,96vw);max-width:96vw;max-height:96dvh;
+ padding:12px;gap:8px;overflow-y:auto
+}
+.ferilo-mark>.mark-heading:first-child{
+ display:grid;grid-template-columns:minmax(0,1fr) 46px;align-items:center;
+ gap:4px 8px;padding:0 0 4px;background:none;box-shadow:none;flex:none
+}
+.mark-heading>*{grid-column:1}
+.mark-heading .mark-nav{grid-column:2;grid-row:1 / span 2;display:grid;gap:7px}
+.ferilo-mark .mark-heading strong{align-self:start;text-align:left;margin:0;font-size:clamp(12px,3.55vw,15px)}
+.mark-heading .mark-nav .fn-back{
+ display:grid;place-items:center;width:46px;height:46px;padding:0;
+ background:var(--foxly-teal-surface);box-shadow:var(--foxly-plastic-teal);
+ border:1px solid #ffffff69;border-radius:15px;cursor:pointer
+}
+.mark-heading .fn-back::before{
+ content:"";width:13px;height:13px;transform:rotate(45deg);
+ border:solid white;border-width:0 0 3px 3px;margin-left:5px;border-radius:1px
+}
+.ferilo-mark .mark-heading+.mark-list{gap:4px;padding:4px;flex:1 1 auto;min-height:60px}
+.ferilo-mark .mark-heading+.mark-list .mark-row{min-height:44px;padding-block:4px}
+.ferilo-mark footer.sheet-options{flex:none;padding-bottom:4px}
+.ferilo-mark footer.sheet-options button{margin:0;line-height:1.2;padding:6px 2px}
+.ferilo-mark footer.sheet-options button:disabled{opacity:.52;cursor:default}
+.ferilo-mark footer.sheet-options .secondary{background:var(--foxly-orange-surface);box-shadow:var(--foxly-plastic-orange)}
+@media(max-height:430px){
+ .ferilo-mark .mark-heading .mark-nav{grid-template-columns:46px 46px}
+ .ferilo-mark>.mark-heading:first-child{grid-template-columns:minmax(0,1fr) auto}
+}
+.ferilo-mark .mark-heading>b:first-of-type{align-self:end;margin-bottom:4px}

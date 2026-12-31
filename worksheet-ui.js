@@ -105,9 +105,10 @@
    nav.append(help,close);
    const total=el('strong');total.setAttribute('role','status');
    head.className='mark-heading';
-   head.append(nav,el('b',title+' · '+code),total);
-   if(ownerName)head.append(el('b',' · '+ownerName));
-   if(other)head.append(el('small',bi('Admin · Wertung nur für das zugeordnete Lernprofil','Správce · Hodnocení jen pro přiřazený profil')));
+   const heading=el('b',title+' · ');
+   heading.append(el('span',code));
+   head.append(heading,nav,total);
+   if(other&&ownerName)heading.append(el('span',' · '+ownerName));
    const marks=archive?.marks?.slice()||archive?.initial?.marks?.slice()||Array(count).fill(0);
    let markTime=archive?.initial?.stamp||0;
    function storeMarks(){

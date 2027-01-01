@@ -26,16 +26,16 @@
  #fg footer button,#fg main>button{width:min(100%,700px);background:#20736b;color:white;margin:4px auto;display:block}
  #fg button:disabled{opacity:.55}
  #fg label{display:flex;gap:10px;align-items:center;margin-bottom:6px;overflow-wrap:anywhere}
- #fg label:first-child{background:#ffdf92;position:sticky;top:0}
+ #fg label.all-chapters{background:#ffdf92}
  #fg input{flex:none;width:22px;height:22px;accent-color:#176d62}
- #fg section{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
- #fg section button,#fg aside button{padding:3px;overflow-wrap:anywhere;hyphens:auto;font-size:clamp(13px,3.8vw,20px);min-height:clamp(80px,24vw,144px);box-shadow:0 2px #cbd9ce}
+ #fg section{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;width:min(100%,495px);margin-inline:auto}
+ #fg section button,#fg aside button{padding:3px;overflow-wrap:anywhere;hyphens:auto;font-size:clamp(13px,3.8vw,17px);height:clamp(80px,24vw,120px);min-height:0;max-height:120px;max-width:120px;min-width:0;width:100%;overflow:hidden;box-shadow:0 2px #cbd9ce}
  #fg section button:nth-child(3n){background:#e2f2ef}
  #fg section button:nth-child(5n){background:#ffedc8}
  #fg [aria-pressed=true]{outline:3px solid #ec9a17;outline-offset:-3px}
  #fg i{font:normal clamp(34px,10vw,64px)/1.2 system-ui}
  #fg aside{position:sticky;top:0;z-index:1;height:0;text-align:center;pointer-events:none}
- #fg aside button{pointer-events:auto;min-height:44px;box-shadow:0 3px 12px #164c4644}
+ #fg aside button{pointer-events:auto;box-shadow:0 3px 12px #164c4644}
  #fg aside i{font-size:30px}
  #fg .times{display:flex;justify-content:space-around;gap:6px;padding:8px 4px;font-size:14px;text-align:center;background:#ffedc8}
  #fg .times strong{display:block;font-size:19px;font-variant-numeric:tabular-nums}
@@ -48,8 +48,18 @@
  #fg .word-picture{display:block;width:100%;aspect-ratio:1;background-size:600% 600%;background-repeat:no-repeat;border-radius:6px;margin:auto}
  #fg .reward .word-picture{width:clamp(94px,27vw,140px);margin:7px auto}
  #fg .word-stack{background:#ffdf92!important;color:#174e49;border:2px solid #d89236;box-shadow:0 3px #be782b;position:relative;font-weight:850}
- #fg aside{text-align:left}
- #fg aside .word-stack{width:calc((100% - 15px)/4);min-height:clamp(80px,24vw,144px)}
+ #fg aside{text-align:left;width:min(100%,495px);margin-inline:auto}
+ #fg aside .word-stack{width:calc((100% - 15px)/4)}
+ #fg .word-stack{line-height:1.15;overflow:auto;scrollbar-width:thin}
+ #fg .difficulty-picker{border:0;margin:0 0 10px;padding:0;min-width:0}
+ #fg .difficulty-picker legend{font-weight:850;font-size:15px;margin-bottom:5px}
+ #fg .difficulty-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ @media(min-width:650px){#fg .difficulty-options{grid-template-columns:repeat(4,minmax(0,1fr))}}
+ #fg .difficulty-options button{padding:7px;line-height:1.15;text-align:center;min-height:64px}
+ #fg .difficulty-options button[aria-pressed=true]{background:#e2f2ef;outline:2px solid #20736b;outline-offset:-2px}
+ #fg .difficulty-options button small{margin-top:3px}
+ #fg .difficulty-options button .count{font-size:11px;color:#35605b}
+ 
  #fg p{padding:10px}
  `;
  const dlg=document.createElement('dialog');
@@ -58,6 +68,22 @@
  document.body.append(dlg);
  const uid=()=>window.marcelaAuth?.user()?.uid;
  let owner,back,revision=0,selected=new Set();
+ const difficulties=[
+   {id:'easy',de:'Leicht',cs:'Lehká',cards:20},
+   {id:'medium',de:'Mittel',cs:'Střední',cards:40},
+   {id:'hard',de:'Schwer',cs:'Těžká',cards:60},
+   {id:'expert',de:'Experte',cs:'Expertní',cards:80}
+ ];
+ let difficulty=difficulties[1];
+ const difficultyKey=()=> 'ferilo.pairs.difficulty.1.'+JSON.stringify(owner);
+ function loadDifficulty(){
+   try{difficulty=difficulties.find(x=>x.id===localStorage.getItem(difficultyKey()))||difficulties[1]}catch{difficulty=difficulties[1]}
+ }
+ function chooseDifficulty(value){
+   difficulty=value;
+   try{if(owner)localStorage.setItem(difficultyKey(),value.id)}catch{}
+ }
+
  const $=q=>dlg.querySelector(q);
  function screen(title,cs,previous){
    revision++;
@@ -72,6 +98,7 @@
  dlg.onclose=()=>{revision++;dlg.replaceChildren()};
  entry.onclick=()=>{
    owner=uid();
+   loadDifficulty();
    selected=new Set();
    menu();
    dlg.showModal();
@@ -115,17 +142,7 @@
    words.missing=missing.size;
    return words;
  }
- function roundCapacity(){
-   // The game uses four columns. Aim for three viewports including the initial screen.
-   const header=$('header'), css=getComputedStyle(dlg);
-   const innerHeight=dlg.clientHeight-parseFloat(css.paddingTop||0)-parseFloat(css.paddingBottom||0);
-   const boardHeight=Math.max(100,innerHeight-(header?.offsetHeight||56));
-   const width=Math.min(dlg.clientWidth,720)-16;
-   const cellWidth=(width-15)/4;
-   const rowHeight=Math.max(cellWidth,Math.min(144,Math.max(80,window.innerWidth*.24)));
-   const rows=Math.max(1,Math.ceil((boardHeight*3-16+5)/(rowHeight+5)));
-   return rows*4-1;
- }
+ function roundCapacity(){return difficulty.cards-1;}
  function takeRound(words, unseen, repeats=[],capacity=roundCapacity()){
    const round=[], usedWords=new Set(),usedFaces=new Set();
    const accept=id=>{
@@ -139,7 +156,7 @@
  }
   const mascot=new Image();
  mascot.src='ferilo-treffer.webp';
- const records=n=>'ferilo.times.2.'+JSON.stringify([owner,[...selected].sort(),n]);
+ const records=n=>'ferilo.times.3.'+JSON.stringify([owner,[...selected].sort(),difficulty.id,n]);
  const format=ms=>Number.isFinite(ms)?Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+','+Math.floor(ms%1000/100):'—';
  function readTimes(n){
    try{return (owner&&JSON.parse(localStorage.getItem(records(n))))||{}}catch{return {}}
@@ -159,6 +176,7 @@
      return el.firstChild;
    }
    const all=row('Alle Kapitel / Všechny kapitoly');
+   all.parentElement.classList.add('all-chapters');
    const boxes=chapters.map(ch=>{
      const box=row(ch.name);
      box.checked=selected.has(ch.id);
@@ -166,6 +184,21 @@
      return box;
    });
    all.onchange=()=>{boxes.forEach(b=>b.checked=all.checked);update()};
+   const field=document.createElement('fieldset');
+   field.className='difficulty-picker';
+   field.innerHTML='<legend>Schwierigkeit / Obtížnost</legend><div class="difficulty-options"></div>';
+   const options=field.lastElementChild;
+   const difficultyButtons=difficulties.map(option=>{
+     const button=document.createElement('button');
+     button.type='button';
+     button.dataset.difficulty=option.id;
+     button.innerHTML='<strong>'+option.de+'</strong><small lang="cs">'+option.cs+'</small><small class="count">'+option.cards+' Karten / karet</small>';
+     button.onclick=()=>{chooseDifficulty(option);update()};
+     options.append(button);
+     return button;
+   });
+   main.insertBefore(field,main.firstChild);
+
    dlg.insertAdjacentHTML('beforeend','<footer><button></button></footer>');
    function update(){
      const chosen=chapters.filter((ch,i)=>boxes[i].checked);
@@ -173,11 +206,12 @@
      all.checked=!!chosen.length&&chosen.length===boxes.length;
      all.indeterminate=!!chosen.length&&!all.checked;
      all.disabled=!boxes.length;
-     const words=pool(chosen),n=takeRound(words,[...words.keys()]).length*2;
+     difficultyButtons.forEach((button,i)=>button.setAttribute('aria-pressed',String(difficulties[i]===difficulty)));
+     const words=pool(chosen),count=takeRound(words,[...words.keys()]).length,n=count*2;
      const start=$('footer button');
      times(n);
      start.disabled=!n;
-     start.innerHTML=n?'Spiel starten · '+(n/2)+' Paare<small lang="cs">Spustit hru · '+(n/2)+' dvojic</small>':!chapters.length||chosen.length?'Keine Karten verfügbar / Žádné dostupné karty':'Kapitel auswählen / Vyber kapitoly';
+     start.innerHTML=n?'Spiel starten · '+(count+1)+' Karten<small lang="cs">Spustit hru · '+(count+1)+' karet</small>':!chapters.length||chosen.length?'Keine Karten verfügbar / Žádné dostupné karty':'Kapitel auswählen / Vyber kapitoly';
      $('main .missing-images')?.remove();
      if(words.missing){const note=document.createElement('small');note.className='missing-images';note.textContent=words.missing+' Vokabeln ohne Piktogramm / slov bez obrázku';main.append(note)}
      start.onclick=()=>play(words);
@@ -241,6 +275,7 @@
    const wordCard=document.createElement('button');
    wordCard.type='button';
    wordCard.className='word-stack';
+   wordCard.lang='de';
    const floating=wordCard.cloneNode();
    const rotate=()=>{
      if(busy||!queue.length)return;
@@ -255,6 +290,9 @@
      const word=words.get(queue[0]);
      for(const el of [wordCard,floating]){
        el.textContent=word?.de||'';
+       // Keep even compound nouns and longer phrases within the fixed-size card.
+       const len=(word?.de||'').length;
+       el.style.fontSize=len>42?'clamp(10px,2.8vw,13px)':len>22?'clamp(11px,3.2vw,15px)':'clamp(13px,3.8vw,17px)';
        el.setAttribute('aria-label',(word?.de||'')+' · Nächstes Wort / Další slovo');
      }
      pin();

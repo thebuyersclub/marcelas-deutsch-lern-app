@@ -93,6 +93,6 @@
 
 {
  const games=document.createElement('script');
- games.src='pairs.js?v=2';
+ games.src='pairs.js?v=3';
  document.head.append(games);
 }

@@ -90,3 +90,9 @@
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
+
+{
+ const games=document.createElement('script');
+ games.src='pairs.js?v=1';
+ document.head.append(games);
+}
